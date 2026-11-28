@@ -77,7 +77,8 @@
                  them; hidden for a track alone or from another app. See PlayerScreen.stepsTo. -->
             <ImageButton
                 android:id="@id/exo_prev"
-                style="@style/ExoStyledControls.Button.Center.Previous" />
+                style="@style/ExoStyledControls.Button.Center.Previous"
+                android:contentDescription="@string/previous_file" />
 
             <include layout="@layout/exo_player_control_rewind_button" />
 
@@ -89,7 +90,8 @@
 
             <ImageButton
                 android:id="@id/exo_next"
-                style="@style/ExoStyledControls.Button.Center.Next" />
+                style="@style/ExoStyledControls.Button.Center.Next"
+                android:contentDescription="@string/next_file" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

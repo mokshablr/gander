@@ -11,7 +11,8 @@ var vwMath = (function () {
   var PAREN = /^\\\(((?:\\[\s\S]|[^\\\n])+?)\\\)/;
   /*
    * Pandoc's rule, so that prices stay prices: no space just inside either $, and no digit just
-   * after the closing one. "$5 and $10" is text.
+   * after the closing one. "$5 and $10" is text. The tokenizer adds that no digit comes just
+   * before the opening one, for prices written "5$, 6$", as much of Europe and Russia writes them.
    */
   var DOLLAR = /^\$(?![\s$])((?:\\[\s\S]|[^\\$\n])+?)\$(?!\d)/;
   /*
@@ -57,14 +58,15 @@ var vwMath = (function () {
         var i = src.slice(0, LONGEST).search(/\$|\\\(/);
         return i >= 0 ? i : src.length > LONGEST ? LONGEST : undefined;
       },
-      tokenizer: function (src) {
+      tokenizer: function (src, tokens) {
         var head = src.slice(0, 2) === "$$" ? closed(src, 2, "$$") : null;
         var m = head && DISPLAY.exec(head);
         if (m) return { type: "vwMathInline", raw: m[0], tex: m[1], display: true };
         head = src.slice(0, 2) === "\\(" ? closed(src, 2, "\\)") : null;
         m = head && PAREN.exec(head);
         if (m) return { type: "vwMathInline", raw: m[0], tex: m[1], display: false };
-        m = DOLLAR.exec(src);
+        var before = tokens.length ? tokens[tokens.length - 1].raw : "";
+        m = /\d$/.test(before) ? null : DOLLAR.exec(src);
         if (m && !/\s$/.test(m[1])) return { type: "vwMathInline", raw: m[0], tex: m[1], display: false };
       },
       renderer: function (token) { return mark(token.tex, token.display, false); }
@@ -104,14 +106,18 @@ var vwMath = (function () {
     if (!found.length) return Promise.resolve();
     return load().then(function () {
       found.forEach(function (el) {
-        katex.render(el.textContent, el, {
-          displayMode: el.classList.contains("vw-math-display"),
-          throwOnError: false,
-          strict: "ignore",
-          // A file could otherwise ask for a rule or space thousands of screens wide
-          maxSize: 20,
-          maxExpand: 1000
-        });
+        // KaTeX throws past throwOnError for a formula nested too deep for the stack, and that
+        // one formula keeps its TeX as text rather than taking the whole file down with it
+        try {
+          katex.render(el.textContent, el, {
+            displayMode: el.classList.contains("vw-math-display"),
+            throwOnError: false,
+            strict: "ignore",
+            // A file could otherwise ask for a rule or space thousands of screens wide
+            maxSize: 20,
+            maxExpand: 1000
+          });
+        } catch (e) {}
       });
     }, function () {});
   }

@@ -379,6 +379,7 @@ def test_each_way_of_writing_a_formula_is_drawn(viewer, page, made):
 def test_prices_code_and_escaped_dollars_stay_text(viewer, page, made):
     text = (
         "It costs $5 and $10, or $5-$10 on sale, and \\$x\\$ is escaped.\n\n"
+        "Ailleurs 5$, 6$ ou 7$, et 10$/mois ou 100$/an.\n\n"
         "Set `$PATH` and `$x$` in code.\n\n"
         "```sh\necho $HOME $x$\n```\n"
     )
@@ -387,7 +388,18 @@ def test_prices_code_and_escaped_dollars_stay_text(viewer, page, made):
     assert page.locator("#content .vw-math").count() == 0
     said = page.inner_text("#content")
     assert "It costs $5 and $10, or $5-$10 on sale, and $x$ is escaped." in said
+    assert "Ailleurs 5$, 6$ ou 7$, et 10$/mois ou 100$/an." in said
     assert page.text_content("#content pre code") == "echo $HOME $x$\n"
+
+
+def test_a_formula_nested_past_katexs_stack_leaves_the_rest_of_the_file_drawn(viewer, page, made):
+    """KaTeX throws a RangeError, which throwOnError: false lets through, for this much nesting."""
+    deep = "{" * 6000 + "x" + "}" * 6000
+    viewer("md.html", made("deep.md", "# Title\n\n$" + deep + "$\n\nThen $y^2$.\n"))
+    wait_until_drawn(page)
+    assert page.inner_text("#content h1") == "Title"
+    assert page.locator("#content .katex").count() == 1
+    assert page.locator(".vw-error").count() == 0
 
 
 def test_a_file_without_formulas_never_loads_katex(viewer, page):

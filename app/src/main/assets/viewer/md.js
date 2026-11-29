@@ -10,6 +10,7 @@ if (!vwWebViewTooOld("Markdown files")) {
       var content = document.getElementById("content");
       content.innerHTML = DOMPurify.sanitize(html);
       pointPicturesBeside(content);
+      markToDos(content);
       // Code reads left to right in a document of any language, unless the code
       // itself says otherwise.
       content.querySelectorAll("pre, code").forEach(function (el) {
@@ -41,6 +42,15 @@ function pointPicturesBeside(root) {
         return comma + space + (besideTheFile(src) ? besideUrl(src) : src);
       }));
   });
+}
+
+/* A to-do item, which md.html draws with its checkbox in place of the bullet, as GitHub does (#89).
+   marked puts the box first in the item, or first in its first paragraph when the list is loose. */
+function markToDos(root) {
+  root.querySelectorAll("li > input[type=checkbox]:first-child, li > p:first-child > input[type=checkbox]:first-child")
+    .forEach(function (box) {
+      if (!box.previousSibling) box.closest("li").classList.add("vw-todo");
+    });
 }
 
 /* Not a URL, nor a path from the top of a website, nor a link within the page */

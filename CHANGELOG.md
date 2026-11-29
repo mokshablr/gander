@@ -28,6 +28,7 @@
   they were numbered from 0, in the presentation's own colours, with the labels it asks for.
 - Spreadsheets have Night mode, from the menu as PDFs and Word documents have it, where a sheet went
   dark with the phone's dark theme and had no way to stay white (#87, thanks @georgimutafchiev-hub).
+  A sheet keeps its own colours until Night mode is on, whatever the phone's theme.
 - A file opened from a folder you added in Gander has Next file and Previous file in its menu, which
   open the files either side of it in the order the folder is sorted in, without going back to the
   folder (#87, thanks @georgimutafchiev-hub). Photos, zips and files Gander can't open are passed
@@ -45,7 +46,8 @@
   name. While Delete for good is on, the Delete button shows a bin with a cross and says Delete for
   good, so it is plain before tapping which of the two it does.
 - Sort by's choices are marked in Gander's colour, as Filter's are, where they were blue.
-  A sheet keeps its own colours until Night mode is on, whatever the phone's theme.
+- A to-do list in a Markdown file shows each item's checkbox where its bullet would be, as GitHub
+  shows it, where the item had a bullet and then the box (#89, thanks @sonichy).
 
 ## 2.11 (2026-11-24)
 

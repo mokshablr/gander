@@ -37,6 +37,31 @@ def test_lists_and_links_render(viewer, page):
     assert page.query_selector("#content a") is not None
 
 
+def test_a_to_do_item_has_its_checkbox_where_the_bullet_would_be(viewer, page, made):
+    """
+    As GitHub draws a task list, in a tight list or a loose one, numbered or not (#89). A plain
+    item beside one keeps its bullet, and the box stays inside the page, also at five times the
+    text size, which the phone's font scale times Gander's largest text size comes close to. The
+    WebView's text zoom scales a checkbox's font with the rest, which the page is given here.
+    """
+    viewer("md.html", made("todo.md", "- [x] Packed\n- [ ] Tickets\n- Plain\n\n"
+                           "1. [ ] Loose\n\n2. [x] Also loose\n"))
+    wait_for_render(page)
+    items = page.eval_on_selector_all(
+        "#content li",
+        "lis => lis.map(li => [li.textContent.trim(), getComputedStyle(li).listStyleType])",
+    )
+    assert items == [["Packed", "none"], ["Tickets", "none"], ["Plain", "disc"],
+                     ["Loose", "none"], ["Also loose", "none"]]
+    page_left = page.locator("#content").evaluate("el => el.getBoundingClientRect().left")
+    for zoom in (1, 5):
+        page.add_style_tag(content=f"#content input {{ font-size: {13.33 * zoom}px }}")
+        boxes = page.eval_on_selector_all(
+            "#content input[type=checkbox]", "els => els.map(el => el.getBoundingClientRect().left)"
+        )
+        assert len(boxes) == 4 and min(boxes) >= page_left, zoom
+
+
 @pytest.mark.parametrize("heading", [
     "ملاحظات القراءة",
     # The first letter is Latin, but most of the prose under it is Arabic.

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.12 (2026-11-29)
 
 - Markdown files draw their formulas, where the TeX showed as written (#83, thanks @26heij).
   A formula can sit between `$$` or `\[ \]` on lines of its own, between `$` or `\( \)` within

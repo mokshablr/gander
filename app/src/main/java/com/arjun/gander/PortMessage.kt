@@ -52,6 +52,12 @@ internal object PortCommand {
     fun barGone(dp: String) = "b$dp"
 
     /**
+     * How much of the foot of the screen the phone's navigation bar takes, in dp, which the page
+     * keeps what it holds there clear of: 0 while its buttons are hidden. See [DocumentChrome].
+     */
+    fun footRoom(dp: String) = "f$dp"
+
+    /**
      * Go to entry [n] of the contents list the page sent, counting from nought in its order. The
      * page checks the number against its list again. See [ContentsList].
      */

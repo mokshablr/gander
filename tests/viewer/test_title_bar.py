@@ -3,7 +3,8 @@ The room a document leaves at its top for the title bar that floats over it, iss
 
 ViewerActivity puts the bar's height in dp on the URL as top=, and sends it again over the
 channel as "t<dp>" when the search bar under it changes it. "b<dp>" says how much of the bar has
-gone up out of sight as it follows the reader's scrolling. In this harness a CSS px is a dp, since
+gone up out of sight as it follows the reader's scrolling. foot= and "f<dp>" give the room the
+phone's navigation bar takes at the foot of the screen, issue #90. In this harness a CSS px is a dp, since
 the page is not zoomed; the phone's zoom is tested on a page shaped like a phone.
 """
 
@@ -263,3 +264,34 @@ def test_a_printout_leaves_no_room_for_a_bar(opened):
     page = opened("docx.html", "report.docx", top=BAR)
     page.emulate_media(media="print")
     assert page.evaluate("() => getComputedStyle(document.body).paddingTop") == "0px"
+
+
+FOOT = 48
+
+TABS_FOOT = "() => document.querySelector('#tabs button').getBoundingClientRect().bottom"
+
+
+def test_a_sheets_tabs_keep_clear_of_the_phones_buttons_and_go_down_as_they_hide(viewer, page, port):
+    """Issue #90: the sheet runs under the navigation bar, and its tabs stand above the buttons."""
+    viewer("xlsx.html", "budget.xlsx", top=BAR, foot=FOOT)
+    page.wait_for_selector("#tabs button", timeout=10000)
+    wait_until_done(page)
+    height = page.evaluate("() => innerHeight")
+    page.wait_for_function(f"() => Math.abs(({TABS_FOOT})() - {height - FOOT}) < 0.5", timeout=5000)
+    # The tabs' colour carried down behind the buttons, and the last row scrolls clear of both
+    assert page.evaluate("() => document.querySelector('#tabs').getBoundingClientRect().bottom") == height
+    tabs = page.evaluate("() => document.querySelector('#tabs').getBoundingClientRect().height")
+    assert page.evaluate("() => parseFloat(document.body.style.paddingBottom)") == pytest.approx(tabs, abs=0.5)
+
+    channel = port()
+    channel.send("f0")
+    page.wait_for_function(f"() => Math.abs(({TABS_FOOT})() - {height}) < 0.5", timeout=5000)
+    channel.send(f"f{FOOT}")
+    page.wait_for_function(f"() => Math.abs(({TABS_FOOT})() - {height - FOOT}) < 0.5", timeout=5000)
+
+
+def test_a_sheet_with_one_tab_keeps_its_last_row_clear_of_the_buttons(viewer, page, made):
+    viewer("xlsx.html", big_sheet(made, 300), top=BAR, foot=FOOT)
+    wait_until_done(page)
+    assert page.evaluate("() => document.querySelector('#tabs').hidden")
+    page.wait_for_function(f"() => parseFloat(document.body.style.paddingBottom) === {FOOT}", timeout=5000)

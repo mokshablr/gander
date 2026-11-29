@@ -2250,8 +2250,10 @@ open class ViewerActivity : AppCompatActivity() {
         // a picture, a model and a card keep the bar above them.
         val floor = webViewFloorParamsFor(kind, web.settings.userAgentString)
         if (pageGetsChannel(kind) && floor.isEmpty()) {
-            documentChrome = DocumentChrome(this, ::touchExplorationOn, ::tellPage, ::keepThumbBelowBar)
-                .apply { float() }
+            documentChrome = DocumentChrome(
+                this, nightChrome, ::touchExplorationOn, ::tellPage, ::keepThumbBelowBar,
+                ::applySystemBarInsets, ::keepOverDocumentClear,
+            ).apply { float() }
         }
         // Only where the page turns the WebView's own double tap off, or both would zoom
         doubleTapZoom = if (kind.zoomedOnDoubleTap) DoubleTapZoom(this, web) else null
@@ -2342,8 +2344,9 @@ open class ViewerActivity : AppCompatActivity() {
                     // own words at whatever size the reader gives the book's, and a sheet
                     // opens zoomed to
                     (if (kind == FileKind.EPUB || kind == FileKind.XLSX) "&type=$phoneTextZoom" else "") +
-                    // The room to leave at the top for the title bar floating over it
-                    (documentChrome?.let { "&top=${it.heightDp()}" } ?: "") +
+                    // The room to leave at the top for the title bar floating over it, and at the
+                    // foot for the phone's navigation bar
+                    (documentChrome?.let { "&top=${it.heightDp()}&foot=${it.footDp()}" } ?: "") +
                     floor +
                     (if (cardOffersSimple) "&simple=1" else "")
             )
@@ -2497,6 +2500,22 @@ open class ViewerActivity : AppCompatActivity() {
             view.layoutParams = params
         }
     }
+
+    /** The scroll thumb and the page readout [bottom] px up from the screen's foot and [end] px in from its end. */
+    private fun keepOverDocumentClear(bottom: Int, end: Int) {
+        placeReadout(readoutBase + bottom)
+        listOf(fastScrollTrack to 0, fastScrollThumb to thumbEndBase).forEach { (view, base) ->
+            val params = view.layoutParams as ViewGroup.MarginLayoutParams
+            if (params.bottomMargin == bottom && params.marginEnd == base + end) return@forEach
+            params.bottomMargin = bottom
+            params.marginEnd = base + end
+            view.layoutParams = params
+        }
+    }
+
+    // As the layout has them, before any room is kept for the phone's bars
+    private val readoutBase by lazy { (pageIndicator.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin }
+    private val thumbEndBase by lazy { (fastScrollThumb.layoutParams as ViewGroup.MarginLayoutParams).marginEnd }
 
     /**
      * The tap highlight goes as the viewer leaves, for the reason MainActivity.onPause gives: a

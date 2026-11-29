@@ -127,6 +127,8 @@ body { font-family: sans-serif; }
   width: 100%;
   max-width: 42em;
   padding: 16px 20px 12px;
+  /* Clear of the phone's navigation buttons, which the book runs under, issue #90 */
+  padding-bottom: calc(12px + var(--vw-foot, 0px));
   border-radius: 16px 16px 0 0;
   background: #ffffff;
   background: var(--epub-paper);

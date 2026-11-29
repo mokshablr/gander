@@ -1084,7 +1084,8 @@ vwFetchDoc("buffer")
     /* The room the bars at the foot of the screen take, which the sheet scrolls clear of */
     function bottomRoom() {
       // Heights as drawn, not rounded as offsetHeight has them, or a hairline of sheet shows between the bars
-      var under = tabs.hidden ? 0 : tabs.getBoundingClientRect().height;
+      // The tabs take the room the phone's navigation bar needs themselves, issue #90
+      var under = tabs.hidden ? vwFootPx : tabs.getBoundingClientRect().height;
       bar.style.bottom = under + "px";
       var room = under + (bar.hidden ? 0 : bar.getBoundingClientRect().height);
       document.body.style.paddingBottom = room + "px";
@@ -1704,6 +1705,8 @@ vwFetchDoc("buffer")
     };
 
     addEventListener("resize", held);
+    // The phone's navigation buttons hidden or shown again under the tabs
+    addEventListener("vw-foot", bottomRoom);
 
     /*
      * Find reaches every row of every shown sheet, not only those drawn: see find.js. A sheet's

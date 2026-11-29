@@ -14,6 +14,9 @@ import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import android.webkit.WebView
 import android.widget.FrameLayout
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -380,6 +383,166 @@ class DocumentChromeTest {
     }
 
     // ---------------------------------------------------------------
+    // The phone's bars, issue #90
+    // ---------------------------------------------------------------
+
+    private val ViewerActivity.phoneBarsAway get() = documentChrome!!.phoneBarsAway
+
+    /**
+     * The phone's bars, shown: a status bar at the top and three buttons at the bottom, with the
+     * camera's strip at [cutout] and any navigation bar at the side at [sideBar].
+     */
+    private fun bars(
+        cutout: Insets = Insets.NONE,
+        sideBar: Insets = Insets.NONE,
+        gestures: Boolean = false,
+    ): WindowInsetsCompat {
+        val status = Insets.of(0, 63, 0, 0)
+        val navigation = Insets.add(Insets.of(0, 0, 0, if (gestures) 63 else 126), sideBar)
+        // A gesture handle takes no taps, and buttons do, as the status bar does
+        val tappable = if (gestures) Insets.add(status, sideBar) else Insets.add(status, navigation)
+        return WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.tappableElement(), tappable)
+            .setInsetsIgnoringVisibility(WindowInsetsCompat.Type.tappableElement(), tappable)
+            .setInsets(WindowInsetsCompat.Type.statusBars(), status)
+            .setInsets(WindowInsetsCompat.Type.navigationBars(), navigation)
+            .setInsets(WindowInsetsCompat.Type.displayCutout(), cutout)
+            .setInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars(), status)
+            .setInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars(), navigation)
+            .setInsetsIgnoringVisibility(WindowInsetsCompat.Type.displayCutout(), cutout)
+            .setVisible(WindowInsetsCompat.Type.systemBars(), true)
+            .build()
+    }
+
+    private fun View.padding() = listOf(paddingLeft, paddingTop, paddingRight, paddingBottom)
+
+    private fun View.margins() = (layoutParams as ViewGroup.MarginLayoutParams).let { listOf(it.bottomMargin, it.marginEnd) }
+
+    @Test
+    fun thePhonesBarsGoOnceAllOfTheTitleBarHasAndComeBackAsSoonAsItDoes() {
+        val viewer = pdf()
+        assertThat(viewer.phoneBarsAway).isFalse()
+
+        // Part way, the clock is still there
+        viewer.drag()
+        viewer.web.scrollTo(0, viewer.top.height / 2)
+        assertThat(viewer.phoneBarsAway).isFalse()
+        viewer.web.scrollTo(0, 600)
+        assertThat(viewer.phoneBarsAway).isTrue()
+
+        // The first pixel of the title bar back brings them
+        viewer.web.scrollTo(0, 599)
+        assertThat(viewer.phoneBarsAway).isFalse()
+        viewer.touch(MotionEvent.ACTION_UP)
+        settle()
+
+        viewer.swipeTo(900)
+        assertThat(viewer.phoneBarsAway).isTrue()
+        // However the document gets back to its top
+        viewer.web.scrollTo(0, 0)
+        settle()
+        assertThat(viewer.phoneBarsAway).isFalse()
+    }
+
+    /** Hidden, a gesture handle would take no room from the page, and a back swipe would only bring it back. */
+    @Test
+    fun theNavigationBarGoesOnlyWhenItHasButtons() {
+        val viewer = pdf()
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars())
+        assertThat(viewer.documentChrome!!.buttons).isTrue()
+
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars(gestures = true))
+        assertThat(viewer.documentChrome!!.buttons).isFalse()
+
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars(sideBar = Insets.of(0, 0, 126, 0), gestures = true))
+        assertThat(viewer.documentChrome!!.buttons).isTrue()
+    }
+
+    @Test
+    fun thePhonesBarsStayWhileTheTitleBarIsHeld() {
+        val viewer = pdf()
+        viewer.openSearch()
+        viewer.swipeTo(600)
+        assertThat(viewer.phoneBarsAway).isFalse()
+        viewer.onBackPressedDispatcher.onBackPressed()
+
+        viewer.swipeTo(900)
+        assertThat(viewer.phoneBarsAway).isTrue()
+        // A menu or a box over the page brings the title bar back, and the phone's bars with it
+        viewer.onWindowFocusChanged(false)
+        settle()
+        assertThat(viewer.phoneBarsAway).isFalse()
+    }
+
+    @Test
+    fun underAScreenReaderThePhonesBarsStay() {
+        val viewer = pdf()
+        shadowOf(viewer.getSystemService(AccessibilityManager::class.java))
+            .setTouchExplorationEnabled(true)
+        viewer.swipeTo(600)
+        assertThat(viewer.phoneBarsAway).isFalse()
+    }
+
+    /** So the phone's bars can come and go without the page moving under them. */
+    @Test
+    fun theDocumentRunsUnderThePhonesBarsAndTheTitleBarReachesUpBehindTheClock() {
+        val viewer = pdf()
+        val barHeight = viewer.toolbar.layoutParams.height
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars())
+        settle()
+
+        assertThat(viewer.root.padding()).isEqualTo(listOf(0, 0, 0, 0))
+        assertThat(viewer.toolbar.paddingTop).isEqualTo(63)
+        assertThat(viewer.toolbar.layoutParams.height).isEqualTo(barHeight + 63)
+        // The page leaves room for all of it, clock and all
+        assertThat(viewer.top.height).isEqualTo(barHeight + 63)
+        // What floats over the document keeps clear of the buttons at the bottom
+        val readout = viewer.findViewById<View>(R.id.pageIndicator)
+        val track = viewer.findViewById<View>(R.id.fastScrollTrack)
+        val thumb = viewer.findViewById<View>(R.id.fastScrollThumb)
+        val readoutBase = open("six-pages.pdf").get().findViewById<View>(R.id.pageIndicator).margins()[0]
+        assertThat(readout.margins()[0]).isEqualTo(readoutBase + 126)
+        assertThat(track.margins()[0]).isEqualTo(126)
+        assertThat(thumb.margins()[0]).isEqualTo(126)
+
+        // Hidden, nothing moves
+        val hidden = WindowInsetsCompat.Builder(bars()).setVisible(WindowInsetsCompat.Type.systemBars(), false).build()
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, hidden)
+        settle()
+        assertThat(viewer.toolbar.paddingTop).isEqualTo(63)
+        assertThat(viewer.top.height).isEqualTo(barHeight + 63)
+    }
+
+    /** Turned sideways, the page goes into the camera's strip, and the bar's buttons keep out of it. */
+    @Test
+    fun turnedSidewaysThePageGoesUnderTheCameraAndTheBarKeepsClearOfIt() {
+        val viewer = pdf()
+        val thumbEnd = viewer.findViewById<View>(R.id.fastScrollThumb).margins()[1]
+        val searchEnd = viewer.searchBar.paddingEnd
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars(cutout = Insets.of(0, 0, 90, 0)))
+        settle()
+
+        assertThat(viewer.root.padding()).isEqualTo(listOf(0, 0, 0, 0))
+        assertThat(viewer.toolbar.paddingRight).isEqualTo(90)
+        assertThat(viewer.searchBar.paddingEnd).isEqualTo(searchEnd + 90)
+        assertThat(viewer.findViewById<View>(R.id.fastScrollThumb).margins()[1]).isEqualTo(thumbEnd + 90)
+        assertThat(viewer.findViewById<View>(R.id.fastScrollTrack).margins()[1]).isEqualTo(90)
+    }
+
+    /** As One UI puts its buttons turned sideways: kept clear of, the strip would stand empty once they had gone. */
+    @Test
+    fun theDocumentRunsUnderANavigationBarAtTheSideAndTheBarAndThumbKeepClearOfIt() {
+        val viewer = pdf()
+        val thumbEnd = viewer.findViewById<View>(R.id.fastScrollThumb).margins()[1]
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars(sideBar = Insets.of(0, 0, 126, 0)))
+        settle()
+
+        assertThat(viewer.root.padding()).isEqualTo(listOf(0, 0, 0, 0))
+        assertThat(viewer.toolbar.paddingRight).isEqualTo(126)
+        assertThat(viewer.findViewById<View>(R.id.fastScrollThumb).margins()[1]).isEqualTo(thumbEnd + 126)
+    }
+
+    // ---------------------------------------------------------------
     // What else follows it
     // ---------------------------------------------------------------
 
@@ -415,6 +578,38 @@ class DocumentChromeTest {
             PortCommand.barGone(viewer.dp(viewer.top.height)),
             PortCommand.barGone("0"),
         ).inOrder()
+    }
+
+    /**
+     * A sheet's tabs keep clear of the buttons, and go down into the room they leave as they hide.
+     * Robolectric hands the window empty insets whenever the bars change, where a phone hands it
+     * its own, so the phone's are handed again after each step.
+     */
+    @Test
+    fun thePageIsToldTheRoomTheNavigationButtonsTakeAndThatTheyHaveGone() {
+        val viewer = pdf()
+        viewer.openChannel()
+        fun foot() = viewer.said().last { it.startsWith("f") }
+
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars())
+        assertThat(foot()).isEqualTo(PortCommand.footRoom(viewer.dp(126)))
+        viewer.swipeTo(600)
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars())
+        assertThat(foot()).isEqualTo(PortCommand.footRoom("0"))
+        viewer.swipeTo(300)
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars())
+        assertThat(foot()).isEqualTo(PortCommand.footRoom(viewer.dp(126)))
+    }
+
+    /** It never goes, so whatever the page holds at the foot stays clear of it. */
+    @Test
+    fun aGestureHandleKeepsItsRoomAtTheFoot() {
+        val viewer = pdf()
+        viewer.openChannel()
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars(gestures = true))
+        viewer.swipeTo(600)
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars(gestures = true))
+        assertThat(viewer.said().last { it.startsWith("f") }).isEqualTo(PortCommand.footRoom(viewer.dp(63)))
     }
 
     /** The search bar is the bar's too, so the page leaves room for both while it is open. */
@@ -488,5 +683,11 @@ class DocumentChromeTest {
         assertThat(viewer.toolbar.visibility).isEqualTo(View.VISIBLE)
         val track = viewer.findViewById<View>(R.id.fastScrollTrack)
         assertThat((track.layoutParams as ViewGroup.MarginLayoutParams).topMargin).isEqualTo(0)
+
+        // And the phone's bars back, kept clear of as every other file keeps clear of them
+        assertThat(viewer.toolbar.padding()).isEqualTo(card.toolbar.padding())
+        assertThat(viewer.toolbar.layoutParams.height).isEqualTo(card.toolbar.layoutParams.height)
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars())
+        assertThat(viewer.root.padding()).isEqualTo(listOf(0, 63, 0, 126))
     }
 }

@@ -222,8 +222,17 @@ var vwTopBound = false;
 var vwBarGoneDp = 0;
 var vwBarGonePx = 0;
 
+/*
+ * The room the phone's navigation bar takes at the foot of the screen, which the document runs
+ * under, issue #90: foot= on the URL and "f" over the channel, in dp. Nothing while its buttons
+ * are hidden. --vw-foot is that in this page's CSS px, for what is held at the foot of the screen,
+ * and vwFootPx the same for a script; a "vw-foot" event says it changed.
+ */
+var vwFootDp = Number(vwParams.get("foot")) || 0;
+var vwFootPx = 0;
+
 function vwPlaceTop() {
-  if (!vwTopDp && !vwTopPx) return;
+  if (!vwTopDp && !vwTopPx && !vwFootDp && !vwFootPx) return;
   if (!vwTopBound) {
     vwTopBound = true;
     // Turning the phone changes the width a dp is measured against
@@ -243,14 +252,21 @@ function vwPlaceTop() {
     vwBarGonePx = gone;
     root.setProperty("--vw-bar-gone", gone + "px");
   }
+  var foot = vwFootDp * perDp;
+  if (foot !== vwFootPx) {
+    vwFootPx = foot;
+    root.setProperty("--vw-foot", foot + "px");
+    window.dispatchEvent(new Event("vw-foot"));
+  }
 }
 
 vwPlaceTop();
 
 /*
  * The app on the bar, over the channel, from whichever script holds it: "t<dp>" its height, which
- * the search bar under it adds to, and "b<dp>" how much of it has gone up out of sight, sent as it
- * follows the reader's scrolling. Answers whether the message was one of those.
+ * the search bar under it adds to, "b<dp>" how much of it has gone up out of sight, sent as it
+ * follows the reader's scrolling, and "f<dp>" the room at the foot of the screen. Answers whether
+ * the message was one of those.
  */
 function vwBarSaid(msg) {
   var verb = msg.charAt(0);
@@ -261,6 +277,11 @@ function vwBarSaid(msg) {
   }
   if (verb === "b") {
     vwBarGoneDp = Number(msg.slice(1)) || 0;
+    vwPlaceTop();
+    return true;
+  }
+  if (verb === "f") {
+    vwFootDp = Number(msg.slice(1)) || 0;
     vwPlaceTop();
     return true;
   }

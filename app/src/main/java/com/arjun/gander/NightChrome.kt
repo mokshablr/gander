@@ -101,6 +101,17 @@ internal class NightChrome(private val activity: AppCompatActivity) {
     var on = false
         private set
 
+    /**
+     * Whether the page runs under the status bar with the title bar reaching up behind the clock,
+     * as over a document, issue #90. Below Android 15 the window would paint the status bar's own
+     * strip over both, so it is left clear while this holds.
+     */
+    var barsOverPage = false
+        set(value) {
+            field = value
+            paintStatusBar()
+        }
+
     /** What a dialog opened over the document is built on, by a [DialogBuilder]. */
     val dialogs: Context
         get() = if (on) nightContext else activity
@@ -129,10 +140,7 @@ internal class NightChrome(private val activity: AppCompatActivity) {
         val window = activity.window
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
             p.lightStatusBar
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            @Suppress("DEPRECATION")
-            window.statusBarColor = frame
-        }
+        paintStatusBar()
 
         searchBar.setBackgroundColor(frame)
         searchInput.setTextColor(p.text)
@@ -149,6 +157,16 @@ internal class NightChrome(private val activity: AppCompatActivity) {
 
         saveProgress.setIndicatorColor(p.primary)
         saveProgress.trackColor = p.secondaryContainer
+    }
+
+    private fun paintStatusBar() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+        @Suppress("DEPRECATION")
+        activity.window.statusBarColor = when {
+            barsOverPage -> Color.TRANSPARENT
+            on -> Color.BLACK
+            else -> asPhone.surface
+        }
     }
 
     /** The colours the parts above are drawn in, all read from one theme. */

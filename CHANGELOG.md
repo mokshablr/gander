@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Scrolling down a document takes the clock away with the title bar, and the Back, Home and
+  Recents buttons if your phone shows them, so the page fills the whole screen; they come back
+  with the title bar as you scroll up (#90, thanks @OrwinZavaleta). Turned sideways, the page also
+  runs into the strip beside the camera. A swipe in from the edge of the screen shows them for a
+  moment. With gesture navigation the handle stays, so one swipe still goes back.
+
 ## 2.12 (2026-11-29)
 
 - Markdown files draw their formulas, where the TeX showed as written (#83, thanks @26heij).

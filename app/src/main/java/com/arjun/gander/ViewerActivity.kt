@@ -4,8 +4,10 @@ import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Rect
 import android.net.Uri
@@ -79,6 +81,7 @@ open class ViewerActivity : AppCompatActivity() {
         private val DOCUMENT_ONLY_ACTIONS = listOf(
             R.id.action_search, R.id.action_night_mode, R.id.action_print,
             R.id.action_go_to_page, R.id.action_contents, R.id.action_text_size,
+            R.id.action_orientation,
         )
 
         const val EXTRA_PATH = "path"
@@ -273,6 +276,11 @@ open class ViewerActivity : AppCompatActivity() {
         bin.save(outState)
         picked?.let { outState.putStringArrayList(STATE_PICKED, ArrayList(it)) }
         outState.putBundle(STATE_TURNS, Bundle().apply { turns.forEach { (photo, turn) -> putInt(photo, turn) } })
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updateOrientationSelection(newConfig.orientation)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -491,6 +499,7 @@ open class ViewerActivity : AppCompatActivity() {
         mime: String?
     ) {
         setUpNightMode(toolbar, kind)
+        setUpOrientation(toolbar, kind)
         goToPageItem = toolbar.menu.findItem(R.id.action_go_to_page).apply {
             setOnMenuItemClickListener { askForPage(); true }
         }
@@ -713,6 +722,35 @@ open class ViewerActivity : AppCompatActivity() {
         }
     }
 
+    /** Portrait and landscape locks for screens whose controls do not already handle rotation. */
+    private fun setUpOrientation(toolbar: MaterialToolbar, kind: FileKind) {
+        val item = toolbar.menu.findItem(R.id.action_orientation)
+        if (kind == FileKind.PLAYER) {
+            item.isVisible = false
+            return
+        }
+        item.isVisible = true
+        updateOrientationSelection(resources.configuration.orientation)
+        toolbar.menu.findItem(R.id.action_orientation_portrait).setOnMenuItemClickListener {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            updateOrientationSelection(Configuration.ORIENTATION_PORTRAIT)
+            true
+        }
+        toolbar.menu.findItem(R.id.action_orientation_landscape).setOnMenuItemClickListener {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            updateOrientationSelection(Configuration.ORIENTATION_LANDSCAPE)
+            true
+        }
+    }
+
+    private fun updateOrientationSelection(orientation: Int) {
+        findViewById<MaterialToolbar>(R.id.toolbar)?.menu?.let { menu ->
+            val landscape = orientation == Configuration.ORIENTATION_LANDSCAPE
+            menu.findItem(R.id.action_orientation_portrait)?.isChecked = !landscape
+            menu.findItem(R.id.action_orientation_landscape)?.isChecked = landscape
+        }
+    }
+
     /** Print, through Android's own print screen. Issue #45. */
     private fun setUpPrint(toolbar: MaterialToolbar, kind: FileKind, uri: Uri, name: String) {
         val item = toolbar.menu.findItem(R.id.action_print)
@@ -800,10 +838,10 @@ open class ViewerActivity : AppCompatActivity() {
     }
 
     /**
-     * What the page's card says the document could not be shown: Search, Night mode, Print, Go to
-     * page, Contents and Text size go, as they do when the renderer goes, since each would act on a
-     * document that is not there. Share, Save a copy and Show in file manager stay, as the file
-     * itself is still there to hand on.
+     * What the page's card says the document could not be shown: Search, Night mode, Screen
+     * orientation, Print, Go to page, Contents and Text size go, as they do when the renderer goes,
+     * since each would act on a document that is not there. Share, Save a copy and Show in file
+     * manager stay, as the file itself is still there to hand on.
      */
     private fun onDocumentFailed() {
         if (documentFailed) return

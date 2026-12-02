@@ -110,6 +110,9 @@
          rather than what it does, because "invert" describes the arithmetic and this is
          the only place in the app a reader meets it. -->
     <string name="night_mode">Night mode</string>
+    <string name="screen_orientation">Screen orientation</string>
+    <string name="portrait">Portrait</string>
+    <string name="landscape">Landscape</string>
     <!-- Under the name of a file of no known format that reads as text, and so opened as
          text with no card to say why. What was done comes first: at a font size above 1.19 a
          360dp bar has no room for the whole line, and it is the end that gets cut. Issue #51. -->

@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
@@ -145,6 +146,25 @@ class ViewerActivityTest {
         val url = open("six-pages.pdf").loadedUrl()
         assertThat(url).startsWith("https://appassets.androidplatform.net/assets/viewer/pdf.html")
         assertThat(url).contains("ext=pdf")
+    }
+
+    @Test
+    fun orientationMenuLocksTheViewerToPortraitOrLandscape() {
+        val viewer = open("six-pages.pdf").get()
+        val menu = viewer.findViewById<MaterialToolbar>(R.id.toolbar).menu
+        val portrait = menu.findItem(R.id.action_orientation_portrait)
+        val landscape = menu.findItem(R.id.action_orientation_landscape)
+
+        assertThat(menu.findItem(R.id.action_orientation).isVisible).isTrue()
+        menu.performIdentifierAction(R.id.action_orientation_landscape, 0)
+        assertThat(viewer.requestedOrientation).isEqualTo(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
+        assertThat(landscape.isChecked).isTrue()
+        assertThat(portrait.isChecked).isFalse()
+
+        menu.performIdentifierAction(R.id.action_orientation_portrait, 0)
+        assertThat(viewer.requestedOrientation).isEqualTo(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT)
+        assertThat(portrait.isChecked).isTrue()
+        assertThat(landscape.isChecked).isFalse()
     }
 
     @Test

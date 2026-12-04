@@ -1,12 +1,14 @@
 package com.arjun.gander
 
 import android.app.Activity
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -56,53 +58,101 @@ internal class SaveCopy(private val activity: Activity) {
         // for the life of the process once per save
         val worker = Executors.newSingleThreadExecutor()
         worker.execute {
-            val saved = runCatching {
-                activity.contentResolver.openInputStream(src).use { input ->
-                    activity.contentResolver.openOutputStream(dest).use { output ->
-                        val from = checkNotNull(input)
-                        val to = checkNotNull(output)
-                        // copyTo would be one line, but it reports nothing on the way
-                        // through, and the whole point here is to be able to say how
-                        // far along a large file is
-                        val buffer = ByteArray(64 * 1024)
-                        var copied = 0L
-                        var shown = -1
-                        while (true) {
-                            val read = from.read(buffer)
-                            if (read < 0) break
-                            to.write(buffer, 0, read)
-                            copied += read
-                            if (total > 0L) {
-                                // Whole percent only: a 500 MB file would otherwise
-                                // post thousands of updates nobody can see
-                                val percent = ((copied * 100) / total).toInt()
-                                if (percent != shown) {
-                                    shown = percent
-                                    main.post {
-                                        if (!activity.isDestroyed) bar.setProgressCompat(percent, true)
-                                    }
-                                }
-                            }
+            var shown = -1
+            val result = writeCopy(activity.contentResolver, src, dest) { copied ->
+                if (total > 0L) {
+                    // Whole percent only: a 500 MB file would otherwise post thousands
+                    // of updates nobody can see
+                    val percent = ((copied * 100) / total).toInt()
+                    if (percent != shown) {
+                        shown = percent
+                        main.post {
+                            if (!activity.isDestroyed) bar.setProgressCompat(percent, true)
                         }
                     }
                 }
-            }.isSuccess
-            // A failed copy has already created the document and may have written
-            // part of it, and half a file under the right name is worse than none:
-            // it opens, it looks complete, and it is not.
-            if (!saved) runCatching { DocumentsContract.deleteDocument(activity.contentResolver, dest) }
+            }
             main.post {
                 saving = false
                 if (!activity.isDestroyed) bar.visibility = View.GONE
                 Toast.makeText(
                     app,
-                    if (saved) R.string.save_copy_done else R.string.save_copy_failed,
+                    when (result) {
+                        CopyResult.SAVED -> R.string.save_copy_done
+                        CopyResult.TAKEN -> R.string.save_copy_taken
+                        CopyResult.FAILED -> R.string.save_copy_failed
+                    },
                     Toast.LENGTH_SHORT
                 ).show()
             }
         }
         worker.shutdown()
     }
+}
+
+/** What came of [writeCopy]. */
+internal enum class CopyResult { SAVED, TAKEN, FAILED }
+
+/**
+ * Copies [src] to [dest], calling [copied] with the bytes written so far, but only into an empty
+ * file that isn't [src]. The save screen lets a reader pick a file that is already there, the open
+ * one included. Written into, a longer file keeps its old end after the copy, and a provider that
+ * empties a file opened to write loses the open one before a byte is read, so such a file is
+ * refused as [CopyResult.TAKEN] and left as it was.
+ */
+internal fun writeCopy(
+    resolver: ContentResolver,
+    src: Uri,
+    dest: Uri,
+    copied: (Long) -> Unit = {}
+): CopyResult {
+    if (sameDocument(src, dest) || !holdsNothing(resolver, dest)) return CopyResult.TAKEN
+    val written = runCatching {
+        resolver.openInputStream(src).use { input ->
+            resolver.openOutputStream(dest).use { output ->
+                val from = checkNotNull(input)
+                val to = checkNotNull(output)
+                // copyTo would be one line, but it says nothing on the way through, and the
+                // bar is there to say how far along a large file is
+                val buffer = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val read = from.read(buffer)
+                    if (read < 0) break
+                    to.write(buffer, 0, read)
+                    total += read
+                    copied(total)
+                }
+            }
+        }
+    }.isSuccess
+    // Half a file under the right name opens and looks whole, so a failed copy goes. It was empty
+    // before the write, so all that goes is what this copy put there.
+    if (!written) runCatching { DocumentsContract.deleteDocument(resolver, dest) }
+    return if (written) CopyResult.SAVED else CopyResult.FAILED
+}
+
+/** Whether [a] and [b] name one document, as a folder's address and the save screen's can. */
+private fun sameDocument(a: Uri, b: Uri): Boolean {
+    if (a == b) return true
+    if (a.authority != b.authority) return false
+    val ids = runCatching { DocumentsContract.getDocumentId(a) to DocumentsContract.getDocumentId(b) }.getOrNull()
+    return ids != null && ids.first == ids.second
+}
+
+/**
+ * Whether the file at [uri] has no bytes, by the size its provider lists or, failing that, by
+ * reading it. False when neither tells, so a file of unknown length is never written over.
+ */
+private fun holdsNothing(resolver: ContentResolver, uri: Uri): Boolean {
+    val size = runCatching {
+        resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { row ->
+            val column = row.getColumnIndex(OpenableColumns.SIZE)
+            if (column < 0 || !row.moveToFirst() || row.isNull(column)) null else row.getLong(column)
+        }
+    }.getOrNull()
+    if (size != null) return size == 0L
+    return runCatching { resolver.openInputStream(uri)?.use { it.read() == -1 } }.getOrNull() == true
 }
 
 /**

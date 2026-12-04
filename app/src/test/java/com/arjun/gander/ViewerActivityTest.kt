@@ -2524,26 +2524,44 @@ class ViewerActivityTest {
         assertThat(state.getString("copy_source")).contains("six-pages.pdf")
     }
 
-    /** The copy is the whole file, and the bar goes once it has been written. */
-    @Test
-    fun aSavedCopyIsTheWholeFile() {
-        val activity = open("six-pages.pdf").get()
-        val dest = Uri.parse("content://test.saved/copy.pdf")
-        val written = java.io.ByteArrayOutputStream()
-        shadowOf(activity.contentResolver).registerOutputStream(dest, written)
-
-        activity.copier.copy(FixtureProvider.uriFor("six-pages.pdf"), dest)
+    /** Waits out a copy [activity] is saving. */
+    private fun waitForCopy(activity: ViewerActivity) {
         val deadline = System.currentTimeMillis() + 10_000
         while (activity.copier.saving && System.currentTimeMillis() < deadline) {
             Thread.sleep(20)
             shadowOf(Looper.getMainLooper()).idle()
         }
-
         assertThat(activity.copier.saving).isFalse()
-        assertThat(written.toByteArray()).isEqualTo(Fixtures.bytes("six-pages.pdf"))
+    }
+
+    /** The copy is the whole file, and the bar goes once it has been written. */
+    @Test
+    fun aSavedCopyIsTheWholeFile() {
+        val activity = open("six-pages.pdf").get()
+        val disk = DiskDocumentsProvider.install()
+
+        activity.copier.copy(FixtureProvider.uriFor("six-pages.pdf"), disk.put("copy.pdf"))
+        waitForCopy(activity)
+
+        assertThat(disk.bytes("copy.pdf")).isEqualTo(Fixtures.bytes("six-pages.pdf"))
         assertThat(activity.findViewById<LinearProgressIndicator>(R.id.saveProgress).visibility)
             .isEqualTo(android.view.View.GONE)
         assertThat(ShadowToast.getTextOfLatestToast()).isEqualTo(context.getString(R.string.save_copy_done))
+    }
+
+    /** Picked on the save screen, the open file is left as it is, and the reader is told why. */
+    @Test
+    fun aCopyOntoTheOpenFileIsRefused() {
+        val activity = open("six-pages.pdf").get()
+        val disk = DiskDocumentsProvider.install()
+        val pdf = Fixtures.bytes("six-pages.pdf")
+        val open = disk.put("six-pages.pdf", pdf)
+
+        activity.copier.copy(open, open)
+        waitForCopy(activity)
+
+        assertThat(disk.bytes("six-pages.pdf")).isEqualTo(pdf)
+        assertThat(ShadowToast.getTextOfLatestToast()).isEqualTo(context.getString(R.string.save_copy_taken))
     }
 
     @Test

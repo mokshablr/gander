@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Save a copy** no longer writes into a file that is already there. Android's save screen lets
+  you pick one and confirm replacing it, which could leave that file damaged while Gander said the
+  copy was saved. Gander now says a file with that name already exists and leaves it as it was.
+
 ## 2.13 (2026-12-06)
 
 - Scrolling down a document takes the clock away with the title bar, and the Back, Home and

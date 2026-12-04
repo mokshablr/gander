@@ -13,7 +13,7 @@
     <!-- Every kind Gander opens, the ones behind the ETC tile included, since a screen reader
          hears it in place of the first screen's tiles. FormatRegistryTest fails until a new
          kind is named here. -->
-    <string name="what_it_opens">Opens PDFs, Word, OpenDocument and Rich Text documents, Excel spreadsheets, PowerPoint slides, images, video, audio, Markdown, text files, books, zips and 3D models.</string>
+    <string name="what_it_opens">Opens PDFs, Word, OpenDocument and Rich Text documents, Excel spreadsheets, PowerPoint slides, images, video, audio, Markdown, web pages, text files, books, zips and 3D models.</string>
     <string name="open_a_file">Open a file</string>
     <string name="recent_files">Recent files</string>
     <string name="folders">Folders</string>
@@ -114,6 +114,10 @@
          text with no card to say why. What was done comes first: at a font size above 1.19 a
          360dp bar has no room for the whole line, and it is the end that gets cut. Issue #51. -->
     <string name="unknown_shown_as_text">Shown as text, unknown format</string>
+    <!-- A Markdown file or a web page, in the viewer's menu, and the line under its name while
+         it is shown as the text it is written in -->
+    <string name="show_as_text">Show as text</string>
+    <string name="shown_as_text">Shown as text</string>
     <!-- Under the name of a PDF in the simple view, on a phone whose WebView pdf.js can't run
          on: its pages are pictures, so there is no text to search, and the renderer draws no
          filled-in form fields, and draws highlights and comments only from Android 15. -->
@@ -177,6 +181,13 @@
     <string name="about_copyright" translatable="false">MIT licence. Copyright © 2026 Arjun Maniyani.</string>
     <string name="about_close">Close</string>
     <string name="no_browser">No app can open links</string>
+    <!-- A link tapped in a document, issue #91. The whole address is the box's message, so the
+         reader sees where it really leads before anything opens. -->
+    <string name="open_link_title">Open this link?</string>
+    <string name="open_link">Open</string>
+    <string name="copy_address">Copy address</string>
+    <string name="address_copied">Address copied</string>
+    <string name="link_address">Link address</string>
     <!-- Each becomes the viewer's title, so it reads as the document it is -->
     <string name="licences_file_name" translatable="false">Open source licences.md</string>
     <string name="file_types_file_name" translatable="false">File types.md</string>

@@ -3,6 +3,7 @@ package com.arjun.gander
 import com.arjun.gander.FileKind.ARCHIVE
 import com.arjun.gander.FileKind.DOCX
 import com.arjun.gander.FileKind.EPUB
+import com.arjun.gander.FileKind.HTML
 import com.arjun.gander.FileKind.IMAGE
 import com.arjun.gander.FileKind.IMAGE_WEB
 import com.arjun.gander.FileKind.MD
@@ -71,11 +72,13 @@ class FileKindTest {
 
             "md" to MD, "markdown" to MD,
 
+            // A web page, drawn without its scripts, issue #93
+            "html" to HTML, "htm" to HTML,
+
             // Text and code
             "txt" to TEXT, "log" to TEXT, "json" to TEXT, "xml" to TEXT,
             "yaml" to TEXT, "yml" to TEXT, "kt" to TEXT, "java" to TEXT,
-            "py" to TEXT, "js" to TEXT, "ts" to TEXT, "html" to TEXT,
-            "htm" to TEXT, "css" to TEXT, "sh" to TEXT, "zsh" to TEXT,
+            "py" to TEXT, "js" to TEXT, "ts" to TEXT, "css" to TEXT, "sh" to TEXT, "zsh" to TEXT,
             "bash" to TEXT, "c" to TEXT, "cpp" to TEXT, "h" to TEXT,
             "hpp" to TEXT, "rs" to TEXT, "go" to TEXT, "rb" to TEXT,
             "php" to TEXT, "sql" to TEXT, "swift" to TEXT, "dart" to TEXT,
@@ -155,6 +158,17 @@ class FileKindTest {
     // ---------------------------------------------------------------
     // The ordering rules inside detect(), each of which is load bearing
     // ---------------------------------------------------------------
+
+    /**
+     * A web page that arrives with no extension, as one shared from a browser or a mail app can,
+     * goes by its type, which the text branch would otherwise take for its text/ prefix.
+     */
+    @Test
+    fun aWebPageByTypeAloneIsDrawnRatherThanShownAsText() {
+        assertThat(FileKind.detect("", "text/html")).isEqualTo(HTML)
+        assertThat(FileKind.detect("", "TEXT/HTML")).isEqualTo(HTML)
+        assertThat(FileKind.detect("", "text/plain")).isEqualTo(TEXT)
+    }
 
     /**
      * .ts is TypeScript far more often than it is a transport stream, so it

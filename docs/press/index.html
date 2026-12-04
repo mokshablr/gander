@@ -498,10 +498,12 @@ html[data-play="live"] .when-pending{display:none}
     <thead><tr><th scope="col">The route</th><th scope="col">What Gander does</th></tr></thead>
     <tbody>
       <tr><th scope="row" class="k">Hand a URL to the browser</th>
-        <td>A link inside a document is <strong>dropped, not forwarded</strong>.
+        <td>A link inside a document is <strong>never followed on its own</strong>.
         <code>shouldOverrideUrlLoading</code> in <code>ViewerActivity.kt</code> returns true for
-        any host that is not the internal asset host, and does nothing further with it. There is no
-        path from document content to a browser.</td></tr>
+        any host that is not the internal asset host. Only a link the reader taps, to a website, an
+        email address or a phone number, gets further: Gander shows its whole address with Open and
+        Copy, and hands it to the browser only on Open (<code>addressToOffer</code> in
+        <code>LinkOffer.kt</code>). Nothing a document does without that tap reaches a browser.</td></tr>
       <tr><th scope="row" class="k">Open a URL some other way</th>
         <td>The app only ever opens three URLs: the author's site and the source repository, from
         the About dialog, and Gander's own Play listing, from Rate. All three are hardcoded and each

@@ -1489,7 +1489,7 @@ vwFetchDoc("buffer")
     };
 
     grid.addEventListener("click", function (e) {
-      // A link is for its text to show in the bar: no link in a document is followed
+      // A tap on a cell's link picks the cell, whose bar then shows the link's address
       var link = e.target.closest && e.target.closest("a");
       if (link) e.preventDefault();
       // The second tap of a double tap, which zoomed: see putBack

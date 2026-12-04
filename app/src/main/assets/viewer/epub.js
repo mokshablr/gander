@@ -290,10 +290,6 @@ var vwEpub = (function () {
   var turnBar = document.getElementById("epub-turn");
   var prev = document.getElementById("epub-prev");
   var next = document.getElementById("epub-next");
-  var linkBox = document.getElementById("epub-link");
-  var linkAddress = document.getElementById("epub-link-address");
-  var linkCopy = document.getElementById("epub-link-copy");
-  var linkClose = document.getElementById("epub-link-close");
 
   /*
    * Whether what runs past a box widens the page around it on this engine, layout
@@ -1977,22 +1973,19 @@ var vwEpub = (function () {
   function goToEntry(to) {
     if (!to || to.at < 0) return;
     forget();
-    showLink("");
     go(to.at, to.frag ? { frag: to.frag } : null);
   }
 
   /* Tells the app whether Back has something to do on this page before it leaves the book:
-     a link's address to close, or a place to go back to. See PortMessage.kt */
+     a place to go back to. See PortMessage.kt */
   function over() {
-    var is = !linkBox.hidden || !!before;
+    var is = !!before;
     if (is !== toldOver && vwFind.post(is ? "cover 1" : "cover 0")) toldOver = is;
   }
 
-  /* Back, from the app: one thing at a time, what is open over the book before the place */
+  /* Back, from the app: the place the reader left by a link */
   function closeOver() {
-    if (!linkBox.hidden) {
-      showLink("");
-    } else if (before) {
+    if (before) {
       var to = before;
       before = null;
       go(to.i, { past: to.past });
@@ -2035,59 +2028,16 @@ var vwEpub = (function () {
     return !!box && Math.abs(box.top - topEdge()) < window.innerHeight;
   }
 
-  /* An address outside the book that a reader is shown, or nothing for any other */
+  /* An address outside the book that the app offers the reader, or nothing for any other */
   function outside(href) {
     href = String(href || "").trim();
     if (href.indexOf("//") === 0) return "https:" + href;
     return OUTSIDE.test(href) ? href : "";
   }
 
-  /* Shows [address] with a way to copy it, or puts that away for no address */
-  function showLink(address) {
-    if (address) {
-      linkAddress.textContent = address;
-      linkCopy.textContent = "Copy address";
-      linkBox.hidden = false;
-      linkCopy.focus({ preventScroll: true });
-    } else {
-      linkBox.hidden = true;
-    }
-    over();
-  }
-
-  /*
-   * Puts the address on the clipboard. The older way goes first, which copies what is
-   * selected on the page, because an old engine allows it only while the tap is still being
-   * handled: WebView 66 refuses the newer way a moment later, and by then refuses the older
-   * one too. Where the older way will not, the newer is asked, and where neither will, the
-   * address is left selected for the reader's own Copy.
-   */
-  function copyLink() {
-    var range = document.createRange();
-    range.selectNodeContents(linkAddress);
-    var chosen = window.getSelection();
-    chosen.removeAllRanges();
-    chosen.addRange(range);
-    function done() {
-      chosen.removeAllRanges();
-      linkCopy.textContent = "Copied";
-    }
-    var did = false;
-    try { did = document.execCommand("copy"); } catch (e) { /* the newer way, then */ }
-    if (did) {
-      done();
-    } else if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(linkAddress.textContent).then(done, function () { /* left selected */ });
-    }
-  }
-
   // Turning the chapter or choosing one is going on with the book, and Back is for leaving
   prev.addEventListener("click", function () { forget(); go(shown - 1, null); });
   next.addEventListener("click", function () { forget(); go(shown + 1, null); });
-  linkCopy.addEventListener("click", copyLink);
-  linkClose.addEventListener("click", function () { showLink(""); });
-  // A tap beside the box, on the book behind it, puts it away as well
-  linkBox.addEventListener("click", function (e) { if (e.target === linkBox) showLink(""); });
 
   /*
    * The link a tap on [el] is inside: the nearest a or area above it with an address. An a
@@ -2117,9 +2067,9 @@ var vwEpub = (function () {
   }
 
   /*
-   * A link in a chapter. One to somewhere else in the book goes there. One to a web address
-   * shows the address, for the reader to copy: Gander opens no web address, here or in any
-   * other viewer, and nothing a document says is handed on to a browser.
+   * A link in a chapter. One to somewhere else in the book goes there. One to a website, an
+   * email address or a phone number is handed to the app, which shows the reader the address
+   * and opens it only if they say so, as for a link in any other document (#91).
    */
   shadow.addEventListener("click", function (e) {
     var a = linkAt(e.target);
@@ -2138,7 +2088,7 @@ var vwEpub = (function () {
     var at = resolve(spine[shown].path, href);
     if (!at) {
       var address = outside(href);
-      if (address) showLink(address);
+      if (address) vwOfferAddress(address);
       return;
     }
     if (index[at.path] === undefined) return;
@@ -2230,7 +2180,6 @@ var vwEpub = (function () {
    */
   document.addEventListener("click", function (e) {
     if (e.defaultPrevented || e.detail === 0 || selectedAtDown || shown < 0 || !onPage) return;
-    if (!linkBox.hidden) return;
     var vv = window.visualViewport;
     if (vv && vv.scale > 1.01) return;
     if (!onTheBook(e)) return;

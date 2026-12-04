@@ -1,6 +1,8 @@
 package com.arjun.gander
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -92,6 +94,7 @@ open class ViewerActivity : AppCompatActivity() {
         private const val STATE_ARCHIVE_FOLDER = "archive_folder"
         private const val STATE_ARCHIVE_CODE_PAGE = "archive_code_page"
         private const val STATE_SIMPLE_VIEW = "simple_view"
+        private const val STATE_AS_TEXT = "as_text"
         private const val STATE_PHOTO = "photo"
         private const val STATE_PICKED = "picked"
 
@@ -178,8 +181,14 @@ open class ViewerActivity : AppCompatActivity() {
     /** Whether the reader asked for a PDF's simple view, which the viewer is rebuilt to show. */
     private var simpleAsked = false
 
+    /** Whether the reader asked to see a Markdown file or a web page as text: see [setUpShowAsText]. */
+    private var asTextAsked = false
+
     /** Whether the card on show has a button for the simple view, which asks over the channel. */
     private var cardOffersSimple = false
+
+    /** The box offering a tapped link's address, while it is up: see [offerAddress]. */
+    private var linkOffer: AlertDialog? = null
 
     /** Whether the page has put up its card saying the document could not be shown. */
     private var documentFailed = false
@@ -269,6 +278,7 @@ open class ViewerActivity : AppCompatActivity() {
         outState.putString(STATE_ARCHIVE_CODE_PAGE, archiveBrowser?.codePage)
         playerScreen?.save(outState)
         outState.putBoolean(STATE_SIMPLE_VIEW, simpleAsked)
+        outState.putBoolean(STATE_AS_TEXT, asTextAsked)
         photoPager?.let { outState.putString(STATE_PHOTO, it.shown.toString()) }
         bin.save(outState)
         picked?.let { outState.putStringArrayList(STATE_PICKED, ArrayList(it)) }
@@ -289,6 +299,7 @@ open class ViewerActivity : AppCompatActivity() {
         bin.restore(savedInstanceState)
         pickedBefore = savedInstanceState?.getStringArrayList(STATE_PICKED)
         simpleAsked = savedInstanceState?.getBoolean(STATE_SIMPLE_VIEW) == true
+        asTextAsked = savedInstanceState?.getBoolean(STATE_AS_TEXT) == true
         savedInstanceState?.getBundle(STATE_TURNS)?.let { saved ->
             saved.keySet().forEach { photo -> turns[photo] = saved.getInt(photo) }
         }
@@ -375,6 +386,11 @@ open class ViewerActivity : AppCompatActivity() {
         }
 
         val detected = detect(ext, mime)
+        setUpShowAsText(toolbar, detected)
+        if (detected.showsAsText && asTextAsked) {
+            toolbar.subtitle = getString(R.string.shown_as_text)
+            return show(FileKind.TEXT)
+        }
         if (detected == FileKind.PDF) {
             // A PDF bound for the simple view goes there once the file is found to be one it can be
             // handed, and to the card saying pdf.js can't run here otherwise
@@ -439,6 +455,57 @@ open class ViewerActivity : AppCompatActivity() {
     private fun askForSimpleView() {
         simpleAsked = true
         recreate()
+    }
+
+    /**
+     * A tapped link to a website, an email address or a phone number, issue #91: the whole
+     * address, with Open, Copy and Cancel. Open hands it to the browser, mail app or dialer,
+     * which comes to the front, so nothing in a document leaves the phone unseen. The address is
+     * shown in full rather than the link's text, which is how a link that says one site and
+     * leads to another gives itself away.
+     */
+    private fun offerAddress(address: Uri) {
+        if (!inFront() || linkOffer?.isShowing == true) return
+        val text = address.toString()
+        linkOffer = DialogBuilder(nightChrome.dialogs)
+            .setTitle(R.string.open_link_title)
+            .setMessage(text)
+            .setPositiveButton(R.string.open_link) { _, _ -> openAddress(address) }
+            .setNeutralButton(R.string.copy_address) { _, _ -> copyAddress(text) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun openAddress(address: Uri) {
+        val view = Intent(Intent.ACTION_VIEW, address).addCategory(Intent.CATEGORY_BROWSABLE)
+        runCatching { startActivity(view) }
+            .onFailure { Toast.makeText(this, R.string.no_browser, Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun copyAddress(text: String) {
+        val clipboard = getSystemService(ClipboardManager::class.java) ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.link_address), text))
+        // From Android 13 the phone shows what was copied by itself
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(this, R.string.address_copied, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * Show as text, for a Markdown file or a web page: the text it is drawn from, in the text page,
+     * and back again. Rebuilt rather than swapped in place, as for the simple view, because the
+     * search, text size and print set up around a page are decided by which page it is. Left in
+     * the menu when the drawn page fails, since the text is then the way to read the file.
+     */
+    private fun setUpShowAsText(toolbar: MaterialToolbar, kind: FileKind) {
+        val item = toolbar.menu.findItem(R.id.action_show_as_text)
+        item.isVisible = kind.showsAsText
+        item.isChecked = asTextAsked
+        item.setOnMenuItemClickListener {
+            asTextAsked = !asTextAsked
+            recreate()
+            true
+        }
     }
 
     /**
@@ -959,9 +1026,8 @@ open class ViewerActivity : AppCompatActivity() {
     }
 
     /**
-     * Back while a book's page has something for it to do first: its contents list or a
-     * link's address to close, or the place the reader was at before a link took them to a
-     * note. And while a sheet has a cell selected, whose bar Back puts away before it leaves.
+     * Back while a book's page has something for it to do first: the place the reader was at
+     * before a link took them to a note. And while a sheet has a cell selected, whose bar Back puts away before it leaves.
      * The page says when there is: see [PortMessage.Covered].
      *
      * Switched off as it fires rather than on the page's word that the thing has closed, so
@@ -1804,7 +1870,7 @@ open class ViewerActivity : AppCompatActivity() {
                                 savePosition()
                             }
                         }
-                        // A book's contents or a link's address over it, or a sheet's selected cell
+                        // A book's place to go back to, or a sheet's selected cell
                         is PortMessage.Covered ->
                             if (book || kind == FileKind.XLSX) coverBackCallback.isEnabled = said.on
                         is PortMessage.Reflows -> if (book) {
@@ -2242,7 +2308,14 @@ open class ViewerActivity : AppCompatActivity() {
             override fun shouldOverrideUrlLoading(
                 view: WebView,
                 request: WebResourceRequest
-            ): Boolean = !isViewerPage(request.url)
+            ): Boolean {
+                if (isViewerPage(request.url)) return false
+                // Nothing else is followed in the viewer. A link the reader tapped is offered to
+                // them, issue #91; anything else goes nowhere.
+                addressToOffer(request.url, request.isForMainFrame, request.hasGesture())
+                    ?.let(::offerAddress)
+                return true
+            }
         }
 
         // A document gets its title bar out of the way while it is read. Only a document's page

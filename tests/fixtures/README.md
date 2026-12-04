@@ -91,6 +91,7 @@ should stay obviously so.
 | `budget.xls`, `budget.xlsb`, `budget.ods` | `budget.xlsx`'s three sheets as Excel 97-2003, Excel's binary format and LibreOffice save them, each built by hand from its specification, since openpyxl writes none of them. The third sheet adds a line in German and Japanese, which BIFF8 stores in UTF-16 for that string alone. LibreOffice reads all three as SheetJS does. |
 | `deck.ppsx`, `deck.pptm`, `deck.potx` | `deck.pptx` declared as a slide show, a macro-enabled presentation and a template. |
 | `notes.md` | Markdown rendering and DOMPurify: contains a `<script>` and an `onerror` that must not survive. |
+| `page.htm` | Issue #93. A web page in the Windows code page its meta element names, so "café" reads right only if that is honoured. A stylesheet that colours the page and must not reach Gander's, script four ways and a frame, none of which may survive, and links to a place in the page, a website, script and another file. |
 | `plain.txt` | Text viewer, UTF-8. |
 | `snapshot.json` | Issue #32. A .json file as they arrive, all on one line. Its id is 2<sup>53</sup>+1, the smallest whole number a double cannot hold, so laying it out by parsing and restringifying would round it and be caught. Carries an accent and an emoji, both inside strings the formatter copies through. |
 | `utf16le.txt`, `utf16be.txt` | `vwEncodingOf` byte order mark sniffing. The mark itself must not appear in the output. |

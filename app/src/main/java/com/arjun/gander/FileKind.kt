@@ -27,6 +27,12 @@ enum class FileKind(val page: String) {
     XLSX("xlsx.html"),
     PPTX("pptx.html"),
     MD("md.html"),
+
+    /**
+     * A web page saved as a file, drawn without its scripts and with nothing fetched from off the
+     * phone. Issue #93.
+     */
+    HTML("html.html"),
     TEXT("text.html"),
 
     /** A 3D model, drawn with WebGL by a page of Gander's own. STL for now. */
@@ -66,7 +72,13 @@ enum class FileKind(val page: String) {
      * offered Text size from the start. A book is too, once its page says the chapter on screen
      * reflows: see [ViewerActivity.applyTextSize]. Text covers code and subtitles as well.
      */
-    val sizesText: Boolean get() = this == TEXT || this == MD
+    val sizesText: Boolean get() = this == TEXT || this == MD || this == HTML
+
+    /**
+     * Drawn from text the reader may want to see as it is written: Show as text opens it in the
+     * text page instead, and back again.
+     */
+    val showsAsText: Boolean get() = this == MD || this == HTML
 
     /**
      * Has its double tap zoomed by [DoubleTapZoom], and its page turns the WebView's own off. A
@@ -91,6 +103,7 @@ enum class FileKind(val page: String) {
         private val sheetExt = setOf("xlsx", "xls", "xlsm", "xlsb", "xltx", "csv", "ods")
         private val slideExt = setOf("pptx", "ppsx", "pptm", "potx")
         private val mdExt = setOf("md", "markdown")
+        private val htmlExt = setOf("html", "htm")
         private val modelExt = setOf("stl")
         private val bookExt = setOf("epub")
         private val archiveExt = setOf("zip")
@@ -102,7 +115,7 @@ enum class FileKind(val page: String) {
         )
         private val textExt = setOf(
             "txt", "log", "json", "xml", "yaml", "yml",
-            "kt", "java", "py", "js", "ts", "html", "htm", "css", "sh", "zsh", "bash",
+            "kt", "java", "py", "js", "ts", "css", "sh", "zsh", "bash",
             "c", "cpp", "h", "hpp", "rs", "go", "rb", "php", "sql", "swift", "dart",
             "gradle", "properties", "toml", "ini", "cfg", "conf", "tex", "r", "csv",
             // Subtitles, a playlist and the notes that come with a download, all text under
@@ -228,6 +241,7 @@ enum class FileKind(val page: String) {
             ext in sheetExt -> XLSX
             ext in slideExt -> PPTX
             ext in mdExt -> MD
+            ext in htmlExt -> HTML
             ext in textExt -> TEXT
             ext in modelExt -> MODEL
             ext in bookExt -> EPUB
@@ -244,6 +258,8 @@ enum class FileKind(val page: String) {
             mime == MIME_EPUB -> EPUB
             mime == MIME_ZIP || mime == MIME_ZIP_WINDOWS -> ARCHIVE
             mime?.startsWith("image/") == true -> IMAGE_WEB
+            // Ahead of the text branch, which would otherwise take it
+            mime == "text/html" -> HTML
             mime?.startsWith("text/") == true -> TEXT
             mime in textMimes -> TEXT
             else -> UNSUPPORTED

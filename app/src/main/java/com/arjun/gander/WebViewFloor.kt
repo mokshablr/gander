@@ -62,8 +62,8 @@ internal const val HIGHLIGHT_MIN_CHROMIUM_MAJOR = 105
  */
 internal fun searchesInPage(kind: FileKind, major: Int?): Boolean = when (kind) {
     FileKind.PDF -> true
-    FileKind.DOCX, FileKind.PROSE, FileKind.MD, FileKind.TEXT, FileKind.XLSX, FileKind.PPTX,
-    FileKind.EPUB ->
+    FileKind.DOCX, FileKind.PROSE, FileKind.MD, FileKind.HTML, FileKind.TEXT, FileKind.XLSX,
+    FileKind.PPTX, FileKind.EPUB ->
         major == null || major >= HIGHLIGHT_MIN_CHROMIUM_MAJOR
     // The simple view shows pictures of a PDF's pages, with no text in them
     FileKind.PDF_SIMPLE, FileKind.IMAGE, FileKind.IMAGE_WEB, FileKind.PLAYER, FileKind.MODEL,
@@ -86,8 +86,8 @@ internal fun minChromiumMajor(kind: FileKind): Int? = when (kind) {
     // model-stl.js parse from 51 too, and the newest thing either calls is pointer
     // events, from 55, which is older than the WebView Android 8 shipped with.
     // epub.js is written the same way and parses from 51 as well. The newest thing it calls
-    // is a shadow tree, from 53.
-    FileKind.IMAGE, FileKind.IMAGE_WEB, FileKind.PLAYER, FileKind.XLSX, FileKind.PPTX,
+    // is a shadow tree, from 53. html.js is written the same way and calls nothing newer.
+    FileKind.HTML, FileKind.IMAGE, FileKind.IMAGE_WEB, FileKind.PLAYER, FileKind.XLSX, FileKind.PPTX,
     FileKind.PROSE, FileKind.TEXT, FileKind.MODEL, FileKind.EPUB, FileKind.ARCHIVE,
     FileKind.UNSUPPORTED -> null
     // The view for the engines pdf.js can't run on, so a floor of its own would defeat it

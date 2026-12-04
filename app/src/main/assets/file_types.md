@@ -34,11 +34,15 @@
 
 - `.md` `.markdown`
 
+### Web pages
+
+- `.html` `.htm`, without their scripts
+
 ### Text and code
 
 - Plain text `.txt` `.log`
 - Data and settings `.json` `.xml` `.yaml` `.yml` `.toml` `.ini` `.cfg` `.conf` `.properties`
-- Code `.kt` `.java` `.py` `.js` `.ts` `.html` `.htm` `.css` `.sh` `.zsh` `.bash` `.c` `.cpp` `.h` `.hpp` `.rs` `.go` `.rb` `.php` `.sql` `.swift` `.dart` `.gradle` `.r` `.tex`
+- Code `.kt` `.java` `.py` `.js` `.ts` `.css` `.sh` `.zsh` `.bash` `.c` `.cpp` `.h` `.hpp` `.rs` `.go` `.rb` `.php` `.sql` `.swift` `.dart` `.gradle` `.r` `.tex`
 - Subtitles `.srt` `.vtt`
 - Playlists `.m3u`
 - Download notes `.nfo`

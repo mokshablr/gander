@@ -248,6 +248,7 @@ class FormatRegistryTest {
                 FileKind.IMAGE, FileKind.IMAGE_WEB -> listOf(listOf("photo", "image", "picture"))
                 FileKind.PLAYER -> listOf(listOf("video"), listOf("audio", "music", "sound"))
                 FileKind.MD -> listOf(listOf("markdown"))
+                FileKind.HTML -> listOf(listOf("web page", "html"))
                 // Not plain "text", which "Rich Text" would answer for
                 FileKind.TEXT -> listOf(listOf("text file", "code"))
                 FileKind.MODEL -> listOf(listOf("3d model"))

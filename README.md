@@ -77,6 +77,7 @@ It cannot phone home because it does not even hold the INTERNET permission.
 | Video | MP4, M4V, MOV, MKV, WebM, 3GP, AVI, FLV, MPEG-TS | Media3 ExoPlayer |
 | Audio | MP3, M4A, AAC, FLAC, WAV, OGG, Opus, AMR | Media3 ExoPlayer |
 | Markdown | `.md` rendered as formatted HTML, formulas included | marked + DOMPurify + KaTeX, offline |
+| Web pages | `.html` `.htm`, without their scripts | DOMPurify, offline in a sandboxed WebView |
 | Text and code | `.txt` `.json` `.xml` logs, subtitles (`.srt` `.vtt`), `.m3u` playlists, `.nfo`, most source files | Text viewer |
 | Archives | `.zip` | Listed like a folder, entries opened in place |
 | 3D models | STL `.stl`, binary and text | Gander's own WebGL viewer, offline |

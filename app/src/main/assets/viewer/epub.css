@@ -1,6 +1,6 @@
 /*
- * epub.html, outside the book: the ground, the strip above a chapter, the two buttons under
- * it and a link's address. The contents list is the app's (ContentsList.kt). The chapter itself is styled in epub.js, since a shadow tree
+ * epub.html, outside the book: the ground, the strip above a chapter and the two buttons
+ * under it. A link's address is the app's to show (#91), and the contents list is the app's (ContentsList.kt). The chapter itself is styled in epub.js, since a shadow tree
  * takes no rule from here.
  *
  * A book is prose, so this page follows the phone's theme as md.html and text.html do, and
@@ -41,8 +41,8 @@ body { font-family: sans-serif; }
  */
 
 /*
- * Around the book, so that nothing a book says of itself is weighed against a link's address,
- * which opens over it: a stylesheet in a shadow tree can place the element
+ * Around the book, so that nothing a book says of itself is weighed against the page's own
+ * parts: a stylesheet in a shadow tree can place the element
  * the tree hangs on anywhere and give it any z-index, and nothing here outranks it there.
  */
 .epub-frame { isolation: isolate; }
@@ -71,7 +71,7 @@ body { font-family: sans-serif; }
 .epub-turn { border-top: 1px solid var(--epub-line); padding-bottom: 24px; }
 
 /* 48 px, the least Android asks of anything tapped, and this page is laid out in dp */
-.epub-bar button, .epub-turn button, .epub-link button {
+.epub-bar button, .epub-turn button {
   min-height: 48px;
   padding: 0 12px;
   border: 0;
@@ -104,74 +104,8 @@ body { font-family: sans-serif; }
   color: var(--epub-quiet);
 }
 
-/*
- * A link's address, in a box at the foot of the screen with the book dimmed behind it. Under
- * the status card. The address breaks anywhere, since one long word
- * is what it is, and scrolls in its own box where it is longer than a few lines.
- */
-.epub-link {
-  position: fixed;
-  z-index: 950;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.4);
-}
-
-.epub-link-box {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 42em;
-  padding: 16px 20px 12px;
-  /* Clear of the phone's navigation buttons, which the book runs under, issue #90 */
-  padding-bottom: calc(12px + var(--vw-foot, 0px));
-  border-radius: 16px 16px 0 0;
-  background: #ffffff;
-  background: var(--epub-paper);
-  color: #1E1B15;
-  color: var(--epub-ink);
-}
-
-.epub-link-box h1 {
-  margin: 0 0 8px;
-  font-size: 17px;
-  font-size: calc(17px * var(--epub-own, 1));
-  font-weight: 600;
-}
-
-.epub-link-address {
-  max-height: 7.5em;
-  margin: 0 0 8px;
-  overflow-y: auto;
-  overflow-wrap: anywhere;
-  word-break: break-all;
-  font-size: 15px;
-  font-size: calc(15px * var(--epub-own, 1));
-  line-height: 1.5;
-  -webkit-user-select: text;
-  user-select: text;
-}
-
-.epub-link-note {
-  margin: 0;
-  font-size: 13px;
-  font-size: calc(13px * var(--epub-own, 1));
-  line-height: 1.4;
-  color: var(--epub-quiet);
-}
-
-.epub-link-buttons {
-  display: flex;
-  justify-content: flex-end;
-  margin: 4px -12px 0;
-}
-
 /* A book printed from here would be the one chapter on screen, so nothing offers it; this
    only keeps the page's own parts off any paper that does come out. */
 @media print {
-  .epub-bar, .epub-turn, .epub-link { display: none !important; }
+  .epub-bar, .epub-turn { display: none !important; }
 }

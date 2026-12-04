@@ -7,6 +7,17 @@
   with the title bar as you scroll up (#90, thanks @OrwinZavaleta). Turned sideways, the page also
   runs into the strip beside the camera. A swipe in from the edge of the screen shows them for a
   moment. With gesture navigation the handle stays, so one swipe still goes back.
+- Web pages saved as `.html` or `.htm` open as pages, the way a browser shows them, rather than
+  as their code (#93, thanks @sonichy). Their scripts don't run and nothing is fetched from the
+  internet, so a picture or font kept on a website is missing. Pictures kept beside the page
+  show when it was opened from a folder added in Gander.
+- **Show as text** in the menu shows a web page or a Markdown file as the text it is written in.
+  Tap it again to go back.
+- Tapping a link to a website, an email address or a phone number in a document now asks
+  whether to open it, showing the whole address, with Open, Copy address and Cancel (#91,
+  thanks @sonichy). Open hands it to your browser, mail app or dialer; nothing opens without
+  that. This works in Markdown, web pages, Word, OpenDocument text, slides and books, where a
+  link used to show only its address to copy. Links in PDFs can't be tapped yet.
 
 ## 2.12 (2026-11-29)
 

@@ -698,7 +698,9 @@
     <code>shouldOverrideUrlLoading</code> hands the URL to the system browser with
     <code>startActivity</code>. Write it that way and a hostile document has a
     one-tap path to route two below, taken by your app, in the user's name. Gander
-    returns true and drops it. There is also no <code>addJavascriptInterface</code>,
+    returns true. Only a link you tapped goes further: Gander shows you its whole address
+    and opens it only when you press Open, so the path takes two taps with the address in
+    front of you. There is also no <code>addJavascriptInterface</code>,
     the call that reflects a Java object into script running on the document. All a
     page gets is one message channel. Text goes in, like a search query, and all
     Gander accepts back is numbers and a few fixed words.</p>
@@ -723,9 +725,10 @@
 
     <p>Gander only starts an activity when you tap something: Share, Print, "show in folder",
     "save a copy", the system pickers for opening a file or adding a folder, the links
-    on the About screen, and Rate and Share in the home screen's menu. Nothing in a
-    document can reach a browser. That is what the <code>shouldOverrideUrlLoading</code>
-    line in section 02 is for.</p>
+    on the About screen, Rate and Share in the home screen's menu, and Open on a link you
+    tapped in a document, once its address is in front of you. Nothing in a document reaches
+    a browser without that tap and that Open. That is what the
+    <code>shouldOverrideUrlLoading</code> line in section 02 is for.</p>
   </section>
 
   <section>

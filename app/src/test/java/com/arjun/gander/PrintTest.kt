@@ -9,16 +9,20 @@ import org.junit.Test
 /** Print, issue #45: which files print, what the job is called, and the copy a PDF prints from. */
 class PrintTest {
 
-    /** A PDF, the paper documents, slides, Markdown and text; not a sheet, a book, or anything that is not pages of text. */
+    /**
+     * A PDF, the paper documents, slides, Markdown, web pages and text; not a sheet, a book, or
+     * anything that is not pages of text.
+     */
     @Test
     fun theDocumentsPrintAndNothingElse() {
         val printing = FileKind.entries.filter { printRoute(it) != null }
         assertThat(printing).containsExactly(
-            FileKind.PDF, FileKind.PDF_SIMPLE, FileKind.DOCX, FileKind.PROSE, FileKind.PPTX, FileKind.MD, FileKind.TEXT,
+            FileKind.PDF, FileKind.PDF_SIMPLE, FileKind.DOCX, FileKind.PROSE, FileKind.PPTX, FileKind.MD,
+            FileKind.HTML, FileKind.TEXT,
         )
         assertThat(printRoute(FileKind.PDF)).isEqualTo(PrintRoute.FILE)
         assertThat(printRoute(FileKind.PDF_SIMPLE)).isEqualTo(PrintRoute.FILE)
-        for (page in listOf(FileKind.DOCX, FileKind.PROSE, FileKind.PPTX, FileKind.MD, FileKind.TEXT)) {
+        for (page in listOf(FileKind.DOCX, FileKind.PROSE, FileKind.PPTX, FileKind.MD, FileKind.HTML, FileKind.TEXT)) {
             assertThat(printRoute(page)).isEqualTo(PrintRoute.PAGE)
         }
     }

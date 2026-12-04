@@ -2,8 +2,10 @@ package com.arjun.gander
 
 import android.app.Activity
 import android.app.Application
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
@@ -155,6 +157,7 @@ class ViewerActivityTest {
             "budget.csv" to "xlsx.html",
             "deck.pptx" to "pptx.html",
             "notes.md" to "md.html",
+            "page.htm" to "html.html",
             "plain.txt" to "text.html",
             "icon.svg" to "imgweb.html",
             "anim.gif" to "imgweb.html",
@@ -830,6 +833,63 @@ class ViewerActivityTest {
     }
 
     // ---------------------------------------------------------------
+    // Show as text, issue #93
+    // ---------------------------------------------------------------
+
+    /**
+     * A Markdown file and a web page offer to be shown as the text they are written in. Asking
+     * rebuilds the viewer on the text page, with a line under the name, and asking again comes
+     * back. The viewer is rebuilt here from the state it saved, as recreate() rebuilds it.
+     */
+    @Test
+    fun showAsTextOpensMarkdownAndWebPagesInTheTextPageAndBack() {
+        mapOf("notes.md" to "md.html", "page.htm" to "html.html").forEach { (fixture, drawn) ->
+            val uri = FixtureProvider.uriFor(fixture)
+            fun reopened(from: ActivityController<ViewerActivity>): ActivityController<ViewerActivity> {
+                val state = Bundle()
+                from.saveInstanceState(state)
+                val intent = Intent(context, ViewerActivity::class.java)
+                    .setAction(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, context.contentResolver.getType(uri))
+                val controller = closing.build(ViewerActivity::class.java, intent)
+                controller.get().documentLoader = Executor { it.run() }
+                return controller.setup(state).also { shadowOf(Looper.getMainLooper()).idle() }
+            }
+            fun ActivityController<ViewerActivity>.item() =
+                get().findViewById<MaterialToolbar>(R.id.toolbar).menu.findItem(R.id.action_show_as_text)
+
+            val first = view(uri)
+            assertThat(first.pageName()).isEqualTo(drawn)
+            assertThat(first.item().isVisible).isTrue()
+            assertThat(first.item().isChecked).isFalse()
+            assertThat(first.underTheName()).isNull()
+
+            first.get().findViewById<MaterialToolbar>(R.id.toolbar).menu
+                .performIdentifierAction(R.id.action_show_as_text, 0)
+            val asText = reopened(first)
+            assertThat(asText.pageName()).isEqualTo("text.html")
+            assertThat(asText.item().isChecked).isTrue()
+            assertThat(asText.underTheName()).isEqualTo(context.getString(R.string.shown_as_text))
+
+            asText.get().findViewById<MaterialToolbar>(R.id.toolbar).menu
+                .performIdentifierAction(R.id.action_show_as_text, 0)
+            val back = reopened(asText)
+            assertThat(back.pageName()).isEqualTo(drawn)
+            assertThat(back.item().isChecked).isFalse()
+        }
+    }
+
+    /** Only those two: a text file already is its text, and a Word file's is not readable. */
+    @Test
+    fun showAsTextIsOfferedForNothingElse() {
+        listOf("plain.txt", "report.docx", "six-pages.pdf").forEach { fixture ->
+            val item = open(fixture).get().findViewById<MaterialToolbar>(R.id.toolbar).menu
+                .findItem(R.id.action_show_as_text)
+            assertThat("$fixture ${item.isVisible}").isEqualTo("$fixture false")
+        }
+    }
+
+    // ---------------------------------------------------------------
     // Unknown formats, issue #51
     // ---------------------------------------------------------------
 
@@ -1044,12 +1104,14 @@ class ViewerActivityTest {
 
     private class Request(
         private val url: Uri,
-        private val headers: Map<String, String>
+        private val headers: Map<String, String>,
+        private val tapped: Boolean = false,
+        private val mainFrame: Boolean = tapped,
     ) : WebResourceRequest {
         override fun getUrl() = url
-        override fun isForMainFrame() = false
+        override fun isForMainFrame() = mainFrame
         override fun isRedirect() = false
-        override fun hasGesture() = false
+        override fun hasGesture() = tapped
         override fun getMethod() = "GET"
         override fun getRequestHeaders() = headers
     }
@@ -2127,6 +2189,58 @@ class ViewerActivityTest {
             )
             assertThat("$url blocked: $blocked").isEqualTo("$url blocked: true")
         }
+    }
+
+    /**
+     * A link the reader taps to a website is stopped like any other, and its whole address
+     * offered to them, issue #91. Open hands it to the browser, Copy puts it on the clipboard,
+     * and a second tap while the box is up does not stack another.
+     */
+    @Test
+    fun aTappedLinkToAWebsiteIsOfferedWithItsWholeAddress() {
+        val viewer = open("notes.md")
+        val web = viewer.webView()!!
+        val address = "https://example.com/ferry?day=1"
+        fun tap() = web.webViewClient.shouldOverrideUrlLoading(web, Request(Uri.parse(address), emptyMap(), tapped = true))
+
+        assertThat(tap()).isTrue()
+        shadowOf(Looper.getMainLooper()).idle()
+        val box = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        assertThat(box.isShowing).isTrue()
+        assertThat(box.findViewById<TextView>(android.R.id.message)!!.text.toString()).isEqualTo(address)
+        assertThat(tap()).isTrue()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertThat(ShadowDialog.getLatestDialog()).isSameInstanceAs(box)
+
+        box.getButton(DialogInterface.BUTTON_NEUTRAL).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+        assertThat(clipboard.primaryClip!!.getItemAt(0).text.toString()).isEqualTo(address)
+
+        tap()
+        shadowOf(Looper.getMainLooper()).idle()
+        val again = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        again.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val started = shadowOf(viewer.get()).nextStartedActivity
+        assertThat(started.action).isEqualTo(Intent.ACTION_VIEW)
+        assertThat(started.data.toString()).isEqualTo(address)
+        assertThat(started.categories).contains(Intent.CATEGORY_BROWSABLE)
+    }
+
+    /** What the page asks for on its own, with no tap, is stopped and offered to nobody. */
+    @Test
+    fun aLinkFollowedWithoutATapIsOfferedToNobody() {
+        val viewer = open("notes.md")
+        val web = viewer.webView()!!
+        val before = ShadowDialog.getLatestDialog()
+        val blocked = web.webViewClient.shouldOverrideUrlLoading(
+            web, Request(Uri.parse("https://example.com/"), emptyMap(), tapped = false, mainFrame = true)
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+        assertThat(blocked).isTrue()
+        assertThat(ShadowDialog.getLatestDialog()).isSameInstanceAs(before)
+        assertThat(shadowOf(viewer.get()).nextStartedActivity).isNull()
     }
 
     @Test

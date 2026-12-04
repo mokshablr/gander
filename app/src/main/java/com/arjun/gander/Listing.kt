@@ -118,7 +118,7 @@ internal fun badgeFor(name: String, mime: String?): Pair<String, Int> {
         FileKind.IMAGE, FileKind.IMAGE_WEB -> IMG_BADGE
         FileKind.PLAYER -> if (FileKind.isAudioExt(ext)) AUD_BADGE else VID_BADGE
         FileKind.MD -> MD_BADGE
-        FileKind.TEXT -> TXT_BADGE
+        FileKind.TEXT, FileKind.HTML -> TXT_BADGE
         FileKind.MODEL -> MODEL_BADGE
         FileKind.ARCHIVE -> ZIP_BADGE
         FileKind.UNSUPPORTED -> FILE_BADGE

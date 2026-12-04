@@ -580,3 +580,26 @@ def test_a_list_bullet_in_wingdings_3_is_its_arrowhead(viewer, page, made):
                        ' text:bullet-char="\uf07d"><style:text-properties style:font-name="Wingdings 3"/>'
                        '</text:list-level-style-bullet></text:list-style>')
     assert labels(page) == ["\u25b6", "\u25b6"]
+
+
+def test_a_link_to_a_website_mail_or_a_phone_leads_there_and_any_other_nowhere(viewer, page, made):
+    """
+    A tap on the first three is offered to the reader by the app (#91), as a link in any other
+    document is. One to a file or a script is drawn as a link and leads nowhere.
+    """
+    open_odt(viewer, page, made,
+             '<text:p>'
+             '<text:a xlink:type="simple" xlink:href="https://example.invalid/ferry">web</text:a> '
+             '<text:a xlink:type="simple" xlink:href="mailto:keeper@example.invalid">mail</text:a> '
+             '<text:a xlink:type="simple" xlink:href="tel:+15550100">phone</text:a> '
+             '<text:a xlink:type="simple" xlink:href="../Pictures/a.png">file</text:a> '
+             '<text:a xlink:type="simple" xlink:href="javascript:alert(1)">script</text:a>'
+             '</text:p>')
+    links = page.eval_on_selector_all("a", "as => as.map(a => [a.textContent, a.getAttribute('href')])")
+    assert links == [
+        ["web", "https://example.invalid/ferry"],
+        ["mail", "mailto:keeper@example.invalid"],
+        ["phone", "tel:+15550100"],
+        ["file", None],
+        ["script", None],
+    ]

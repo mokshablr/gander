@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- The policy in ViewerPolicy.kt, which says why each part is there. ViewerPolicyTest
+     keeps this copy word for word the same as that one, in every page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web page</title>
+<link rel="stylesheet" href="app.css">
+<style>
+  /* White in a dark theme too, as a browser shows a page that sets no colours of its own. The
+     page's own background replaces it once it is read: see html.js. */
+  body { background: #ffffff; }
+</style>
+<script src="lib/purify.min.js"></script>
+</head>
+<body>
+<div id="vw-status" class="vw-status vw-wait">Rendering…</div>
+<div id="content"></div>
+<script src="app.js"></script>
+<script src="find.js"></script>
+<script src="html.js"></script>
+</body>
+</html>

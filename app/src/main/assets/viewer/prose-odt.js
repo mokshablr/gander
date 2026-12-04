@@ -867,9 +867,10 @@ function odtInlineNode(state, c, into, ctx) {
     }
     ctx.space.held = false;
   } else if (n === "a") {
-    // Drawn as a link and leading nowhere: nothing in a document opens a web page
-    // from Gander, which is one of the four ways out that the app keeps shut
+    // A tap on one to a website, an email address or a phone number is offered to the reader
+    // by the app (#91). Any other leads nowhere.
     var link = document.createElement("a");
+    vwLinkTo(link, odtAttr(c, "xlink", "href"));
     into.appendChild(link);
     odtInline(state, c, link, ctx);
   } else if (n === "note") {

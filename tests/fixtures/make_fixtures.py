@@ -2452,6 +2452,41 @@ Text after the injected markup, so the sanitiser can be seen to have kept it.
     (OUT / "notes.md").write_text(md, encoding="utf-8")
     written(OUT / "notes.md")
 
+    # Issue #93. A page saved from a browser, in the Windows code page its meta element names,
+    # so "café" is one byte that reads right only if that is honoured. Its stylesheet colours
+    # the page and must not reach Gander's own; script runs four ways and a frame would load
+    # another page, and none of them may survive. One link goes to a place in the page, one to
+    # a website, and one would run script.
+    page = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="windows-1252">
+<title>Willowmere ferry timetable</title>
+<style>
+  body { background: #fdf6e3; font-family: serif; }
+  h1 { color: #b58900; }
+  .note { border: 2px solid #268bd2; }
+</style>
+<script>document.title = "ran";</script>
+</head>
+<body onload="document.body.dataset.ran = 1">
+<h1 id="top">Willowmere ferry timetable</h1>
+<p>Sailings from Heronsgate pier, with a caf\u00e9 on board.</p>
+<p class="note">Times are invented, as is the ferry.</p>
+<p><a href="#winter">Winter sailings</a> <a href="https://example.com/ferry">Website</a>
+<a href="javascript:document.body.dataset.ran = 1">Run</a> <a href="other.htm">Other page</a></p>
+<img src="x" onerror="document.body.dataset.ran = 1" alt="Picture that is not there">
+<iframe src="https://example.com/"></iframe>
+<div style="height: 1600px"></div>
+<h2 id="winter">Winter sailings</h2>
+<p>Two sailings a day from Heronsgate.</p>
+<script>document.body.dataset.ran = 1;</script>
+</body>
+</html>
+"""
+    (OUT / "page.htm").write_bytes(page.encode("windows-1252"))
+    written(OUT / "page.htm")
+
     plain = (
         "Plain text, opened by the text viewer.\n"
         "A second line so the newline handling is visible.\n"

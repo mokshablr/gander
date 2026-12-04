@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import highlight_count, status_text
+from helpers import RECORD_OFFERS, highlight_count, offered, status_text
 
 BOOK = "harbour.epub"
 
@@ -382,10 +382,12 @@ def test_nothing_outside_the_book_is_asked_for(viewer, page):
     A picture on another host, a picture the book does not hold and a web link that is
     tapped: none of them may become a request. The policy would refuse the first, and
     conftest fails a test where anything was refused, so this also checks that the page
-    never tried.
+    never tried. The link is handed to the app to offer the reader (#91), which is not a
+    request the page makes.
     """
     asked = []
     page.on("request", lambda r: asked.append(r.url))
+    page.add_init_script(RECORD_OFFERS)
     open_book(viewer, page)
     turn_to(page, "The Lamp Room")
     page.click("#book #web-link")
@@ -475,107 +477,28 @@ def test_a_file_that_is_not_a_book_sends_no_contents(viewer, page, port, made):
     assert not [m for m in channel.messages() if m.startswith("contents")]
 
 
-def test_a_web_link_shows_its_address_and_goes_nowhere(viewer, page, port):
+def test_a_web_link_is_handed_to_the_app_and_the_book_stays(viewer, page):
     """
-    Gander opens no web address, so the link says where it goes and offers to copy that.
-    Nothing is asked of the network and the chapter stays where it is.
+    The app shows the reader the address and opens it only if they say so (#91), so the page
+    asks for it as a tap on a link would. Here nothing answers that, as the app would not let
+    it go anywhere, and the chapter stays where it is.
     """
-    asked = []
-    page.on("request", lambda r: asked.append(r.url))
-    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    went = []
+
+    def answer(route):
+        went.append((route.request.url, route.request.is_navigation_request()))
+        route.fulfill(status=204)
+
+    page.route("https://example.invalid/**", answer)
     open_book(viewer, page)
-    channel = port()
     turn_to(page, "The Lamp Room")
     here = page.url
 
     page.click("#book #web-link")
-    page.wait_for_selector("#epub-link", state="visible")
-    channel.wait_for(r"cover 1")
-    assert page.text_content("#epub-link-address") == "https://example.invalid/"
-
-    page.click("#epub-link-copy")
-    page.wait_for_function("() => document.querySelector('#epub-link-copy').textContent === 'Copied'")
-    assert page.evaluate("() => navigator.clipboard.readText()") == "https://example.invalid/"
-
-    channel.clear_inbox()
-    channel.close_over()
-    page.wait_for_selector("#epub-link", state="hidden")
-    channel.wait_for(r"cover 0")
+    page.wait_for_timeout(400)
+    assert went == [("https://example.invalid/", True)]
     assert page.url == here
-    assert not [u for u in asked if "example.invalid" in u]
     assert "The Lamp Room" in page.text_content("#book h1")
-
-
-# Copying as WebView 66 allows it: the older way only while the tap is still being handled,
-# and the newer way refused a moment after it was asked. This browser allows both at any
-# time, so each is put in the page's way where the page would find it.
-OLDER_COPY_ONLY_IN_THE_TAP = """
-(function () {
-  var real = Document.prototype.execCommand, inTap = false;
-  document.addEventListener('click', function () {
-    inTap = true;
-    setTimeout(function () { inTap = false; }, 0);
-  }, true);
-  Document.prototype.execCommand = function () {
-    window.__olderCopy = (window.__olderCopy || []).concat(inTap);
-    return inTap && real.apply(this, arguments);
-  };
-})();
-"""
-OLDER_COPY_REFUSED = """
-Document.prototype.execCommand = function () {
-  window.__olderCopy = (window.__olderCopy || []).concat(false);
-  return false;
-};
-"""
-NEWER_COPY_REFUSED = """
-Object.defineProperty(Clipboard.prototype, 'writeText', { value: function () {
-  window.__refusedCopy = (window.__refusedCopy || 0) + 1;
-  return new Promise(function (yes, no) { setTimeout(function () { no(new Error('not allowed')); }, 0); });
-} });
-"""
-
-
-def copy_the_lamp_rooms_link(viewer, page):
-    open_book(viewer, page)
-    turn_to(page, "The Lamp Room")
-    page.click("#book #web-link")
-    page.click("#epub-link-copy")
-
-
-def test_an_address_is_copied_while_the_tap_is_still_being_handled(viewer, page):
-    """
-    On WebView 66 the newer way is refused, and by the time it has said so the older way is
-    refused as well, so Copy address did nothing there. The older way is asked first.
-    """
-    page.context.grant_permissions(["clipboard-read"])
-    page.add_init_script(OLDER_COPY_ONLY_IN_THE_TAP + NEWER_COPY_REFUSED)
-    copy_the_lamp_rooms_link(viewer, page)
-    page.wait_for_function("() => document.querySelector('#epub-link-copy').textContent === 'Copied'")
-    assert page.evaluate("() => window.__olderCopy") == [True]
-    assert page.evaluate("() => navigator.clipboard.readText()") == "https://example.invalid/"
-    # Nothing is left selected on the page once it is copied
-    assert page.evaluate("() => String(window.getSelection())") == ""
-
-
-def test_an_address_is_copied_the_newer_way_where_the_older_is_refused(viewer, page):
-    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
-    page.add_init_script(OLDER_COPY_REFUSED)
-    copy_the_lamp_rooms_link(viewer, page)
-    page.wait_for_function("() => document.querySelector('#epub-link-copy').textContent === 'Copied'")
-    assert page.evaluate("() => window.__olderCopy") == [False]
-    assert page.evaluate("() => navigator.clipboard.readText()") == "https://example.invalid/"
-    assert page.evaluate("() => String(window.getSelection())") == ""
-
-
-def test_an_address_no_way_will_copy_is_left_selected(viewer, page):
-    """The reader's own Copy, from a long press on what is selected, still has it."""
-    page.add_init_script(OLDER_COPY_REFUSED + NEWER_COPY_REFUSED)
-    copy_the_lamp_rooms_link(viewer, page)
-    page.wait_for_function("() => window.__refusedCopy === 1")
-    page.wait_for_timeout(100)
-    assert page.text_content("#epub-link-copy") == "Copy address"
-    assert page.evaluate("() => String(window.getSelection())") == "https://example.invalid/"
 
 
 @pytest.mark.parametrize("href,shown", [
@@ -587,21 +510,15 @@ def test_an_address_no_way_will_copy_is_left_selected(viewer, page):
     ("intent://example.invalid#Intent;end", None),
     ("missing.xhtml", None),
 ], ids=["web", "mail", "telephone", "no scheme", "ftp", "intent", "a file the book has not got"])
-def test_which_links_out_of_the_book_show_an_address(viewer, page, made, href, shown):
+def test_which_links_out_of_the_book_are_offered(viewer, page, made, href, shown):
+    page.add_init_script(RECORD_OFFERS)
     book = little_book(made, "links.epub", [(
         "", "", f'<body><h1>Links</h1><p><a id="out" href="{href}">A link</a></p></body>',
     )])
     open_book(viewer, page, fixture=book)
     page.click("#book #out")
     page.wait_for_timeout(200)
-    if shown is None:
-        assert not page.is_visible("#epub-link")
-    else:
-        assert page.is_visible("#epub-link")
-        assert page.text_content("#epub-link-address") == shown
-        # A tap on the book behind the box puts it away
-        page.mouse.click(20, 20)
-        assert not page.is_visible("#epub-link")
+    assert offered(page) == ([shown] if shown else [])
     assert "Links" in page.text_content("#book h1")
 
 
@@ -1922,7 +1839,6 @@ def test_a_rule_drawn_in_black_takes_the_pages_ink_on_a_dark_phone(viewer, page,
 
 OWN_WORDS = [
     ("#epub-where", 13), ("#epub-next", 15),
-    ("#epub-link-title", 17), ("#epub-link-address", 15), (".epub-link-note", 13),
 ]
 
 

@@ -8,7 +8,7 @@ import java.io.ByteArrayOutputStream
 
 /**
  * The pictures a Markdown file names by a path from its own folder, such as `![](shots/home.png)`,
- * served to its page at [PATH]. Issue #62.
+ * served to its page at [PATH]. Issue #62. A web page's `<img src="shots/home.png">` the same way.
  *
  * Only a file opened from a folder added in Gander has a folder to look in, since Gander holds a
  * grant on the whole of that folder. Open with from another app grants the one file, so there the
@@ -25,7 +25,7 @@ internal class PicturesBeside(private val resolver: ContentResolver, private val
 
     private val listings = HashMap<String, List<ChildDoc>?>()
 
-    /** The picture md.js asks for by the path the file gives, or null for anything else. */
+    /** The picture md.js or html.js asks for by the path the file gives, or null for anything else. */
     fun respond(src: String?): WebResourceResponse? {
         val picture = src?.let(::find) ?: return null
         return runCatching {

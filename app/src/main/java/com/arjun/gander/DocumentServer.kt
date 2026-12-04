@@ -39,7 +39,8 @@ internal class DocumentServer(
     @Volatile
     var total = -1L
 
-    private val picturesBeside = if (kind == FileKind.MD) PicturesBeside(resolver, uri) else null
+    private val picturesBeside =
+        if (kind == FileKind.MD || kind == FileKind.HTML) PicturesBeside(resolver, uri) else null
 
     fun respond(request: WebResourceRequest): WebResourceResponse? {
         val url = request.url
@@ -94,7 +95,7 @@ internal class DocumentServer(
      *
      * A fresh stream per request: the page asks for many, and out of order.
      *
-     * Asked with [guessEncoding], by the text page, a whole file comes with the code page
+     * Asked with [guessEncoding], by the text page and the HTML page, a whole file comes with the code page
      * [TextEncoding] finds it in, under [ENCODING_HEADER], when it is not UTF-8.
      */
     private fun docResponse(range: String?, total: Long, guessEncoding: Boolean = false): WebResourceResponse {
@@ -175,8 +176,9 @@ private fun notFound(): WebResourceResponse = WebResourceResponse(
 /**
  * Gander's own pages, which is everything a viewer may navigate to: unsupported.html
  * hands a file on to text.html, and a link inside a document may jump to a heading in
- * the page it is on. Nothing off this host is opened, in the viewer or anywhere else,
- * so a link cannot hand the browser a URL either. Nor the document at /doc/, the one
+ * the page it is on. Nothing off this host is opened in the viewer. A link the reader
+ * taps to a website, an email address or a phone number is offered to them instead, and
+ * goes to another app only if they say Open: see addressToOffer. Nor the document at /doc/, the one
  * thing on the host that is not Gander's: opened as a page, a file would be rendered
  * as whatever its type says rather than by the viewer that makes it safe to look at.
  */

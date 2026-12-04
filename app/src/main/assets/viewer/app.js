@@ -401,6 +401,58 @@ var VW_NIGHT_MATRIX = [
   [-0.426, -1.430, 0.856, 1]
 ];
 
+/*
+ * A picture named by a path from the file's own folder is asked of DocumentServer, which finds it
+ * when the file was opened from a folder added in Gander: see PicturesBeside.kt. For the Markdown
+ * page and the HTML page alike.
+ */
+function vwPointPicturesBeside(root) {
+  root.querySelectorAll("img[src]").forEach(function (img) {
+    var src = img.getAttribute("src");
+    if (vwBesideTheFile(src)) img.setAttribute("src", vwBesideUrl(src));
+  });
+  // Such as the dark version of a logo. A srcset lists "address size" pairs, split at a comma
+  // that ends an address.
+  root.querySelectorAll("img[srcset], source[srcset]").forEach(function (el) {
+    el.setAttribute("srcset", el.getAttribute("srcset").replace(/(^|,)(\s*)(\S*[^\s,])/g,
+      function (all, comma, space, src) {
+        return comma + space + (vwBesideTheFile(src) ? vwBesideUrl(src) : src);
+      }));
+  });
+}
+
+/* Not a URL, nor a path from the top of a website, nor a link within the page */
+function vwBesideTheFile(src) {
+  return !/^\s*([a-z][a-z\d+.-]*:|[\/\\#]|$)/i.test(src);
+}
+
+function vwBesideUrl(src) {
+  return "/beside?path=" + encodeURIComponent(src);
+}
+
+/*
+ * Gives [link] [href] to lead to where it is a website, an email address or a phone number, the
+ * addresses the app offers a reader who taps a link (#91), and leaves it leading nowhere
+ * otherwise. For a reader that builds its links itself rather than taking a document's markup.
+ */
+function vwLinkTo(link, href) {
+  href = String(href || "").trim();
+  if (/^(https?|mailto|tel):/i.test(href)) link.setAttribute("href", href);
+}
+
+/*
+ * Hands the app [address], a website, email address or phone number a link the reader just
+ * tapped leads to, for a page that takes the tap itself, as a book's does. It goes as the tap
+ * on the link would have gone: the app stops it, shows the reader the address and opens it
+ * only if they say so (addressToOffer in LinkOffer.kt). Called inside the tap, which is how
+ * the app knows a person asked.
+ */
+function vwOfferAddress(address) {
+  var a = document.createElement("a");
+  a.href = address;
+  a.click();
+}
+
 function vwDocUrl() {
   return "/doc/file" + (vwExt ? "." + vwExt : "");
 }

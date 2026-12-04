@@ -464,3 +464,20 @@ def test_formula_openers_that_never_close_cannot_stall_the_page(viewer, page, ma
     page.wait_for_function(
         "() => document.getElementById('vw-status').style.display === 'none'", timeout=5000
     )
+
+
+def test_a_tapped_link_to_a_website_asks_to_go_there(viewer, page, made):
+    """The app stops it and offers the address to the reader (#91); the page stays."""
+    went = []
+
+    def answer(route):
+        went.append((route.request.url, route.request.is_navigation_request()))
+        route.fulfill(status=204)
+
+    page.route("https://example.invalid/**", answer)
+    viewer("md.html", made("links.md", "# Links\n\n[The ferry](https://example.invalid/ferry)\n"))
+    wait_for_render(page)
+    page.click("#content a")
+    page.wait_for_timeout(300)
+    assert went == [("https://example.invalid/ferry", True)]
+    assert page.text_content("#content h1") == "Links"

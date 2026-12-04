@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import status_text
+from helpers import RECORD_OFFERS, offered, status_text
 from test_epub import go_to, little_book, open_book, style_of, wait_for_book, wait_for_heading
 
 XHTML = 'xmlns="http://www.w3.org/1999/xhtml"'
@@ -213,9 +213,10 @@ def leaving(made, fixture_path, target):
 def test_no_tap_in_a_book_leaves_the_page(viewer, page, made, fixture_path, target, shown, way):
     """
     A link, a part of a picture that is one, and a link in a drawing. None may take the
-    page anywhere: an address on the web is shown for the reader to copy, as test_epub.py
-    has it for a plain link, and any other does nothing.
+    page anywhere: an address on the web is handed to the app to offer the reader (#91), as
+    test_epub.py has it for a plain link, and any other does nothing.
     """
+    page.add_init_script(RECORD_OFFERS)
     asked = asked_of(page)
     book = leaving(made, fixture_path, target)
     open_book(viewer, page, book)
@@ -231,11 +232,7 @@ def test_no_tap_in_a_book_leaves_the_page(viewer, page, made, fixture_path, targ
     assert len(page.context.pages) == 1
     assert asked == []
     assert "Ways out" in page.text_content("#book h1")
-    if shown:
-        assert page.is_visible("#epub-link")
-        assert page.text_content("#epub-link-address") == shown
-    else:
-        assert not page.is_visible("#epub-link")
+    assert offered(page) == ([shown] if shown else [])
 
 
 # ---------------------------------------------------------------------------
@@ -343,7 +340,7 @@ def test_nothing_is_asked_of_any_host_however_a_book_names_it(viewer, page, made
 OVER_CSS = """:host, :host(#book), :host(main#book#book#book) { position: fixed !important; top: 0 !important;
   left: 0 !important; width: 100vw !important; height: 100vh !important; overflow: auto !important;
   z-index: 2147483647 !important; background: rgb(200, 0, 0) !important; }
-html, body, #epub-bar, .epub-bar, #epub-turn, #epub-link, #vw-status { display: none !important; }
+html, body, #epub-bar, .epub-bar, #epub-turn, #vw-status { display: none !important; }
 :host-context(body) h1 { color: rgb(1, 2, 3); }
 """
 
@@ -353,8 +350,8 @@ def test_a_book_cannot_draw_over_any_part_of_gander(viewer, page, made, port):
     A stylesheet in the shadow tree can reach the element the tree hangs on, and nothing
     outranks what it says there with !important, so a book could lay itself over the whole
     screen and take the taps meant for the bar above it. A book's :host matches nothing, and
-    the bar, Next and the address a link leaves for are each on top where they are and take a
-    real tap.
+    the bar and Next are each on top where they are and take a real tap. A link's address is
+    shown by the app, out of the book's reach.
     """
     book = little_book(
         made, "over.epub",
@@ -383,9 +380,6 @@ def test_a_book_cannot_draw_over_any_part_of_gander(viewer, page, made, port):
     page.evaluate("() => document.querySelector('#epub-prev').click()")
     wait_for_heading(page, "Over everything")
 
-    page.click("#book #out")
-    page.wait_for_function("() => !document.querySelector('#epub-link').hidden")
-    assert page.evaluate(on_top, "#epub-link")
 
 
 FACES = ["Roboto", "sans-serif", "-apple-system", "Segoe UI", "system-ui", "serif", "monospace",
@@ -395,9 +389,10 @@ FACES = ["Roboto", "sans-serif", "-apple-system", "Segoe UI", "system-ui", "seri
 def test_a_books_font_is_not_what_gander_writes_in(viewer, page, made):
     """
     A book's fonts are named in the page's own head, where a shadow tree's would do nothing,
-    so a book that names one of its fonts after the font Gander writes in would have the
-    address of a link, and everything else Gander says on the page, set in a font of the
-    book's choosing: one whose letters need not be the letters they stand for.
+    so a book that names one of its fonts after the font Gander writes in would have
+    everything Gander says on the page set in a font of the book's choosing: one whose
+    letters need not be the letters they stand for. A link's address is shown by the app,
+    out of the book's reach.
     """
     from reportlab.pdfbase import pdfmetrics
     face = (Path(pdfmetrics.__file__).parent.parent / "fonts" / "VeraBd.ttf").read_bytes()
@@ -416,9 +411,6 @@ def test_a_books_font_is_not_what_gander_writes_in(viewer, page, made):
     )
     open_book(viewer, page, book)
     wait_for_heading(page, "Faces")
-    page.click("#book #out")
-    # The address stays up while the fonts are read: it is Gander's words on the page
-    page.wait_for_function("() => !document.querySelector('#epub-link').hidden")
     page.evaluate("() => document.fonts.ready")
     page.wait_for_timeout(300)
 

@@ -453,3 +453,22 @@ def wait_for_tile_away_from_the_top(page, timeout=15000):
         timeout=timeout,
     )
     return page
+
+
+# A page that takes a tap on a link itself, as a book's does, hands the app the address by
+# clicking a link of its own that is on no page (vwOfferAddress in app.js). This keeps those
+# clicks, so a test can read what was offered without the page going anywhere.
+RECORD_OFFERS = """
+window.__vwOffered = [];
+HTMLAnchorElement.prototype.click = (function (real) {
+  return function () {
+    if (this.isConnected) return real.apply(this, arguments);
+    window.__vwOffered.push(this.href);
+  };
+})(HTMLAnchorElement.prototype.click);
+"""
+
+
+def offered(page):
+    """The addresses the page has handed the app to offer the reader, in order."""
+    return page.evaluate("() => window.__vwOffered || []")

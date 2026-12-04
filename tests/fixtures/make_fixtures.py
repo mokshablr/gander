@@ -420,6 +420,37 @@ def pdfs() -> None:
     c.save()
     written(OUT / "encrypted.pdf")
 
+    # links.pdf: #91 for PDFs. Page 1 carries a link of each kind, one per line
+    # at a known height: a website, an email address, a place partway down page
+    # 3 and a javascript: address, which pdf.js keeps from the page. Page 3's
+    # place is an XYZ destination whose top is the "Notes" heading, with two
+    # pages after it so that a jump there is not stopped by the document's end.
+    c = new(OUT / "links.pdf")
+    c.setFont("Helvetica", 14)
+    for y, words, kind, to in [
+        (700, "The Willow Press website", "url", "https://example.com/press"),
+        (660, "Write to the desk", "url", "mailto:desk@example.com"),
+        (620, "Notes on page three", "rect", "notes"),
+        (580, "A script that runs nothing", "url", "javascript:void(0)"),
+    ]:
+        c.drawString(72, y, words)
+        rect = (72, y - 4, 72 + c.stringWidth(words, "Helvetica", 14), y + 14)
+        if kind == "url":
+            c.linkURL(to, rect, relative=0)
+        else:
+            c.linkRect("", to, rect, relative=0)
+    c.drawString(72, 540, "A line that leads nowhere")
+    c.showPage()
+    for n in (2, 3, 4, 5):
+        c.setFont("Helvetica-Bold", 18)
+        c.drawString(72, 760, f"Page {n}")
+        if n == 3:
+            c.drawString(72, 300, "Notes")
+            c.bookmarkPage("notes", fit="XYZ", left=0, top=320)
+        c.showPage()
+    c.save()
+    written(OUT / "links.pdf")
+
     # Named .pdf, is not one. pdf.js must say so rather than showing nothing.
     (OUT / "not-a-pdf.pdf").write_bytes(
         b"This file is named .pdf and is plain text. It is not a PDF at all.\n"

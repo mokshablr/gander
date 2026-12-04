@@ -2556,10 +2556,17 @@ function onCommand(msg) {
  * the way past to be drawn, which MAX_IN_FLIGHT and DRAW_PAGES are there to stop. The bounds
  * are checked again, since a number off the port is only text.
  */
-function goToPage(n) {
+function goToPage(n, down) {
   if (!doc || !slots.length || !(n >= 1 && n <= slots.length)) return;
   var target = slots[n - 1];
   place(target).then(function () {
+    /* A link's place partway down the page, [down] of its height, goes where the page's top
+       would, under the room the title bar is given */
+    if (down > 0) {
+      var room = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      var r = target.box.getBoundingClientRect();
+      window.scrollTo(window.scrollX, window.scrollY + r.top + r.height * down - room);
+    }
     want(target);
     pump();
     reportPage();
@@ -2568,6 +2575,142 @@ function goToPage(n) {
     scheduleRefine();
   });
 }
+
+/*
+ * Links, issue #91 as books and web pages have them. A PDF's link is no part of its text: it
+ * is an annotation, a box on the page with an address or a place in the document. No element
+ * stands for one, since anything laid over the text layer would be in the way of a selection
+ * dragged across it (#22). A tap is measured against the page's boxes instead.
+ *
+ * A tap is a link's only once no second tap has followed, as a double tap zooms here and the
+ * page sees both its taps as clicks. A web, mail or phone address goes to the app, which
+ * offers it to the reader (vwOfferAddress in app.js); the wait is well inside the time a tap
+ * still counts as the reader's. A place in the document is gone to, as a contents entry is.
+ */
+var LINK_SLOP_DP = 6;
+/* PDF's HIDDEN and NOVIEW annotation flags: a link not drawn is not there to tap */
+var LINK_UNSEEN = 0x2 | 0x20;
+/* The links on each page by its number, asked for on the first tap on it */
+var linksOn = {};
+var linkTimer = 0;
+var lastClickAt = 0;
+var selectedAtDown = false;
+
+function linksOf(n) {
+  if (!linksOn[n]) {
+    linksOn[n] = doc.getPage(n).then(function (page) {
+      return page.getAnnotations({ intent: "display" }).then(function (all) {
+        return {
+          viewport: page.getViewport({ scale: 1 }),
+          links: all.filter(function (a) {
+            return a.subtype === "Link" && !(a.annotationFlags & LINK_UNSEEN) &&
+              (a.url || a.dest || /^(Next|Prev|First|Last)Page$/.test(a.action || ""));
+          }).map(function (a) { return { boxes: boxesOf(a), link: a }; })
+        };
+      });
+    }).catch(function () { return { viewport: null, links: [] }; });
+  }
+  return linksOn[n];
+}
+
+/* A link's boxes in PDF space as [left, bottom, right, top]: one per quadrilateral where a
+   link runs over more than one line, else its rectangle */
+function boxesOf(a) {
+  var q = a.quadPoints;
+  if (!q || q.length < 8) return [normalised(a.rect)];
+  var boxes = [];
+  for (var i = 0; i + 8 <= q.length; i += 8) {
+    var xs = [q[i], q[i + 2], q[i + 4], q[i + 6]];
+    var ys = [q[i + 1], q[i + 3], q[i + 5], q[i + 7]];
+    boxes.push([Math.min.apply(null, xs), Math.min.apply(null, ys),
+      Math.max.apply(null, xs), Math.max.apply(null, ys)]);
+  }
+  return boxes;
+}
+
+function normalised(r) {
+  return [Math.min(r[0], r[2]), Math.min(r[1], r[3]), Math.max(r[0], r[2]), Math.max(r[1], r[3])];
+}
+
+/*
+ * The link under [fx] and [fy], fractions across and down a page, with [slop] PDF units of
+ * room round each box for a finger: one the point is in first, else the nearest within reach.
+ */
+function linkAt(found, fx, fy, slop) {
+  if (!found.viewport) return null;
+  var p = found.viewport.convertToPdfPoint(fx * found.viewport.width, fy * found.viewport.height);
+  var best = null;
+  var bestGap = Infinity;
+  found.links.forEach(function (l) {
+    l.boxes.forEach(function (b) {
+      var gap = Math.max(b[0] - p[0], 0, p[0] - b[2]) + Math.max(b[1] - p[1], 0, p[1] - b[3]);
+      if (gap <= slop && gap < bestGap) { best = l.link; bestGap = gap; }
+    });
+  });
+  return best;
+}
+
+function follow(link, n) {
+  if (link.url) {
+    vwOfferAddress(link.url);
+  } else if (link.dest) {
+    var explicit = typeof link.dest === "string" ? doc.getDestination(link.dest) : Promise.resolve(link.dest);
+    Promise.all([explicit, pageOf(link.dest, {})]).then(function (got) {
+      if (!got[1]) return;
+      return doc.getPage(got[1]).then(function (page) { goToPage(got[1], downTo(page, got[0])); });
+    }).catch(function () { /* A place that will not read goes nowhere */ });
+  } else {
+    goToPage({ NextPage: n + 1, PrevPage: n - 1, FirstPage: 1, LastPage: slots.length }[link.action]);
+  }
+}
+
+/*
+ * How far down its page, as a fraction, a destination puts the reader: the top it names for
+ * XYZ, FitH, FitBH and FitR, or the page's own top for the rest and for a top left unsaid.
+ */
+function downTo(page, explicit) {
+  if (!Array.isArray(explicit) || !explicit[1]) return 0;
+  var a = explicit.slice(2);
+  var top = { XYZ: a[1], FitH: a[0], FitBH: a[0], FitR: a[3] }[explicit[1].name];
+  if (typeof top !== "number") return 0;
+  var viewport = page.getViewport({ scale: 1 });
+  var y = viewport.convertToViewportPoint(0, top)[1] / viewport.height;
+  return Math.min(1, Math.max(0, y));
+}
+
+/* A tap that puts a selection away is for that and not for a link under it */
+document.addEventListener("pointerdown", function () {
+  var chosen = window.getSelection();
+  selectedAtDown = !!chosen && !chosen.isCollapsed;
+}, { capture: true, passive: true });
+
+document.addEventListener("click", function (e) {
+  var now = Date.now();
+  var second = now - lastClickAt < DOUBLE_TAP_GAP_MS;
+  lastClickAt = now;
+  clearTimeout(linkTimer);
+  linkTimer = 0;
+  if (second || selectedAtDown || locked || !doc || e.defaultPrevented) return;
+  var box = e.target.closest ? e.target.closest(".pg") : null;
+  var slot = box && box._slot;
+  if (!slot) return;
+  var r = box.getBoundingClientRect();
+  var fx = (e.clientX - r.left) / r.width;
+  var fy = (e.clientY - r.top) / r.height;
+  if (!(fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1)) return;
+  var vv = window.visualViewport;
+  var slopCss = LINK_SLOP_DP * perDp() / (vv && vv.scale > 0 ? vv.scale : 1);
+  var found = linksOf(slot.n);
+  var waited = new Promise(function (done) { linkTimer = setTimeout(done, DOUBLE_TAP_GAP_MS); });
+  var timer = linkTimer;
+  Promise.all([found, waited]).then(function (got) {
+    if (linkTimer !== timer) return;
+    linkTimer = 0;
+    var unit = got[0].viewport ? got[0].viewport.width / r.width : 0;
+    var link = linkAt(got[0], fx, fy, slopCss * unit);
+    if (link) follow(link, slot.n);
+  });
+});
 
 /*
  * Asks for the password of an encrypted document, then hands it back to pdf.js.

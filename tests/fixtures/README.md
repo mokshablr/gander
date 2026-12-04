@@ -42,6 +42,7 @@ should stay obviously so.
 | `ccitt.pdf` | Issue #24. The same bitmap as Group 4 fax, which shares `jbig2.wasm` with JBIG2 and is what a scanner actually produces. It was broken the whole time and never reported. |
 | `mixed-width.pdf` | Issue #20. One A4 page then one A3, both normalised to the same CSS width today. |
 | `ragged-prose.pdf` | Issue #22. The shapes `padRows` has to cover and no other fixture has: ragged right ends, a three-word line, a wide blank before a heading, a two-column gutter, a row mixing 16pt with 8pt, and one line printed sideways for the rotated-span skip. |
+| `links.pdf` | Issue #91 for PDFs. Page 1 carries a link of each kind on its own line, a website, an email address, an XYZ place partway down page 3 and a `javascript:` address, then a line with none. Five pages, so a jump to page 3's place is not stopped by the document's end. |
 | `encrypted.pdf` | The password flow. Standard security handler, user password `gander`. |
 | `not-a-pdf.pdf` | `vwFailure`: named `.pdf`, is plain text. |
 | `report.docx` | docx rendering, and `fixSymbolChars`: contains a Wingdings bullet at U+F0B7. |

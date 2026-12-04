@@ -16,8 +16,9 @@
 - Tapping a link to a website, an email address or a phone number in a document now asks
   whether to open it, showing the whole address, with Open, Copy address and Cancel (#91,
   thanks @sonichy). Open hands it to your browser, mail app or dialer; nothing opens without
-  that. This works in Markdown, web pages, Word, OpenDocument text, slides and books, where a
-  link used to show only its address to copy. Links in PDFs can't be tapped yet.
+  that. This works in PDFs, Markdown, web pages, Word, OpenDocument text, slides and books,
+  where a link used to do nothing or show only its address to copy.
+- A link in a PDF to another place in it, such as a contents page or a footnote, goes there.
 
 ## 2.12 (2026-11-29)
 

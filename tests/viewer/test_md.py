@@ -147,6 +147,22 @@ def test_only_the_opening_of_a_long_document_is_counted(viewer, page, made):
     assert page.locator("#content").evaluate("el => getComputedStyle(el).direction") == "ltr"
 
 
+def test_a_long_line_of_code_wraps_rather_than_scrolling_sideways(viewer, page, made):
+    """
+    As a text file's lines do (#97). A line of words wraps at a space and one long word inside
+    it, here a URL, breaks where it must; the indent at the start of a line is kept.
+    """
+    words = " ".join(["argument"] * 60)
+    url = "https://example.com/" + "a" * 400
+    viewer("md.html", made("long-code.md", f"```\nrun({words})\n    {url}\n```\n"))
+    wait_for_render(page)
+    pre = page.locator("#content pre")
+    assert pre.evaluate("el => el.scrollWidth <= el.clientWidth")
+    line = pre.evaluate("el => parseFloat(getComputedStyle(el).lineHeight)")
+    assert pre.locator("code").evaluate("el => el.getBoundingClientRect().height") > 4 * line
+    assert page.text_content("#content pre code") == f"run({words})\n    {url}\n"
+
+
 @pytest.mark.parametrize("direction", ["rtl", "ltr", "auto"])
 def test_code_reads_left_to_right_inside_an_authored_direction_unless_it_has_its_own(viewer, page, made, direction):
     """A wrapper's direction would put a leading `.` or `--` on the wrong end of the code in it."""

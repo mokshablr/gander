@@ -33,11 +33,14 @@
     padding: 0.2em 0.4em;
     border-radius: 5px;
   }
+  /* A long line of code wraps, as a text file's lines do, rather than leaving the block to be
+     scrolled sideways (#97) */
   #content pre {
     background: #f6f8fa;
     border-radius: 8px;
     padding: 12px;
-    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
   #content pre code { background: none; padding: 0; }
   #content blockquote {
@@ -60,7 +63,7 @@
   @media print, (prefers-color-scheme: light) { #content img[data-vw-only="dark"] { display: none; } }
   @media screen and (prefers-color-scheme: dark) { #content img[data-vw-only="light"] { display: none; } }
   #content hr { border: 0; border-top: 2px solid #d0d7de; }
-  /* A formula wider than the screen scrolls on its own, as a code block does */
+  /* A formula wider than the screen scrolls on its own, as a table does */
   #content .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.2em 0; }
   /* Screen only, so a page printed from a dark phone comes out black on white */
   @media screen and (prefers-color-scheme: dark) {
@@ -74,10 +77,9 @@
     #content th, #content td { border-color: #30363d; }
     #content th { background: #161b22; }
   }
-  /* On paper nothing scrolls, so a wide code block or table wraps or runs on to the next line */
+  /* On paper nothing scrolls, so a wide table or formula runs on to the next line */
   @media print {
     #content { max-width: none; padding: 0; }
-    #content pre { white-space: pre-wrap; overflow: visible; }
     #content table { display: table; overflow: visible; }
     #content .katex-display { overflow: visible; }
   }

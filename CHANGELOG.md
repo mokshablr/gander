@@ -19,6 +19,8 @@
   that. This works in PDFs, Markdown, web pages, Word, OpenDocument text, slides and books,
   where a link used to do nothing or show only its address to copy.
 - A link in a PDF to another place in it, such as a contents page or a footnote, goes there.
+- A long line in a Markdown file's code block wraps to fit the screen, as a text file's lines
+  do, rather than running off the side to be scrolled to (#97, thanks @sonichy).
 
 ## 2.12 (2026-11-29)
 

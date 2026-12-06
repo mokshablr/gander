@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.13 (2026-12-06)
 
 - Scrolling down a document takes the clock away with the title bar, and the Back, Home and
   Recents buttons if your phone shows them, so the page fills the whole screen; they come back

@@ -58,7 +58,7 @@
   #result {
     box-sizing: border-box;
     /* Less the room kept for the title bar above, as pdf.html does */
-    min-height: calc(var(--vw-fit, 100vh) - var(--vw-top, 0px));
+    min-height: calc(var(--vw-fit, 100vh) - var(--vw-top, 0px) - var(--vw-foot-room, 0px));
     display: flex;
     flex-direction: column;
     justify-content: center;

@@ -168,8 +168,11 @@ internal class DocumentChrome(
         val navigation = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())
         val tappable = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.tappableElement())
         val hadButtons = buttons
-        buttons = (navigation.bottom > 0 && tappable.bottom > 0) ||
+        val measured = (navigation.bottom > 0 && tappable.bottom > 0) ||
             (navigation.left > 0 && tappable.left > 0) || (navigation.right > 0 && tappable.right > 0)
+        // Below Android 11 the tappable insets are the ones in force, none while hidden buttons are
+        // away, and reading that as a gesture handle would bring the buttons back to be hidden again
+        buttons = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && phoneBarsAway) hadButtons else measured
         // Switched in Settings while they were away
         if (phoneBarsAway && buttons != hadButtons) hidePhoneBars()
         val clear = insets.getInsetsIgnoringVisibility(

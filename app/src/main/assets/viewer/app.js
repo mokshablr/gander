@@ -231,6 +231,15 @@ var vwBarGonePx = 0;
 var vwFootDp = Number(vwParams.get("foot")) || 0;
 var vwFootPx = 0;
 
+/*
+ * The room a document leaves at its end, so its last lines can be scrolled clear of the navigation
+ * bar while the bar is up: --vw-foot-room, in this page's CSS px, kept clear by app.css. The most
+ * the bar has needed rather than what it needs now, so the bar's coming and going as the reader
+ * scrolls never changes how long the document is.
+ */
+var vwFootRoomDp = vwFootDp;
+var vwFootRoomPx = 0;
+
 function vwPlaceTop() {
   if (!vwTopDp && !vwTopPx && !vwFootDp && !vwFootPx) return;
   if (!vwTopBound) {
@@ -257,6 +266,12 @@ function vwPlaceTop() {
     vwFootPx = foot;
     root.setProperty("--vw-foot", foot + "px");
     window.dispatchEvent(new Event("vw-foot"));
+  }
+  vwFootRoomDp = Math.max(vwFootRoomDp, vwFootDp);
+  var footRoom = vwFootRoomDp * perDp;
+  if (footRoom !== vwFootRoomPx) {
+    vwFootRoomPx = footRoom;
+    root.setProperty("--vw-foot-room", footRoom + "px");
   }
 }
 

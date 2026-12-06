@@ -59,6 +59,15 @@ html { scroll-padding-top: var(--vw-top, 0px); }
 body { padding-top: var(--vw-top, 0px); }
 
 /*
+ * And room at its end for the phone's navigation bar, which the document runs under, issue #90:
+ * the most the bar has needed, from vwPlaceTop(), so a search hit on the last line, or the last
+ * lines while a screen reader holds the bars up, can be scrolled clear of its buttons. A page that
+ * fills the screen takes it off its height as it does the top's.
+ */
+html { scroll-padding-bottom: var(--vw-foot-room, 0px); }
+body { padding-bottom: var(--vw-foot-room, 0px); }
+
+/*
  * Deliberately on body and not on html. The root element's background paints the
  * whole viewport, so while html carried this grey, any viewer that recoloured
  * only body left this showing below a document shorter than the screen. Set on
@@ -254,7 +263,7 @@ body {
 
 /* Print: no ground behind the paper, no room for a bar that is not there, and no marks left by a search. */
 @media print {
-  html { scroll-padding-top: 0; }
-  body { background: none; padding-top: 0; }
+  html { scroll-padding-top: 0; scroll-padding-bottom: 0; }
+  body { background: none; padding-top: 0; padding-bottom: 0; }
   ::highlight(vw-find), ::highlight(vw-find-active) { background-color: transparent; }
 }

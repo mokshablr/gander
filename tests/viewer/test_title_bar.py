@@ -44,8 +44,8 @@ def one_page_pdf(tmp_path_factory):
 @pytest.fixture
 def opened(viewer, page):
     """A page with its document drawn, given room for a bar of [top] dp or none."""
-    def open_doc(html, fixture, top=None):
-        viewer(html, fixture, top=top)
+    def open_doc(html, fixture, top=None, foot=None):
+        viewer(html, fixture, top=top, foot=foot)
         if html == "pdf.html":
             wait_for_pdf(page)
         else:
@@ -295,3 +295,90 @@ def test_a_sheet_with_one_tab_keeps_its_last_row_clear_of_the_buttons(viewer, pa
     wait_until_done(page)
     assert page.evaluate("() => document.querySelector('#tabs').hidden")
     page.wait_for_function(f"() => parseFloat(document.body.style.paddingBottom) === {FOOT}", timeout=5000)
+
+
+# Where each page's document ends
+LAST = {
+    "pdf.html": "#pages .pg",
+    "docx.html": ".docx-wrapper > section.docx",
+    "pptx.html": "#result .slide",
+    "md.html": "#content",
+    "text.html": "#content",
+    "html.html": "#content",
+    "prose.html": ".vw-paper > section",
+}
+
+LONG_TEXT = "\n\n".join(f"Paragraph {n} of a long document." for n in range(1, 200))
+
+
+def last_bottom(page, html):
+    """Where the document ends on the screen."""
+    return page.evaluate(
+        "(s) => { const all = document.querySelectorAll(s); return all[all.length - 1].getBoundingClientRect().bottom; }",
+        LAST[html],
+    )
+
+
+def long_fixture(made, html, fixture):
+    if fixture == "big.txt":
+        return made("big.txt", "\n".join(f"Line {n}" for n in range(1, 400)))
+    if fixture == "long.md":
+        return made("long.md", LONG_TEXT)
+    if fixture == "long.html":
+        return made("long.html", "<html><body>" + "".join(f"<p>Paragraph {n}</p>" for n in range(1, 200)) + "</body></html>")
+    return fixture
+
+
+@pytest.mark.parametrize("html,fixture", [
+    ("pdf.html", "six-pages.pdf"),
+    ("docx.html", "word-pages.docx"),
+    ("pptx.html", "deck.pptx"),
+    ("prose.html", "letter.odt"),
+    ("text.html", "big.txt"),
+    ("md.html", "long.md"),
+    ("html.html", "long.html"),
+])
+def test_the_end_of_a_long_document_scrolls_clear_of_the_navigation_bar(opened, made, html, fixture):
+    """
+    Issue #90: the document runs under the navigation bar, so with the bar up, as it is held while
+    searching or with a screen reader on, its last lines would stay under the buttons.
+    """
+    page = opened(html, long_fixture(made, html, fixture), top=BAR, foot=FOOT)
+    assert not fits(page), "the document has to be longer than the screen for this to say anything"
+    page.evaluate("() => scrollTo(0, document.documentElement.scrollHeight)")
+    assert last_bottom(page, html) <= page.evaluate("() => innerHeight") - FOOT + 1
+
+
+def test_the_room_at_the_end_stays_while_the_buttons_are_hidden(opened, made, port):
+    """So the document's length never changes under the reader as the bars come and go."""
+    page = opened("text.html", long_fixture(made, "text.html", "big.txt"), top=BAR, foot=FOOT)
+    before = page.evaluate("() => document.documentElement.scrollHeight")
+    channel = port()
+    channel.send("f0")
+    page.wait_for_function("() => getComputedStyle(document.documentElement).getPropertyValue('--vw-foot') === '0px'",
+                           timeout=5000)
+    assert page.evaluate("() => document.documentElement.scrollHeight") == before
+
+
+@pytest.mark.parametrize("html,fixture", [
+    ("pdf.html", "one-page.pdf"),
+    ("docx.html", "report.docx"),
+    ("pptx.html", "lines.pptx"),
+    ("prose.html", "short.rtf"),
+    ("md.html", "notes.md"),
+    ("text.html", "plain.txt"),
+])
+def test_a_short_document_given_room_for_the_buttons_still_does_not_scroll(opened, made, one_page_pdf, html, fixture):
+    if fixture == "one-page.pdf":
+        fixture = one_page_pdf
+    elif fixture == "short.rtf":
+        fixture = made("short.rtf", r"{\rtf1\ansi A letter of one line.\par}")
+    page = opened(html, fixture, top=BAR, foot=FOOT)
+    assert fits(page)
+
+
+def test_a_printout_leaves_no_room_for_the_buttons(opened):
+    page = opened("pdf.html", "six-pages.pdf", top=BAR, foot=FOOT)
+    page.emulate_media(media="print")
+    assert page.evaluate("() => getComputedStyle(document.body).paddingBottom") == "0px"
+

@@ -206,6 +206,11 @@
     <string name="no_webview_detail">It is turned off or part way through an update. Once it is back, Reload opens the file.</string>
     <string name="save_copy">Save a copy</string>
     <string name="save_copy_done">Copy saved</string>
+    <!-- The folder the save screen showed, as it named it: a folder's name, Downloads, or the app
+         that keeps the place, such as Drive. -->
+    <string name="save_copy_done_in">Copy saved in %1$s</string>
+    <!-- The save screen's own name for the Downloads place, for a copy there -->
+    <string name="save_copy_downloads">Downloads</string>
     <string name="save_copy_failed">The copy could not be saved</string>
     <!-- The save screen gave a file that is already there, which a copy never writes over. The
          first sentence is Android's own file picker's for a name already taken. -->

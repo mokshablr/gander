@@ -78,9 +78,9 @@ internal class SaveCopy(private val activity: Activity) {
                 Toast.makeText(
                     app,
                     when (result) {
-                        CopyResult.SAVED -> R.string.save_copy_done
-                        CopyResult.TAKEN -> R.string.save_copy_taken
-                        CopyResult.FAILED -> R.string.save_copy_failed
+                        CopyResult.SAVED -> savedMessage(app, dest)
+                        CopyResult.TAKEN -> app.getString(R.string.save_copy_taken)
+                        CopyResult.FAILED -> app.getString(R.string.save_copy_failed)
                     },
                     Toast.LENGTH_SHORT
                 ).show()
@@ -89,6 +89,44 @@ internal class SaveCopy(private val activity: Activity) {
         worker.shutdown()
     }
 }
+
+/** Copy saved, and where, as the save screen named the place, when that can be read. */
+internal fun savedMessage(context: Context, dest: Uri): String =
+    placeOf(context, dest)?.let { context.getString(R.string.save_copy_done_in, it) }
+        ?: context.getString(R.string.save_copy_done)
+
+/**
+ * The folder the save screen wrote a copy to, by the name it showed there, or null when none can be
+ * read. Android gives Gander only the copy's own address, never the folder's, so it is read from
+ * that: the folder in the address on the phone's storage or an SD card, Downloads for a copy there
+ * whose address has no folder in it, and for a place another app keeps, such as Drive, that app's
+ * name. Null at a storage's top, which the save screen names by the phone's model, and for
+ * anything else.
+ */
+private fun placeOf(context: Context, where: Uri): String? {
+    val authority = where.authority ?: return null
+    val id = runCatching { DocumentsContract.getDocumentId(where) }.getOrNull() ?: return null
+    return when (authority) {
+        STORAGE_DOCUMENTS -> folderOf(id.substringAfter(':', ""))
+        DOWNLOAD_DOCUMENTS ->
+            if (id.startsWith("raw:")) folderOf(id.removePrefix("raw:")) else context.getString(R.string.save_copy_downloads)
+        MEDIA_DOCUMENTS -> null
+        else -> runCatching {
+            val pm = context.packageManager
+            pm.resolveContentProvider(authority, 0)?.applicationInfo
+                ?.takeIf { it.packageName != context.packageName }
+                ?.loadLabel(pm)?.toString()
+        }.getOrNull()
+    }?.trim()?.takeIf { it.isNotEmpty() }
+}
+
+/** The last folder in [path], a file's, or null for a file at the top. */
+private fun folderOf(path: String): String? =
+    path.trimEnd('/').substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { null }
+
+private const val STORAGE_DOCUMENTS = "com.android.externalstorage.documents"
+private const val DOWNLOAD_DOCUMENTS = "com.android.providers.downloads.documents"
+private const val MEDIA_DOCUMENTS = "com.android.providers.media.documents"
 
 /** What came of [writeCopy]. */
 internal enum class CopyResult { SAVED, TAKEN, FAILED }

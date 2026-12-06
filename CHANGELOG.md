@@ -5,6 +5,8 @@
 - **Save a copy** no longer writes into a file that is already there. Android's save screen lets
   you pick one and confirm replacing it, which could leave that file damaged while Gander said the
   copy was saved. Gander now says a file with that name already exists and leaves it as it was.
+- Once a copy is saved, Gander says where it went: "Copy saved in Download", say, by the folder's
+  name as the save screen showed it, or the app that keeps it, such as Drive.
 
 ## 2.13 (2026-12-06)
 

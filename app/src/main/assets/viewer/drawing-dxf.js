@@ -467,6 +467,12 @@ function vwDxfSketch(most) {
     skipped: {},
     vertices: 0,
     most: most || Infinity,
+    // Blocks of words, points or nothing at all, nested and inserted many times over, draw no
+    // lines to count, but could take for ever to visit or fill the memory. So the entities
+    // visited, blocks' insides each time over, are held to VW_DXF_VISITS_MOST, and the words
+    // and points kept count with the points against [most].
+    visits: 0,
+    held: 0,
     // Everything drawn, words included, which the view fits to
     min: [Infinity, Infinity],
     max: [-Infinity, -Infinity],
@@ -475,6 +481,15 @@ function vwDxfSketch(most) {
     shape: { min: [Infinity, Infinity], max: [-Infinity, -Infinity] }
   };
 }
+
+/* A text kept weighs about as much as this many points; a point, two. */
+var VW_DXF_TEXT_WEIGHT = 32;
+
+/*
+ * The most entities one drawing may visit: four times the 200,000-line drawing tried on the
+ * phone, and a second or two of nothing but visiting on this Mac.
+ */
+var VW_DXF_VISITS_MOST = 4000000;
 
 function vwDxfTooLarge() {
   var e = new Error("too many");
@@ -527,7 +542,7 @@ function vwDxfRun(sk, m, pts, closed, look, fill) {
   if (closed && whole && g.xy.length - start >= 6) g.xy.push(g.xy[start], g.xy[start + 1]);
   vwDxfEndRun(g, start);
   sk.vertices += n;
-  if (sk.vertices > sk.most) throw vwDxfTooLarge();
+  if (sk.vertices + sk.held > sk.most) throw vwDxfTooLarge();
 }
 
 function vwDxfEndRun(g, start) {
@@ -546,6 +561,17 @@ function vwDxfSteps(ctx, r, sweep) {
   if (!(r > ctx.tol)) return least;
   var n = Math.ceil(Math.abs(sweep) / (2 * Math.acos(1 - ctx.tol / r)));
   return Math.max(least, Math.min(VW_DXF_CURVE_MOST, n || least));
+}
+
+/*
+ * A sweep brought within one turn and made positive, a whole turn when it is none at all, as a
+ * CAD program reads an arc whose ends meet. By remainder rather than a turn at a time, which an
+ * angle such as 1e20 would never finish: a turn no longer changes a number that large.
+ */
+function vwDxfTurn(sweep) {
+  var t = sweep % (2 * Math.PI);
+  if (!(t > 0)) t += 2 * Math.PI;
+  return t > 0 && t <= 2 * Math.PI ? t : 2 * Math.PI;
 }
 
 function vwDxfArcPoints(cx, cy, r, a0, sweep, n, out) {
@@ -757,6 +783,8 @@ function vwDxfAddText(sk, m, x, y, angle, height, widthFactor, oblique, lines, h
     fit: (opts && opts.fit) || 0
   };
   sk.texts.push(t);
+  sk.held += VW_DXF_TEXT_WEIGHT;
+  if (sk.vertices + sk.held > sk.most) throw vwDxfTooLarge();
   // About how far the words reach, for the extents: a letter is about 0.7 of a height wide
   var longest = 0;
   for (var i = 0; i < lines.length; i++) longest = Math.max(longest, lines[i].length);
@@ -840,13 +868,14 @@ function vwDxfMtext(d, sk, ctx, ent, colour) {
   var style = d.styles[vwDxfName(ent, 7, "STANDARD")] || {};
   var height = vwDxfNum(ent, 40, 0) || style.height || 2.5;
   // Unlike TEXT, MTEXT gives its point and its direction, 11, in world space; without a
-  // direction its angle, 50, turns its plane's X axis
+  // direction its angle, 50, turns its plane's X axis. The angle is in degrees, as AutoCAD,
+  // ezdxf and LibreCAD write it, though the DXF reference says radians.
   var ocs = vwDxfOcs(ent, 0);
   var n = ocs ? ocs.z : [0, 0, 1];
   var dir;
   if (vwDxfFind(ent, 11) >= 0) dir = [vwDxfNum(ent, 11, 1), vwDxfNum(ent, 21, 0), vwDxfNum(ent, 31, 0)];
   else {
-    var a = vwDxfNum(ent, 50, 0);
+    var a = vwDxfNum(ent, 50, 0) * Math.PI / 180;
     var ax = ocs ? ocs.x3 : [1, 0, 0], ay = ocs ? ocs.y3 : [0, 1, 0];
     dir = [0, 1, 2].map(function (k) { return ax[k] * Math.cos(a) + ay[k] * Math.sin(a); });
   }
@@ -921,9 +950,14 @@ function vwDxfHatchPaths(ctx, m, ent) {
         i++;
         var f = {};
         var knots = [], ctrl = [], weights = [], fit = [];
-        // A spline edge counts its fit points with 97, which ends any other edge's path
+        // From AutoCAD 2010's files on, a spline edge counts its fit points with 97. Before
+        // them a 97 after a spline is the path's own count of source objects, which ends it,
+        // as it ends any other edge's path. Fit points or tangents, or the path's 97, follow
+        // a fit count; the source objects' handles, the next path or the pattern follow the
+        // path's.
         var fitCount = kind === 4;
-        while (i < codes.length && codes[i] !== 72 && codes[i] !== 92 && (codes[i] !== 97 || fitCount)) {
+        while (i < codes.length && codes[i] !== 72 && codes[i] !== 92 &&
+            (codes[i] !== 97 || (fitCount && vwDxfFitFollows(codes[i + 1])))) {
           var kc = codes[i];
           if (kc === 97) fitCount = false;
           if (kind === 4 && kc === 40) knots.push(num(i));
@@ -947,6 +981,10 @@ function vwDxfHatchPaths(ctx, m, ent) {
     if (pts.length >= 6) paths.push(pts);
   }
   return { paths: vwDxfIslands(paths, vwDxfInt(ent, 75, 0)), next: i };
+}
+
+function vwDxfFitFollows(code) {
+  return code === 11 || code === 12 || code === 13 || code === 97 || code === 72;
 }
 
 /*
@@ -984,6 +1022,13 @@ function vwDxfEdge(ctx, m, kind, f, knots, ctrl, weights, fit) {
   if (kind === 2 || kind === 3) {
     var a0 = (f[50] || 0) * Math.PI / 180, a1 = (f[51] || 0) * Math.PI / 180;
     var full = Math.abs((f[51] || 0) - (f[50] || 0)) >= 360;
+    var ratio = f[40] || 1;
+    // An ellipse edge gives true angles from its centre, not the ellipse's parameter, which
+    // differ off the axes of a flattened one, as ezdxf reads them
+    if (kind === 3) {
+      a0 = Math.atan2(Math.sin(a0) / ratio, Math.cos(a0));
+      a1 = Math.atan2(Math.sin(a1) / ratio, Math.cos(a1));
+    }
     // A clockwise edge's angles are written as its mirror's
     if (!ccw) {
       a0 = -a0;
@@ -991,19 +1036,14 @@ function vwDxfEdge(ctx, m, kind, f, knots, ctrl, weights, fit) {
     }
     var sweep = a1 - a0;
     if (full) sweep = ccw ? 2 * Math.PI : -2 * Math.PI;
-    else if (ccw) {
-      while (sweep <= 0) sweep += 2 * Math.PI;
-    } else {
-      while (sweep >= 0) sweep -= 2 * Math.PI;
-    }
+    else sweep = ccw ? vwDxfTurn(sweep) : -vwDxfTurn(-sweep);
     var cx = f[10] || 0, cy = f[20] || 0;
     if (kind === 2) {
       var r = f[40] || 0;
       return vwDxfArcPoints(cx, cy, r, a0, sweep, vwDxfSteps(ctx, r * vwDxfScaleOf(m), sweep), out);
     }
-    var mx = f[11] || 0, my = f[21] || 0, ratio = f[40] || 1;
+    var mx = f[11] || 0, my = f[21] || 0;
     var major = Math.sqrt(mx * mx + my * my);
-    // The angles are the ellipse's own parameter
     return vwDxfEllipsePoints(cx, cy, mx, my, -my * ratio, mx * ratio, a0, sweep,
       vwDxfSteps(ctx, major * vwDxfScaleOf(m), sweep), out);
   }
@@ -1063,6 +1103,9 @@ function vwDxfHatchPattern(sk, m, ent, from, paths, look) {
   var lines = 0;
   var pieces = [];
   var dots = [];
+  // Every step along the dashes, drawn or not: a pattern of gaps alone draws nothing to count,
+  // and one of dashes too short to move a line on never ends
+  var steps = 0;
   for (var fi = 0; fi < families.length; fi++) {
     f = families[fi];
     var dx = Math.cos(f.angle), dy = Math.sin(f.angle);
@@ -1114,6 +1157,7 @@ function vwDxfHatchPattern(sk, m, ent, from, paths, look) {
             at = end;
             idx = (idx + 1) % f.dashes.length;
             if (pieces.length + dots.length / 2 > VW_DXF_HATCH_PIECES) return false;
+            if (++steps > 4 * VW_DXF_HATCH_PIECES) return false;
           }
         }
         if (pieces.length > VW_DXF_HATCH_PIECES) return false;
@@ -1138,6 +1182,7 @@ function vwDxfHatchPattern(sk, m, ent, from, paths, look) {
  * { m, colour, dashes, layer, depth, stack, tol, top }.
  */
 function vwDxfDraw(d, sk, ctx, ent) {
+  if (++sk.visits > VW_DXF_VISITS_MOST) throw vwDxfTooLarge();
   if (vwDxfInt(ent, 60, 0) === 1) return;
   var layer = vwDxfName(ent, 8, "0");
   // In a block, what is on layer 0 takes the layer of the insert it is drawn through
@@ -1179,8 +1224,7 @@ function vwDxfDraw(d, sk, ctx, ent) {
       var a0 = 0, sweep = 2 * Math.PI;
       if (type === "ARC") {
         a0 = num(50, 0) * Math.PI / 180;
-        sweep = num(51, 360) * Math.PI / 180 - a0;
-        while (sweep <= 0) sweep += 2 * Math.PI;
+        sweep = vwDxfTurn(num(51, 360) * Math.PI / 180 - a0);
       }
       vwDxfRun(sk, plane, vwDxfArcPoints(num(10, 0), num(20, 0), r, a0, sweep,
         vwDxfSteps(ctx, r * vwDxfScaleOf(plane), sweep), []), false, look);
@@ -1195,8 +1239,7 @@ function vwDxfDraw(d, sk, ctx, ent) {
       var ratio = num(40, 1);
       var ocs = vwDxfOcs(ent);
       var nz = ocs ? ocs.z : [0, 0, 1];
-      var t0 = num(41, 0), es = num(42, 2 * Math.PI) - t0;
-      while (es <= 0) es += 2 * Math.PI;
+      var t0 = num(41, 0), es = vwDxfTurn(num(42, 2 * Math.PI) - t0);
       var major = Math.sqrt(mx * mx + my * my + mz * mz);
       vwDxfRun(sk, ctx.m, vwDxfEllipsePoints(num(10, 0), num(20, 0), mx, my,
         (nz[1] * mz - nz[2] * my) * ratio, (nz[2] * mx - nz[0] * mz) * ratio, t0, es,
@@ -1250,6 +1293,8 @@ function vwDxfDraw(d, sk, ctx, ent) {
       var wx = pm[0] * ptx + pm[2] * pty + pm[4], wy = pm[1] * ptx + pm[3] * pty + pm[5];
       if (!(Math.abs(wx) < 1e15 && Math.abs(wy) < 1e15)) return;
       sk.points.push({ x: wx, y: wy, colour: colour, mode: mode });
+      sk.held += 2;
+      if (sk.vertices + sk.held > sk.most) throw vwDxfTooLarge();
       vwDxfGrow(sk, wx, wy);
       sk.count++;
       return;
@@ -1393,7 +1438,7 @@ function vwDxfPolyline(sk, ctx, m, corners, bulges, closed, look, width) {
     }
     sk.wide.push({ colour: look.colour, width: width * vwDxfScaleOf(m), xy: xy });
     sk.vertices += xy.length / 2;
-    if (sk.vertices > sk.most) throw vwDxfTooLarge();
+    if (sk.vertices + sk.held > sk.most) throw vwDxfTooLarge();
     return;
   }
   vwDxfRun(sk, m, pts, false, look);
@@ -1568,13 +1613,18 @@ function vwDxfBlock(d, sk, ctx, name, block, m, layer, colour, dashes) {
 function vwDxfMleader(sk, ctx, ent, look) {
   var codes = ent.codes, values = ent.values;
   var leader = null, line = null;
-  var text = null, tx = 0, ty = 0, th = 0, rot = 0, arrow = 0, attach = 1, width = 0;
+  var text = null, tx = 0, ty = 0, th = 0, rot = 0, arrow = 0, attach = 0, width = 0;
+  // The text's 171, how it hangs from its point, is in the context data; the multileader's
+  // own 171 after it is the weight of its lines
+  var context = false;
   var drawn = false;
   var num = function (i) { return parseFloat(values[i]) || 0; };
   for (var i = 0; i < codes.length; i++) {
     var c = codes[i], v = values[i];
     var marker = v.trim();
-    if (c === 302 && marker === "LEADER{") {
+    if (c === 300 && marker === "CONTEXT_DATA{") context = true;
+    else if (c === 301 && marker === "}" && !leader && !line) context = false;
+    else if (c === 302 && marker === "LEADER{") {
       leader = { x: 0, y: 0, dx: 0, dy: 0, dog: 0, lines: [] };
     } else if (c === 303 && leader) {
       for (var l = 0; l < leader.lines.length; l++) {
@@ -1608,7 +1658,7 @@ function vwDxfMleader(sk, ctx, ent, look) {
     else if (c === 42 && !rot) rot = num(i);
     else if (c === 43 && !width) width = num(i);
     else if (c === 140 && !arrow) arrow = num(i);
-    else if (c === 171) attach = parseInt(v, 10) || 1;
+    else if (c === 171 && context && !attach) attach = parseInt(v, 10) || 1;
   }
   if (text !== null && th > 0) {
     var lines = vwDxfMtextLines(text);
@@ -1628,24 +1678,53 @@ function vwDxfMleader(sk, ctx, ent, look) {
 // The whole drawing
 // ---------------------------------------------------------------------------
 
-/* Roughly how large the drawing is, from the points its entities give, for the curve tolerance. */
+/*
+ * Roughly how large the drawing is, for the curve tolerance: from the points its entities give,
+ * and when those are all one point, as in a drawing that is a single insert, from its blocks'.
+ * Only codes that are places count. A hatch's first point is its elevation, always nought; 11 is
+ * a direction for MTEXT, XLINE, RAY and others and an axis for ELLIPSE, measured from 10. Either
+ * read as a place would stretch a drawing far from the origin, as a surveyed site is, to reach
+ * back to it, and cut its curves coarse.
+ */
 function vwDxfRoughSize(d) {
-  var min = [Infinity, Infinity], max = [-Infinity, -Infinity];
-  var list = d.entities;
+  var box = { min: [Infinity, Infinity], max: [-Infinity, -Infinity] };
+  vwDxfRoughPoints(d.entities, box);
+  var size = Math.max(box.max[0] - box.min[0], box.max[1] - box.min[1]);
+  if (!(size > 0)) {
+    for (var name in d.blocks) vwDxfRoughPoints(d.blocks[name].entities, box);
+    size = Math.max(box.max[0] - box.min[0], box.max[1] - box.min[1]);
+  }
+  return size > 0 && isFinite(size) ? size : 1;
+}
+
+/* The kinds whose 11 and 21 are a second place, not a direction. */
+var VW_DXF_SECOND_PLACE = {
+  LINE: true, TEXT: true, ATTRIB: true, ATTDEF: true, DIMENSION: true, SOLID: true, TRACE: true,
+  "3DFACE": true
+};
+
+function vwDxfRoughPoints(list, box) {
   for (var i = 0; i < list.length; i++) {
     var e = list[i];
-    for (var k = 0; k < e.codes.length; k++) {
+    var from = e.type === "HATCH" ? Math.max(0, e.codes.indexOf(91)) : 0;
+    var second = VW_DXF_SECOND_PLACE[e.type] === true;
+    // A circle reaches its radius round its centre, an ellipse its major axis
+    var reach = 0;
+    if (e.type === "CIRCLE" || e.type === "ARC") reach = Math.abs(vwDxfNum(e, 40, 0));
+    else if (e.type === "ELLIPSE") reach = Math.sqrt(Math.pow(vwDxfNum(e, 11, 0), 2) + Math.pow(vwDxfNum(e, 21, 0), 2));
+    if (!(reach < 1e15)) reach = 0;
+    for (var k = from; k < e.codes.length; k++) {
       var c = e.codes[k];
-      if (c !== 10 && c !== 20 && c !== 11 && c !== 21) continue;
+      var place = c === 10 || c === 20;
+      if (!place && !(second && (c === 11 || c === 21))) continue;
       var v = parseFloat(e.values[k]);
       if (!(Math.abs(v) < 1e15)) continue;
       var axis = c === 10 || c === 11 ? 0 : 1;
-      if (v < min[axis]) min[axis] = v;
-      if (v > max[axis]) max[axis] = v;
+      var r = place ? reach : 0;
+      if (v - r < box.min[axis]) box.min[axis] = v - r;
+      if (v + r > box.max[axis]) box.max[axis] = v + r;
     }
   }
-  var size = Math.max(max[0] - min[0], max[1] - min[1]);
-  return size > 0 && isFinite(size) ? size : 1;
 }
 
 /* The drawing's unit, from $INSUNITS, as the size line names it, or "" for none said. */

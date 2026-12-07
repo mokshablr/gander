@@ -359,6 +359,127 @@ def test_a_patterned_hatch_is_drawn_as_its_lines_inside_its_boundary(viewer, pag
     assert min(xs) >= -1e-9 and max(xs) <= 10 + 1e-9
 
 
+def square_hatch(edges, pattern, sides=4):
+    """A hatch with one edge-defined path and the pattern given, as AutoCAD 2000 to 2007 write it."""
+    return ([(0, "HATCH"), (10, 0), (20, 0), (30, 0), (2, "P"), (70, 0), (71, 0), (91, 1),
+             (92, 1), (93, sides)] + edges +
+            [(97, 0), (75, 0), (76, 1), (52, 0), (41, 1), (77, 0), (78, 1)] + pattern +
+            [(98, 1), (10, 500), (20, 500)])
+
+
+ACROSS = [(53, 0), (43, 0), (44, 0.5), (45, 0), (46, 1), (79, 0)]
+
+
+def test_a_hatch_ending_in_a_spline_before_autocad_2010_keeps_its_pattern(viewer, page, fixture_path):
+    reader(viewer, page, fixture_path)
+    # Only 2010's files count a spline edge's fit points with 97; before them the 97 after it is
+    # the path's, and the pattern and seed point follow
+    edges = [(72, 1), (10, 0), (20, 0), (11, 10), (21, 0),
+             (72, 4), (94, 3), (73, 0), (74, 0), (95, 8), (96, 4),
+             (40, 0), (40, 0), (40, 0), (40, 0), (40, 1), (40, 1), (40, 1), (40, 1),
+             (10, 10), (20, 0), (10, 10), (20, 10), (10, 0), (20, 10), (10, 0), (20, 0)]
+    s = sketch(page, dxf(square_hatch(edges, ACROSS, sides=2)))
+    assert s["strokes"] and not s["fills"]
+    # The seed point at 500, 500 is not a corner of the boundary
+    assert s["max"][0] <= 10 + 1e-9 and s["max"][1] <= 10 + 1e-9
+
+
+def test_a_hatch_ellipse_edge_runs_between_its_angles(viewer, page, fixture_path):
+    reader(viewer, page, fixture_path)
+    # Half as tall as wide, from 45 to 135 degrees: true angles, not the ellipse's parameter
+    pts = page.evaluate("""() => vwDxfEdge({ tol: 1e-3 }, VW_DXF_IDENTITY, 3,
+      { 10: 0, 20: 0, 11: 10, 21: 0, 40: 0.5, 50: 45, 51: 135, 73: 1 }, [], [], [], [])""")
+    assert abs(pts[0] - pts[1]) < 1e-9 and abs(pts[-2] + pts[-1]) < 1e-9
+
+
+def test_mtext_turned_by_its_angle_alone_turns_in_degrees(viewer, page, fixture_path):
+    reader(viewer, page, fixture_path)
+    s = sketch(page, dxf([(0, "MTEXT"), (10, 0), (20, 0), (40, 1), (50, 90), (1, "UP")]))
+    t = s["texts"][0]
+    assert abs(t["ax"]) < 1e-9 and abs(t["ay"] - 1) < 1e-9
+
+
+def curve_points(s):
+    return sum(len(g["xy"]) // 2 for g in s["strokes"])
+
+
+def test_curves_far_from_the_origin_are_cut_as_finely_as_near_it(viewer, page, fixture_path):
+    reader(viewer, page, fixture_path)
+
+    # A small circle and a note with a direction, on a surveyed site and at the origin
+    def site(x, y):
+        return dxf([(0, "CIRCLE"), (10, x), (20, y), (40, 2)],
+                   [(0, "MTEXT"), (10, x), (20, y + 10), (40, 1), (11, 1), (21, 0), (1, "WELL")])
+    assert curve_points(sketch(page, site(500000, 4000000))) == curve_points(sketch(page, site(0, 0)))
+
+
+def test_a_drawing_that_is_one_insert_is_measured_by_its_block(viewer, page, fixture_path):
+    reader(viewer, page, fixture_path)
+    blocks = [(0, "BLOCK"), (2, "RING"), (70, 0), (10, 0), (20, 0),
+              (0, "CIRCLE"), (8, "0"), (10, 0), (20, 0), (40, 1000), (0, "ENDBLK")]
+    s = sketch(page, dxf([(0, "INSERT"), (2, "RING"), (10, 0), (20, 0)], blocks=blocks))
+    # Measured as a drawing of size 1, the circle would be cut into the most runs a curve may have
+    assert curve_points(s) < page.evaluate("() => VW_DXF_CURVE_MOST")
+
+
+def test_a_multileader_text_hangs_as_its_context_says(viewer, page, fixture_path):
+    reader(viewer, page, fixture_path)
+    # 171 in the context data is the text's attachment, top left; the 171 after it, the lines' weight
+    s = sketch(page, dxf([(0, "MULTILEADER"), (8, "0"), (300, "CONTEXT_DATA{"), (40, 1), (10, 0), (20, 0),
+                          (41, 2.5), (140, 1), (290, 1), (304, "NOTE"), (12, 10), (22, 10), (42, 0),
+                          (43, 0), (171, 1), (301, "}"), (340, "1F"), (170, 1), (171, 5)]))
+    t = s["texts"][0]
+    assert (t["h"], t["v"]) == (0, 1)
+
+
+def too_large(page, text):
+    """Whether the reader gives up on [text] as too large, rather than drawing it or hanging."""
+    return page.evaluate("""(text) => {
+      try { vwDxfRead(text, 1e7); return false; } catch (e) { if (e.tooMany) return true; throw e; }
+    }""", text)
+
+
+def test_an_arc_with_an_enormous_angle_is_still_drawn(viewer, page, fixture_path):
+    reader(viewer, page, fixture_path)
+    # A turn added to an angle that large changes nothing, so counting turns never ends
+    s = sketch(page, dxf([(0, "ARC"), (10, 0), (20, 0), (40, 5), (50, 1e20), (51, 0)],
+                         [(0, "ELLIPSE"), (10, 0), (20, 0), (11, 5), (21, 0), (40, 0.5), (41, 1e20), (42, 0)]))
+    assert len(s["strokes"][0]["runs"]) == 2
+
+
+def test_a_hatch_of_vanishing_dashes_is_filled_faint(viewer, page, fixture_path):
+    reader(viewer, page, fixture_path)
+    edges = [(72, 1), (10, 0), (20, 0), (11, 10), (21, 0), (72, 1), (10, 10), (20, 0), (11, 10), (21, 10),
+             (72, 1), (10, 10), (20, 10), (11, 0), (21, 10), (72, 1), (10, 0), (20, 10), (11, 0), (21, 0)]
+    # Dashes too short to move a line on, and gaps alone, which draw nothing to count
+    for dashes in ([(49, 1e-300), (49, -1e-300)], [(49, -1e-7), (49, -1e-7)]):
+        pattern = [(53, 0), (43, 0), (44, 0.5), (45, 0), (46, 1), (79, 2)] + dashes
+        s = sketch(page, dxf(square_hatch(edges, pattern)))
+        assert not s["strokes"] and s["fills"][0]["faint"]
+
+
+def nest(bottom):
+    """Twenty blocks, each inserting the next ten times over, the last holding [bottom]."""
+    blocks = []
+    for b in range(20):
+        blocks += [(0, "BLOCK"), (2, "B%d" % b), (70, 0), (10, 0), (20, 0)]
+        if b < 19:
+            for j in range(10):
+                blocks += [(0, "INSERT"), (2, "B%d" % (b + 1)), (10, j), (20, 0)]
+        else:
+            blocks += bottom
+        blocks.append((0, "ENDBLK"))
+    return dxf([(0, "INSERT"), (2, "B0"), (10, 0), (20, 0)], blocks=blocks)
+
+
+def test_blocks_nested_without_end_are_too_large_rather_than_endless(viewer, page, fixture_path):
+    reader(viewer, page, fixture_path)
+    # Ten to the nineteenth copies, of words, a point or nothing, none of them lines to count
+    assert too_large(page, nest([(0, "TEXT"), (10, 0), (20, 0), (40, 1), (1, "x")]))
+    assert too_large(page, nest([(0, "POINT"), (10, 0), (20, 0)]))
+    assert too_large(page, nest([]))
+
+
 def test_text_in_a_legacy_code_page_is_read_in_it(viewer, page, made):
     text = dxf([(0, "TEXT"), (10, 0), (20, 0), (40, 2), (1, "Привет")],
                header=[(9, "$ACADVER"), (1, "AC1015"), (9, "$DWGCODEPAGE"), (3, "ANSI_1251")])

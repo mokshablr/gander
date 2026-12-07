@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The languages Gander is translated into, which Android 13 and later read to offer the app
+     its own language in Settings > Apps > Gander > Language. Every locale named here needs its
+     strings in res/values-<locale>/, and a locale with no such folder would list a language the
+     app then shows in English. -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="en" />
+    <locale android:name="zh-CN" />
+</locale-config>

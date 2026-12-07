@@ -2,6 +2,7 @@ package com.arjun.gander
 
 import com.arjun.gander.FileKind.ARCHIVE
 import com.arjun.gander.FileKind.DOCX
+import com.arjun.gander.FileKind.DRAWING
 import com.arjun.gander.FileKind.EPUB
 import com.arjun.gander.FileKind.HTML
 import com.arjun.gander.FileKind.IMAGE
@@ -103,6 +104,9 @@ class FileKindTest {
             // A 3D model, the file a 3D printer's slicer takes
             "stl" to MODEL,
 
+            // A CAD drawing, the file CAD programs, laser cutters and CNC machines exchange
+            "dxf" to DRAWING,
+
             // A book, issue #50
             "epub" to EPUB,
         )
@@ -127,8 +131,8 @@ class FileKindTest {
 
     /** A count, so a silently deleted table row is noticed. */
     @Test
-    fun theTableCoversOneHundredAndFourExtensions() {
-        assertThat(EXPECTED).hasSize(104)
+    fun theTableCoversOneHundredAndFiveExtensions() {
+        assertThat(EXPECTED).hasSize(105)
     }
 
     /**
@@ -247,10 +251,29 @@ class FileKindTest {
             "model/x.stl-ascii" to MODEL,
             "application/sla" to MODEL,
             "application/vnd.ms-pki.stl" to MODEL,
+            "image/vnd.dxf" to DRAWING,
+            "image/x-dxf" to DRAWING,
+            "application/dxf" to DRAWING,
+            "application/x-dxf" to DRAWING,
         )
         byMime.forEach { (mime, kind) ->
             assertThat(FileKind.detect("", mime)).isEqualTo(kind)
         }
+    }
+
+    /**
+     * A DXF is a drawing whatever it is labelled. Its registered type is an image's, which the
+     * picture branch would take for a picture it cannot draw, and a file manager sends one as
+     * binary, since Android names no type for a .dxf. A DWG, AutoCAD's own format, is not one.
+     */
+    @Test
+    fun aDxfIsADrawingWhateverItIsLabelled() {
+        assertThat(FileKind.detect("dxf", "application/octet-stream")).isEqualTo(DRAWING)
+        assertThat(FileKind.detect("DXF".lowercase(), "text/plain")).isEqualTo(DRAWING)
+        assertThat(FileKind.detect("", "image/vnd.dxf")).isEqualTo(DRAWING)
+        assertThat(FileKind.detect("", "Image/VND.DXF")).isEqualTo(DRAWING)
+        assertThat(FileKind.detect("dwg", null)).isEqualTo(UNSUPPORTED)
+        assertThat(FileKind.detect("", "image/vnd.dwg")).isEqualTo(IMAGE_WEB)
     }
 
     /**

@@ -28,6 +28,8 @@ THEMED = [
     ("epub.html", "harbour.epub"),
     ("docx.html", "report.docx"),
     ("unsupported.html", "unknown.xyz"),
+    # A CAD drawing, drawn on the light sheet or the dark one as CAD programs offer both
+    ("drawing.html", "plate.dxf"),
 ]
 
 # A sheet, which follows Night mode rather than the system (#87).

@@ -35,7 +35,7 @@ class ListingTest {
         const val AA = 4.5
 
         val ALL_BADGES: Map<String, Int> =
-            (WELCOME_BADGES + TXT_BADGE + FILE_BADGE + ZIP_BADGE + MODEL_BADGE).toMap() +
+            (WELCOME_BADGES + TXT_BADGE + FILE_BADGE + ZIP_BADGE + MODEL_BADGE + DRAWING_BADGE).toMap() +
                 mapOf("DIR" to DIR_COLOR, "ADD" to ADD_COLOR)
     }
 
@@ -61,7 +61,7 @@ class ListingTest {
     fun theMeasuredRatiosAreStillWhatTheCommentSays() {
         val documented = mapOf(
             "PDF" to 6.54, "PPT" to 5.20, "FILE" to 4.65,
-            "DIR" to 4.90, "ADD" to 6.54, "3D" to 7.91,
+            "DIR" to 4.90, "ADD" to 6.54, "3D" to 7.91, "CAD" to 6.11,
         )
         documented.forEach { (label, expected) ->
             assertThat(contrastWithWhite(ALL_BADGES.getValue(label)))
@@ -102,11 +102,26 @@ class ListingTest {
             "main.kt" to TXT_BADGE,
             "photos.zip" to ZIP_BADGE,
             "bracket.stl" to MODEL_BADGE,
+            "plate.dxf" to DRAWING_BADGE,
             "novel.epub" to DOC_BADGE,
         )
         expected.forEach { (name, badge) ->
             assertThat(badgeFor(name, null)).isEqualTo(badge)
         }
+    }
+
+    /**
+     * A DXF with no name to go on says what it is by its registered type, which is an image's:
+     * CAD, not IMG, since the picture viewer cannot draw one.
+     */
+    @Test
+    fun aDrawingIsLabelledCadWhateverItIsCalled() {
+        assertThat(DRAWING_BADGE.first).isEqualTo("CAD")
+        assertThat(badgeFor("attachment", "image/vnd.dxf")).isEqualTo(DRAWING_BADGE)
+        listOf(XLS_BADGE, MODEL_BADGE, IMG_BADGE, DOC_BADGE).forEach {
+            assertThat(DRAWING_BADGE.second).isNotEqualTo(it.second)
+        }
+        assertThat(DRAWING_BADGE.second).isNotEqualTo(DIR_COLOR)
     }
 
     /**
@@ -345,8 +360,8 @@ class ListingTest {
     }
 
     @Test
-    fun supportedFilterTypesCoversAllElevenFormats() {
-        val expectedBadges = listOf("PDF", "DOC", "XLS", "PPT", "IMG", "VID", "AUD", "MD", "TXT", "3D", "ZIP")
+    fun supportedFilterTypesCoversAllTwelveFormats() {
+        val expectedBadges = listOf("PDF", "DOC", "XLS", "PPT", "IMG", "VID", "AUD", "MD", "TXT", "3D", "CAD", "ZIP")
         assertThat(SUPPORTED_FILTER_TYPES.map { it.badge }).containsExactlyElementsIn(expectedBadges).inOrder()
     }
 }

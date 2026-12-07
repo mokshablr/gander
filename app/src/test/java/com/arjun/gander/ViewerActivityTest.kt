@@ -163,6 +163,7 @@ class ViewerActivityTest {
             "anim.gif" to "imgweb.html",
             "bracket.stl" to "model.html",
             "bracket-ascii.stl" to "model.html",
+            "plate.dxf" to "drawing.html",
             "unknown.xyz" to "text.html",
             "opaque.xyz" to "unsupported.html",
         ).forEach { (fixture, page) ->

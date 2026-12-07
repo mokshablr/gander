@@ -126,6 +126,7 @@ should stay obviously so.
 | `names-mac.zip` | UTF-8 names with the flag clear, which is what macOS writes. |
 | `bracket.stl` | A 3D model: an L-shaped bracket 40 by 20 by 30 mm in twenty triangles, off the origin so the viewer has to find its middle. Binary, with a header that begins "solid" the way SolidWorks writes one, which is how a text STL begins too. |
 | `bracket-ascii.stl` | The same bracket as a text STL, the way SolidWorks writes that: Windows line endings and every number in exponent form. |
+| `plate.dxf` | A CAD drawing: a mounting plate 120 by 80 mm with one rounded corner, a bolt-hole block inserted four times (once at twice the size) on a red layer, a dashed green centre line, a TEXT and an MTEXT, a blue filled slot, and a line on a layer that is off, drawn far past the plate, which must be neither drawn nor counted in its size. |
 
 The zips are written byte by byte rather than with `zipfile`, which sets the UTF-8 flag
 on every name that is not ASCII and so cannot write what Windows writes.

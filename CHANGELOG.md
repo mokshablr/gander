@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **CAD drawings open**: a `.dxf`, the file CAD programs, laser cutters and CNC machines
+  exchange, opens as the drawing, fitted to the screen, in its own colours, with its text,
+  hatching, dimensions and blocks. Pinch to zoom, drag to move, and double tap to zoom in and
+  back out. The size of the drawing is shown underneath, in its unit where the file gives one.
+  It follows the phone's light or dark theme, as CAD programs draw on a light or a dark sheet.
 - **Save a copy** no longer writes into a file that is already there. Android's save screen lets
   you pick one and confirm replacing it, which could leave that file damaged while Gander said the
   copy was saved. Gander now says a file with that name already exists and leaves it as it was.

@@ -13,7 +13,7 @@
     <!-- Every kind Gander opens, the ones behind the ETC tile included, since a screen reader
          hears it in place of the first screen's tiles. FormatRegistryTest fails until a new
          kind is named here. -->
-    <string name="what_it_opens">Opens PDFs, Word, OpenDocument and Rich Text documents, Excel spreadsheets, PowerPoint slides, images, video, audio, Markdown, web pages, text files, books, zips and 3D models.</string>
+    <string name="what_it_opens">Opens PDFs, Word, OpenDocument and Rich Text documents, Excel spreadsheets, PowerPoint slides, images, video, audio, Markdown, web pages, text files, books, zips, 3D models and CAD drawings.</string>
     <string name="open_a_file">Open a file</string>
     <string name="recent_files">Recent files</string>
     <string name="folders">Folders</string>
@@ -312,6 +312,7 @@
     <string name="filter_md">Markdown</string>
     <string name="filter_txt">Text and code</string>
     <string name="filter_model">3D models</string>
+    <string name="filter_drawing">CAD drawings</string>
     <string name="filter_archive">Archives</string>
     <!-- Searching a folder's names, issue #80 -->
     <string name="search_folder">Search this folder</string>

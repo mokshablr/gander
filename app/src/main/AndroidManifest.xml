@@ -134,6 +134,10 @@
                 <data android:mimeType="model/x.stl-ascii" />
                 <data android:mimeType="application/sla" />
                 <data android:mimeType="application/vnd.ms-pki.stl" />
+                <!-- A DXF by the application/ types some send it as; its registered type,
+                     image/vnd.dxf, is under image/* already. -->
+                <data android:mimeType="application/dxf" />
+                <data android:mimeType="application/x-dxf" />
                 <!-- A file an app knows only as binary. WhatsApp sends one whose type it has
                      no name for this way, a .stl among them, and shows it as BIN. Android
                      matches on the type alone, never the file's name, so this is the only way
@@ -186,6 +190,8 @@
                 <data android:mimeType="model/x.stl-ascii" />
                 <data android:mimeType="application/sla" />
                 <data android:mimeType="application/vnd.ms-pki.stl" />
+                <data android:mimeType="application/dxf" />
+                <data android:mimeType="application/x-dxf" />
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>

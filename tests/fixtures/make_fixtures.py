@@ -4361,6 +4361,68 @@ def models() -> None:
 
 
 # ---------------------------------------------------------------------------
+# CAD drawings: a DXF plate, for drawing.html
+# ---------------------------------------------------------------------------
+
+def dxf(pairs) -> bytes:
+    """Group code and value pairs as a text DXF, the way AutoCAD writes one."""
+    out = []
+    for code, value in pairs:
+        out.append("%3d" % code)
+        out.append(value if isinstance(value, str) else ("%g" % value if isinstance(value, float) else str(value)))
+    return ("\r\n".join(out) + "\r\n").encode("ascii")
+
+
+def drawings() -> None:
+    # A mounting plate 120 by 80 mm, in the kinds of thing a cutting file and a workshop drawing
+    # hold: an outline with one rounded corner, a block of a bolt hole inserted three times and
+    # once at twice the size, a dashed centre line, words, a filled slot, and a line on a layer
+    # that is switched off, which must be neither drawn nor counted in the plate's size.
+    p = [(0, "SECTION"), (2, "HEADER"),
+         (9, "$ACADVER"), (1, "AC1015"), (9, "$INSUNITS"), (70, 4), (9, "$LTSCALE"), (40, 1.0),
+         (0, "ENDSEC"),
+         (0, "SECTION"), (2, "TABLES"),
+         (0, "TABLE"), (2, "LTYPE"),
+         (0, "LTYPE"), (2, "DASHED"), (70, 0), (3, "Dashed __ __"), (72, 65), (73, 2), (40, 9.0),
+         (49, 6.0), (49, -3.0),
+         (0, "ENDTAB"),
+         (0, "TABLE"), (2, "LAYER"),
+         (0, "LAYER"), (2, "OUTLINE"), (70, 0), (62, 7), (6, "CONTINUOUS"),
+         (0, "LAYER"), (2, "HOLES"), (70, 0), (62, 1), (6, "CONTINUOUS"),
+         (0, "LAYER"), (2, "CENTRE"), (70, 0), (62, 3), (6, "DASHED"),
+         (0, "LAYER"), (2, "SKETCH"), (70, 0), (62, -2), (6, "CONTINUOUS"),
+         (0, "ENDTAB"),
+         (0, "ENDSEC"),
+         (0, "SECTION"), (2, "BLOCKS"),
+         (0, "BLOCK"), (8, "0"), (2, "BOLT"), (70, 0), (10, 0.0), (20, 0.0), (30, 0.0),
+         (0, "CIRCLE"), (8, "0"), (10, 0.0), (20, 0.0), (30, 0.0), (40, 3.0),
+         (0, "ENDBLK"),
+         (0, "ENDSEC"),
+         (0, "SECTION"), (2, "ENTITIES"),
+         # The outline, anticlockwise, its corner at 120, 0 rounded by a quarter circle of 10
+         (0, "LWPOLYLINE"), (8, "OUTLINE"), (90, 5), (70, 1),
+         (10, 0.0), (20, 0.0), (10, 110.0), (20, 0.0), (42, 0.41421356237), (10, 120.0), (20, 10.0),
+         (10, 120.0), (20, 80.0), (10, 0.0), (20, 80.0)]
+    for x, y, scale in ((10.0, 10.0, 1.0), (10.0, 70.0, 1.0), (110.0, 70.0, 1.0), (60.0, 40.0, 2.0)):
+        p += [(0, "INSERT"), (8, "HOLES"), (2, "BOLT"), (10, x), (20, y), (30, 0.0), (41, scale), (42, scale)]
+    p += [(0, "LINE"), (8, "CENTRE"), (10, 0.0), (20, 40.0), (30, 0.0), (11, 120.0), (21, 40.0), (31, 0.0),
+          (0, "TEXT"), (8, "OUTLINE"), (10, 30.0), (20, 60.0), (30, 0.0), (40, 5.0), (1, "PLATE A")
+          ]
+    p += [(0, "MTEXT"), (8, "OUTLINE"), (10, 30.0), (20, 25.0), (30, 0.0), (40, 3.0), (71, 1),
+          (1, "{\\fArial|b1;Steel}\\P3 mm %%c6")]
+    # The slot, filled blue
+    p += [(0, "HATCH"), (8, "OUTLINE"), (62, 5), (10, 0.0), (20, 0.0), (30, 0.0), (210, 0.0), (220, 0.0), (230, 1.0),
+          (2, "SOLID"), (70, 1), (71, 0), (91, 1), (92, 2), (72, 0), (73, 1), (93, 4),
+          (10, 85.0), (20, 15.0), (10, 105.0), (20, 15.0), (10, 105.0), (20, 20.0), (10, 85.0), (20, 20.0),
+          (97, 0), (75, 0), (76, 1), (98, 0)]
+    # Off: drawn right across where the plate is, and far past it
+    p += [(0, "LINE"), (8, "SKETCH"), (10, -500.0), (20, -500.0), (30, 0.0), (11, 500.0), (21, 500.0), (31, 0.0),
+          (0, "ENDSEC"), (0, "EOF")]
+    (OUT / "plate.dxf").write_bytes(dxf(p))
+    written(OUT / "plate.dxf")
+
+
+# ---------------------------------------------------------------------------
 # Books: EPUB 3, EPUB 2 and one under a lock, for epub.html. Issue #50.
 # ---------------------------------------------------------------------------
 
@@ -4805,7 +4867,7 @@ def main() -> int:
                  cell_directions, xlsx, sheet_colours, sheet_layout, pptx,
                  without_app_properties, freeforms, straight_lines, wrapping, weights, inherited_bold, line_breaks, unwrapped,
                  symbol_bullets, placed_by_design, unsized, unreadable, charted, slices, undrawn, grounds, relatives, texts, images, audio,
-                 photo_formats, zips, prose, workbooks, models, epubs):
+                 photo_formats, zips, prose, workbooks, models, drawings, epubs):
         step()
     total = sum(p.stat().st_size for p in OUT.iterdir() if p.is_file())
     count = sum(1 for p in OUT.iterdir() if p.is_file())

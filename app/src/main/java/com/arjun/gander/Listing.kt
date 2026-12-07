@@ -49,6 +49,12 @@ internal val TXT_BADGE = "TXT" to 0xFF616161.toInt()
  */
 internal val MODEL_BADGE = "3D" to 0xFF4338CA.toInt()
 
+/**
+ * A CAD drawing. Olive, in the gap between XLS's green and the folders' amber: 36 degrees of hue
+ * from DIR and 43 from XLS, with the accent over seventy away. 6.11:1 against its white label.
+ */
+internal val DRAWING_BADGE = "CAD" to 0xFF4E6B12.toInt()
+
 /** What an unsupported file falls back to. */
 internal val FILE_BADGE = "FILE" to 0xFF607884.toInt()
 
@@ -120,6 +126,7 @@ internal fun badgeFor(name: String, mime: String?): Pair<String, Int> {
         FileKind.MD -> MD_BADGE
         FileKind.TEXT, FileKind.HTML -> TXT_BADGE
         FileKind.MODEL -> MODEL_BADGE
+        FileKind.DRAWING -> DRAWING_BADGE
         FileKind.ARCHIVE -> ZIP_BADGE
         FileKind.UNSUPPORTED -> FILE_BADGE
     }
@@ -246,5 +253,6 @@ internal val SUPPORTED_FILTER_TYPES = listOf(
     SupportedFilterType(MD_BADGE.first, MD_BADGE.second, R.string.filter_md),
     SupportedFilterType(TXT_BADGE.first, TXT_BADGE.second, R.string.filter_txt),
     SupportedFilterType(MODEL_BADGE.first, MODEL_BADGE.second, R.string.filter_model),
+    SupportedFilterType(DRAWING_BADGE.first, DRAWING_BADGE.second, R.string.filter_drawing),
     SupportedFilterType(ZIP_BADGE.first, ZIP_BADGE.second, R.string.filter_archive),
 )

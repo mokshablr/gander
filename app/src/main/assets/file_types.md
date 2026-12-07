@@ -61,6 +61,10 @@
 
 - STL `.stl`
 
+### CAD drawings
+
+- DXF `.dxf`, saved as text
+
 ### Anything else
 
 Opens as text when it reads as text.

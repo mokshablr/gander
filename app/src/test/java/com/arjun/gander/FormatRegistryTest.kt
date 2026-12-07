@@ -200,6 +200,8 @@ class FormatRegistryTest {
             "application/sla" to FileKind.MODEL,
             // What Android calls a .stl, and so what a file manager sends one as
             "application/vnd.ms-pki.stl" to FileKind.MODEL,
+            "application/dxf" to FileKind.DRAWING,
+            "application/x-dxf" to FileKind.DRAWING,
         ) + MACRO_ENABLED.flatMap { (mime, kind) ->
             listOf(mime to kind, mime.lowercase() to kind)
         }
@@ -252,6 +254,7 @@ class FormatRegistryTest {
                 // Not plain "text", which "Rich Text" would answer for
                 FileKind.TEXT -> listOf(listOf("text file", "code"))
                 FileKind.MODEL -> listOf(listOf("3d model"))
+                FileKind.DRAWING -> listOf(listOf("cad drawing"))
                 FileKind.EPUB -> listOf(listOf("book", "epub"))
                 FileKind.ARCHIVE -> listOf(listOf("zip"))
                 FileKind.UNSUPPORTED -> emptyList()

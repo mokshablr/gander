@@ -67,7 +67,7 @@ internal fun searchesInPage(kind: FileKind, major: Int?): Boolean = when (kind) 
         major == null || major >= HIGHLIGHT_MIN_CHROMIUM_MAJOR
     // The simple view shows pictures of a PDF's pages, with no text in them
     FileKind.PDF_SIMPLE, FileKind.IMAGE, FileKind.IMAGE_WEB, FileKind.PLAYER, FileKind.MODEL,
-    FileKind.ARCHIVE, FileKind.UNSUPPORTED -> false
+    FileKind.DRAWING, FileKind.ARCHIVE, FileKind.UNSUPPORTED -> false
 }
 
 /**
@@ -87,8 +87,10 @@ internal fun minChromiumMajor(kind: FileKind): Int? = when (kind) {
     // events, from 55, which is older than the WebView Android 8 shipped with.
     // epub.js is written the same way and parses from 51 as well. The newest thing it calls
     // is a shadow tree, from 53. html.js is written the same way and calls nothing newer.
+    // drawing.js and drawing-dxf.js parse from 51 too; the newest they call is pointer events,
+    // from 55, as model.js does.
     FileKind.HTML, FileKind.IMAGE, FileKind.IMAGE_WEB, FileKind.PLAYER, FileKind.XLSX, FileKind.PPTX,
-    FileKind.PROSE, FileKind.TEXT, FileKind.MODEL, FileKind.EPUB, FileKind.ARCHIVE,
+    FileKind.PROSE, FileKind.TEXT, FileKind.MODEL, FileKind.DRAWING, FileKind.EPUB, FileKind.ARCHIVE,
     FileKind.UNSUPPORTED -> null
     // The view for the engines pdf.js can't run on, so a floor of its own would defeat it
     FileKind.PDF_SIMPLE -> null

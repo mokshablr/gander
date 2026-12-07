@@ -38,6 +38,9 @@ enum class FileKind(val page: String) {
     /** A 3D model, drawn with WebGL by a page of Gander's own. STL for now. */
     MODEL("model.html"),
 
+    /** A 2D CAD drawing, a DXF, drawn on a canvas by a page of Gander's own. */
+    DRAWING("drawing.html"),
+
     /**
      * A book: a zip of web pages, read a chapter at a time by a page of Gander's own over
      * the zip and sanitising libraries the app already carried. Issue #50.
@@ -105,6 +108,7 @@ enum class FileKind(val page: String) {
         private val mdExt = setOf("md", "markdown")
         private val htmlExt = setOf("html", "htm")
         private val modelExt = setOf("stl")
+        private val drawingExt = setOf("dxf")
         private val bookExt = setOf("epub")
         private val archiveExt = setOf("zip")
         private val videoExt = setOf(
@@ -187,6 +191,20 @@ enum class FileKind(val page: String) {
         )
 
         /**
+         * A DXF, under the types it is sent as. image/vnd.dxf is the registered one, which is
+         * also why a DXF must be caught before anything image/ goes to the picture viewer; the
+         * application/ ones are what some servers and older desktops say. Android itself names
+         * no type for a .dxf, so a file manager sends one as application/octet-stream, and it
+         * goes by its name: see the manifest.
+         */
+        private val drawingMimes = setOf(
+            "image/vnd.dxf",
+            "image/x-dxf",
+            "application/dxf",
+            "application/x-dxf",
+        )
+
+        /**
          * Text whose type is not text/. SubRip's is the one Android 10 and later give a .srt,
          * and the last three are what they give a .js, a .rb and a .sql.
          */
@@ -244,6 +262,7 @@ enum class FileKind(val page: String) {
             ext in htmlExt -> HTML
             ext in textExt -> TEXT
             ext in modelExt -> MODEL
+            ext in drawingExt -> DRAWING
             ext in bookExt -> EPUB
             ext in archiveExt -> ARCHIVE
             mime == "application/pdf" -> PDF
@@ -255,6 +274,8 @@ enum class FileKind(val page: String) {
             mime in sheetMimes -> XLSX
             mime in slideMimes -> PPTX
             mime in modelMimes -> MODEL
+            // Ahead of the picture branch, since a DXF's registered type is an image's
+            mime in drawingMimes -> DRAWING
             mime == MIME_EPUB -> EPUB
             mime == MIME_ZIP || mime == MIME_ZIP_WINDOWS -> ARCHIVE
             mime?.startsWith("image/") == true -> IMAGE_WEB

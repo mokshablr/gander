@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- The policy in ViewerPolicy.kt, which says why each part is there. ViewerPolicyTest
+     keeps this copy word for word the same as that one, in every page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drawing</title>
+<link rel="stylesheet" href="app.css">
+<style>
+  /* A drawing follows the phone's theme, as CAD programs draw on a light sheet or a dark one: its
+     colour 7 is the ink either way, black on white and white on dark. drawing.js reads the ground
+     and the ink back from here, so they are said only here. */
+  html, body { height: 100%; overflow: hidden; }
+  body { background: #ffffff; color: #1E1B15; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #17130A; color: #E7E2D9; }
+  }
+
+  /* The whole screen, and every touch on it the page's: moving and pinching are the drawing's,
+     never a scroll or a zoom of the page. */
+  #drawing {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    outline: none;
+  }
+
+  /* The drawing's size, in the one place, and out of the way of every touch. */
+  #size {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: 14px;
+    text-align: center;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    opacity: 0.7;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="drawing" role="img" aria-label="Drawing"></canvas>
+<div id="size" aria-hidden="true"></div>
+<div id="vw-status" class="vw-status vw-wait">Opening drawing…</div>
+<script src="app.js"></script>
+<script src="drawing-dxf.js"></script>
+<script src="drawing.js"></script>
+</body>
+</html>

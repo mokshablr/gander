@@ -157,8 +157,8 @@ class DocumentChromeTest {
         )
         documents.forEach { assertWithMessage(it).that(open(it).get().floats).isTrue() }
 
-        // A model, a zip and a file Gander cannot read
-        val others = listOf("bracket.stl", "archive.zip", "opaque.xyz")
+        // A model, a drawing, a zip and a file Gander cannot read
+        val others = listOf("bracket.stl", "plate.dxf", "archive.zip", "opaque.xyz")
         others.forEach { assertWithMessage(it).that(open(it).get().floats).isFalse() }
         // A photo, a picture drawn by a page and a sound float theirs over the picture, as a video
         // does, and it never slides away as a document's does: see OverChromeTest

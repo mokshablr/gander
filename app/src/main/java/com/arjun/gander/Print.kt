@@ -32,7 +32,7 @@ internal fun printRoute(kind: FileKind): PrintRoute? = when (kind) {
     // chapter and call it the book. A sheet on screen has no pages: what fits on paper is set
     // by print areas, page breaks and scaling the sheet keeps and the screen does not show.
     FileKind.IMAGE, FileKind.IMAGE_WEB, FileKind.PLAYER, FileKind.XLSX,
-    FileKind.MODEL, FileKind.EPUB, FileKind.ARCHIVE, FileKind.UNSUPPORTED -> null
+    FileKind.MODEL, FileKind.DRAWING, FileKind.EPUB, FileKind.ARCHIVE, FileKind.UNSUPPORTED -> null
 }
 
 /**

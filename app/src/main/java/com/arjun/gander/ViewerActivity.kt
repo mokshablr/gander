@@ -1049,7 +1049,7 @@ open class ViewerActivity : AppCompatActivity() {
     @androidx.annotation.VisibleForTesting
     internal var pageTotal = 0
 
-    /** What a PDF's page or a book's place is saved under; see [Positions]. Null for any other format. */
+    /** What a document's page or place is saved under; see [Positions]. Null for one that keeps neither. */
     private var positionKey: String? = null
 
     /**
@@ -1058,8 +1058,14 @@ open class ViewerActivity : AppCompatActivity() {
      */
     private var book = false
 
-    /** Where in a book the top of the screen is; see [Positions.Place]. Null until its page says. */
-    private var bookPlace: Positions.Place? = null
+    /**
+     * Where in a book the top of the screen is, or in a document that counts no pages where the
+     * reader is ([FileKind.keepsSpot]); see [Positions.Place]. Null until its page says.
+     */
+    private var docPlace: Positions.Place? = null
+
+    /** Whether the document keeps its place rather than a page: see [FileKind.keepsSpot]. */
+    private var spotKept = false
 
     /** Whether the chapter on screen takes the reader's text size. See [applyTextSize]. */
     private var bookReflows = true
@@ -1248,7 +1254,7 @@ open class ViewerActivity : AppCompatActivity() {
     @androidx.annotation.VisibleForTesting
     internal fun showContentsList() {
         if (listedContents.isEmpty() || (!book && pageTotal < 2)) return
-        val here = if (book) (bookPlace?.chapter ?: -1) + 1 else pageAt
+        val here = if (book) (docPlace?.chapter ?: -1) + 1 else pageAt
         val last = if (book) Int.MAX_VALUE else pageTotal
         // Dark over a document in night mode, like Go to page
         ContentsList.show(nightChrome.dialogs, listedContents, here, last, byChapter = book) {
@@ -1818,10 +1824,10 @@ open class ViewerActivity : AppCompatActivity() {
     /**
      * Whether the page is handed the channel: a page that searches itself, and a paged or
      * night-mode document whatever searches it, since its page counter and night mode go over
-     * the channel too.
+     * the channel too, as does where in any other document the reader is.
      */
     private fun pageGetsChannel(kind: FileKind): Boolean =
-        pageSearches || ((kind.paged || kind.turnsOver) && canPortSearch())
+        pageSearches || ((kind.paged || kind.turnsOver || kind.keepsSpot) && canPortSearch())
 
     /**
      * Hand the page one end of a message channel: pdf.html, or a page that finds with find.js.
@@ -1864,8 +1870,9 @@ open class ViewerActivity : AppCompatActivity() {
                         is PortMessage.SearchCount ->
                             onSearchCount?.invoke(said.at, said.total, said.done)
                         PortMessage.Locked -> if (kind == FileKind.PDF) printLocked = true
-                        is PortMessage.Place -> if (book) {
-                            bookPlace = Positions.Place(said.chapter, said.past)
+                        // A book's place, or where in any document that counts no pages the reader is
+                        is PortMessage.Place -> if (book || spotKept) {
+                            docPlace = Positions.Place(said.chapter, said.past)
                             // The page works its place out once it has stopped moving, and
                             // that may be after the viewer has left the screen and saved
                             if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
@@ -2238,6 +2245,7 @@ open class ViewerActivity : AppCompatActivity() {
             if (kind == FileKind.XLSX) textZoom = 100
         }
         book = kind == FileKind.EPUB
+        spotKept = kind.keepsSpot
         if (book || kind.sizesText) applyTextSize()
         if (book) {
             // Its readout is no page number, so a tap on it has no page to ask for
@@ -2377,17 +2385,20 @@ open class ViewerActivity : AppCompatActivity() {
         // leaves a port to send anything down.
         val night = if (kind.turnsOver && Settings.night(this)) 1 else 0
         loadedNight = night == 1
-        // The page a PDF or a book was left at goes the same way, for the same two reasons and one
-        // more: a document that opened at the top and then jumped would spend its opening
-        // drawing a page nobody asked to see. Issue #25. Never for a file inside a zip:
-        // the position is filed on the phone under a fingerprint of the file, nothing in a
-        // zip is written to the phone, and one under a password would leave a fingerprint
-        // of what the password was keeping. A PDF's two views file it under the same
-        // fingerprint, so the page left in one is the page the other opens at.
+        // The page a PDF or a Word document was left at, or the place a book or any other
+        // document was, goes the same way, for the same two reasons and one more: a document
+        // that opened at the top and then jumped would spend its opening drawing a page nobody
+        // asked to see. Issues #25 and #92. Never for a file inside a zip: the position is
+        // filed on the phone under a fingerprint of the file, nothing in a zip is written to
+        // the phone, and one under a password would leave a fingerprint of what the password
+        // was keeping. A PDF's two views file it under the same fingerprint, so the page left
+        // in one is the page the other opens at.
         val keepsPosition =
-            (kind == FileKind.PDF || kind == FileKind.PDF_SIMPLE || kind == FileKind.EPUB) &&
+            (kind == FileKind.PDF || kind == FileKind.PDF_SIMPLE || kind == FileKind.EPUB ||
+                kind == FileKind.DOCX || kind.keepsSpot) &&
                 !ArchiveProvider.isEntry(this, uri)
         positionKey = null
+        docPlace = null
 
         // Both looked up off the main thread, since both ask the provider, and the page's
         // fingerprint reads the start of the file itself. A provider that fetches a file
@@ -2427,15 +2438,31 @@ open class ViewerActivity : AppCompatActivity() {
             )
         }) { app ->
             val total = documentLength(app, uri)
-            val key = if (keepsPosition) Positions.keyFor(app.contentResolver, uri, total) else null
-            // A book reopens at its place, which is finer than the page it also files
+            val key = if (keepsPosition) {
+                Positions.keyFor(app.contentResolver, uri, total)?.let { positionKeyFor(kind, it) }
+            } else {
+                null
+            }
+            // A book reopens at its place, which is finer than the page it also files, and the
+            // documents that count no pages at the place they give
+            val byPlace = kind == FileKind.EPUB || kind.keepsSpot
             Opening(
                 total, key,
-                placeAt = if (kind == FileKind.EPUB) key?.let { Positions.place(app, it) } else null,
-                resumeAt = if (kind == FileKind.EPUB) 0 else key?.let { Positions.page(app, it) } ?: 0,
+                placeAt = if (byPlace) key?.let { Positions.place(app, it) } else null,
+                resumeAt = if (byPlace) 0 else key?.let { Positions.page(app, it) } ?: 0,
             )
         }
     }
+
+    /**
+     * The key a document's position is filed under, given the fingerprint of its bytes. A PDF's
+     * and a book's are the fingerprint alone, as they always were. Every other kind adds its
+     * own name, since one file can open in two of them, a Markdown file as itself and as text
+     * with Show as text, and a place counted in one is not a place in the other.
+     */
+    private fun positionKeyFor(kind: FileKind, fingerprint: String): String =
+        if (kind == FileKind.PDF || kind == FileKind.PDF_SIMPLE || kind == FileKind.EPUB) fingerprint
+        else "$fingerprint.${kind.name.lowercase()}"
 
     /** What a document's page is told before it loads that has to be asked of its provider: see [showWeb]. */
     private data class Opening(val total: Long, val key: String?, val placeAt: Positions.Place?, val resumeAt: Int)
@@ -2637,25 +2664,30 @@ open class ViewerActivity : AppCompatActivity() {
     }
 
     /**
-     * Keeps the page a PDF is on, or the place a book is at, for the next time it is opened.
-     * See [Positions].
+     * Keeps the page a PDF or a Word document is on, or the place a book or another document is
+     * at, for the next time it is opened. See [Positions].
      *
      * On stop, rather than every time the readout changes, since a fling across three
      * hundred pages would otherwise be three hundred writes of a number of which only the
      * last matters. Stop arrives for Back, Home, a switch to another app and the screen
      * going off alike, and Android does not reclaim the process for memory before it. A
-     * book's page works its place out a moment after it stops moving, so one that arrives
-     * after the stop is saved as it arrives.
+     * book's page, and any page that keeps a place, works it out a moment after it stops
+     * moving, so one that arrives after the stop is saved as it arrives.
      *
      * Nothing until the page has reported, so a document closed before it finished
      * opening keeps the page it had from last time.
      */
     private fun savePosition() {
         val key = positionKey ?: return
+        // A document that counts no pages has only its place to keep, once its page has said it
+        if (spotKept) {
+            Positions.save(this, key, 0, 0, docPlace ?: return)
+            return
+        }
         if (pageAt < 1 || pageTotal < 2) return
         // A book that has said how far through it is but not yet where keeps the place it had
-        if (book && bookPlace == null) return
-        Positions.save(this, key, pageAt, pageTotal, bookPlace)
+        if (book && docPlace == null) return
+        Positions.save(this, key, pageAt, pageTotal, docPlace)
     }
 
     override fun onDestroy() {

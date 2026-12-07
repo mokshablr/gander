@@ -1056,6 +1056,15 @@ vwFetchDoc("buffer")
     if (styles.active !== null && sheets[styles.active] && shown.indexOf(sheets[styles.active]) >= 0) {
       opening = sheets[styles.active];
     }
+    /*
+     * Where the workbook was left (issue #92): the sheet, from one in the order of the tabs, and
+     * how far down it the screen was, in the sheet's own px. Nought and nought is the sheet the
+     * workbook opens at, at its top. See vwSpot.
+     */
+    var spotAsked = vwSpot.asked && shown[vwSpot.asked.part - 1] ? vwSpot.asked : null;
+    var spotMoved = null;
+    var firstSheet = opening;
+    if (spotAsked) opening = shown[spotAsked.part - 1];
 
     grid.style.fontFamily = styles.normal.stack;
     grid.style.fontSize = styles.normal.px + "px";
@@ -1288,6 +1297,7 @@ vwFetchDoc("buffer")
       // The start of the sheet, which for one that runs right to left is at the right
       window.scrollTo(0, 0);
       held();
+      if (spotMoved) spotMoved();
     }
 
     shown.forEach(function (sheet) {
@@ -1748,5 +1758,22 @@ vwFetchDoc("buffer")
     };
     vwStatusDone();
     held();
+
+    if (spotAsked && spotAsked.past > 0 && !vwSpot.touched()) {
+      // Pieces are drawn as they come on screen, and each may come out a little taller or
+      // shorter than the stand-in it replaces, so the place is held while they settle
+      var goTo = function () {
+        if (current !== opening) return;
+        var box = sheetDiv.getBoundingClientRect();
+        window.scrollBy(0, box.top + spotAsked.past * zoom - vwSpot.edge());
+      };
+      goTo();
+      vwSpot.hold(goTo, grid);
+    }
+    spotMoved = vwSpot.follow(function () {
+      var down = Math.max(0, Math.round(under(0, vwSpot.edge()).y));
+      if (current === firstSheet && down === 0) return [0, 0];
+      return [shown.indexOf(current) + 1, down];
+    });
   })
   .catch(function (e) { vwError("Could not open this spreadsheet", String(e)); });

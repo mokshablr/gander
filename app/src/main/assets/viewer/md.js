@@ -19,6 +19,7 @@ if (!vwWebViewTooOld("Markdown files")) {
       return vwMath.draw(content).then(function () {
         content.dir = vwMostlyRightToLeft(proseText(content)) ? "rtl" : "ltr";
         vwStatusDone();
+        vwSpot.keep(function () { return content; });
       });
     })
     .catch(function (e) { vwError("Could not render this Markdown file", String(e)); });

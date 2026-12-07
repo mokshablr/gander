@@ -57,6 +57,10 @@ vwFetchDoc("buffer")
     vwProseFit(prose);
     vwPrintSizes(prose.wrap.querySelectorAll(".vw-paper > section"));
     vwStatusDone();
+    /* Below Chromium 128 a page under CSS zoom reports its boxes unzoomed, and a place read
+       from them would be another place when put back, so there the app keeps what it had */
+    vwSpot.keep(function () { return document.getElementById("container"); },
+      { skip: Math.abs(vwProseRectScale - 1) > 0.02 });
   })
   .catch(function (e) {
     vwError("Could not open this document", String(e && e.message || e));

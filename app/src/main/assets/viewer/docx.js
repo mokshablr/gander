@@ -193,6 +193,13 @@ window.vwPageCommand = function (msg) {
   else if (verb === "i") vwSetNight(msg.charAt(1) === "1");
 };
 
+/* The page the document was left at, which the app hands back as resume=<n> (issue #92), as it
+   does a PDF's. It forgets the first and the last, so neither comes back here. */
+function vwResume() {
+  var n = Math.floor(Number(vwParams.get("resume")));
+  if (n >= 2 && n <= vwSheets().length) vwGoToPage(n);
+}
+
 function vwGoToEntry(entry) {
   if (entry && entry.place) vwGoToPage(entry.place);
 }
@@ -412,6 +419,7 @@ if (!vwWebViewTooOld("Word documents")) {
       vwPrintSizes(vwSheets());
       vwStatusDone();
       vwFollowPages();
+      vwResume();
       vwReadContents();
     })
     .catch(function (e) { vwError("Could not render this Word document", String(e)); });

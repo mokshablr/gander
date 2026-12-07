@@ -641,6 +641,7 @@ var vwPoll = setInterval(function () {
     vwFitHeight();
     vwStatusDone();
     clearInterval(vwPoll);
+    vwSpot.keepParts(function () { return document.querySelectorAll("#result .slide"); });
   } else if (vwChecks > 40) {
     clearInterval(vwPoll);
     vwError(

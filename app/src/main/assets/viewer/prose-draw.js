@@ -114,6 +114,12 @@ function vwProseNotes(prose) {
 }
 
 /*
+ * 1 where the boxes of a page under its zoom are read zoomed, as from Chromium 128, and the
+ * zoom's inverse where they are read as the page's own size, as before. See vwProseFit.
+ */
+var vwProseRectScale = 1;
+
+/*
  * Scales the sheets so the widest fills the screen. docx.html's fitPageWidth, which says
  * why it measures at a zoom of 1, why it takes the widest sheet and not the first, and
  * why a rotation does not need it run again. Call it once the document is in the page.
@@ -132,7 +138,12 @@ function vwProseFit(prose) {
   for (var i = 0; i < sheets.length; i++) {
     widest = Math.max(widest, sheets[i].getBoundingClientRect().width);
   }
-  if (room > 0 && widest > 0) wrap.style.setProperty("--vw-page-zoom", room / widest);
+  if (room > 0 && widest > 0) {
+    wrap.style.setProperty("--vw-page-zoom", room / widest);
+    var now = 0;
+    for (var k = 0; k < sheets.length; k++) now = Math.max(now, sheets[k].getBoundingClientRect().width);
+    vwProseRectScale = now / room;
+  }
   vwFitHeight();
 }
 

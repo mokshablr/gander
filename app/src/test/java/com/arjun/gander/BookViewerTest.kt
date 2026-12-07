@@ -29,7 +29,8 @@ import org.robolectric.shadows.ShadowDialog
 
 /**
  * The viewer's own side of a book, issue #50: its two menu items, Back, the readout, the place
- * it reopens at and the size of its text.
+ * it reopens at and the size of its text. Also where every other document reopens, issue #92,
+ * which a page with no pages to count says in a book's words (test_resume.py).
  *
  * The WebView is Robolectric's, so no book is read here. The page's half is in
  * tests/viewer/test_epub.py, which checks that epub.html says the things this class has the
@@ -326,6 +327,74 @@ class BookViewerTest {
         val key = keyOf("six-pages.pdf")
         assertThat(Positions.page(context, key)).isEqualTo(4)
         assertThat(Positions.place(context, key)).isNull()
+    }
+
+    // ---------------------------------------------------------------
+    // Where every other document reopens, issue #92
+    // ---------------------------------------------------------------
+
+    /** A Word document counts pages, and reopens at the one it was left on as a PDF does. */
+    @Test
+    fun aWordDocumentReopensAtThePageItWasLeftOn() {
+        val first = open("report.docx")
+        first.get().pageSays("page 3 5")
+        first.pause().stop()
+        val url = shadowOf(open("report.docx").get().web).lastLoadedUrl
+        assertThat(url).contains("&resume=3")
+        assertThat(url).doesNotContain("&at=")
+    }
+
+    /** The rest count no pages, and reopen at the place their page said, each in its own measure. */
+    @Test
+    fun aDocumentWithNoPagesReopensAtThePlaceItWasLeftAt() {
+        mapOf(
+            "notes.md" to "0.1234", "plain.txt" to "0.40", "page.htm" to "0.77", "letter.odt" to "0.300",
+            "memo.rtf" to "0.12", "deck.pptx" to "2.0", "budget.xlsx" to "2.415"
+        ).forEach { (fixture, place) ->
+            val first = open(fixture)
+            first.get().pageSays("at ${place.replace('.', ' ')}")
+            first.pause().stop()
+            val url = shadowOf(open(fixture).get().web).lastLoadedUrl
+            assertWithMessage(fixture).that(url).contains("&at=$place")
+            assertWithMessage(fixture).that(url).doesNotContain("resume=")
+        }
+    }
+
+    /** Its page says the start for the end of the document too, and either forgets the place. */
+    @Test
+    fun aDocumentLeftAtItsStartForgetsItsPlace() {
+        val first = open("notes.md")
+        first.get().pageSays("at 0 1234")
+        first.pause().stop()
+        val second = open("notes.md")
+        second.get().pageSays("at 0 0")
+        second.pause().stop()
+        assertThat(shadowOf(open("notes.md").get().web).lastLoadedUrl).doesNotContain("&at=")
+    }
+
+    /**
+     * A Markdown file shown as text is the same bytes counted another way, so its place there is
+     * filed apart, and neither view is sent to a place counted in the other.
+     */
+    @Test
+    fun aPlaceIsFiledUnderTheKindThatCountedIt() {
+        val controller = open("notes.md")
+        controller.get().pageSays("at 0 1234")
+        controller.pause().stop()
+        val bytes = keyOf("notes.md")
+        assertThat(Positions.place(context, "$bytes.md")).isEqualTo(Positions.Place(0, 1234))
+        assertThat(Positions.place(context, "$bytes.text")).isNull()
+        assertThat(Positions.place(context, bytes)).isNull()
+    }
+
+    /** Closed before its page has said where it is, a document keeps the place it had. */
+    @Test
+    fun aDocumentThatHasNotSaidWhereItIsKeepsThePlaceItHad() {
+        val first = open("notes.md")
+        first.get().pageSays("at 0 1234")
+        first.pause().stop()
+        open("notes.md").pause().stop()
+        assertThat(shadowOf(open("notes.md").get().web).lastLoadedUrl).contains("&at=0.1234")
     }
 
     // ---------------------------------------------------------------

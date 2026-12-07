@@ -14,6 +14,8 @@ var moreBtn = document.getElementById("moreBtn");
 var doc = null;
 var shown = 0;
 var firstPage = true;
+/* Letters drawn so far, which a place to reopen at may lie beyond */
+var drawn = 0;
 
 /* Append rather than reassign textContent: the whole document would otherwise
    be reserialised on every page. */
@@ -44,6 +46,7 @@ function showPage() {
     }
 
     content.appendChild(document.createTextNode(text));
+    drawn += text.length;
     shown += page.bytes;
     if (page.done) {
       more.hidden = true;
@@ -59,10 +62,22 @@ moreBtn.addEventListener("click", function () {
   showPage().catch(function (e) { vwError("Could not read the rest of this file", String(e), true); });
 });
 
+/* Draws more of the file until [past] letters of it are on the page, or all of it is */
+function drawTo(past) {
+  if (drawn >= past || more.hidden) return Promise.resolve();
+  return showPage().then(function () { return drawTo(past); });
+}
+
 vwOpenText()
   .then(function (d) {
     doc = d;
     return showPage();
   })
-  .then(vwStatusDone)
+  .then(function () {
+    vwStatusDone();
+    vwSpot.keep(function () { return content; }, {
+      reach: drawTo,
+      whole: function () { return more.hidden; }
+    });
+  })
   .catch(function (e) { vwError("Could not read this file", String(e)); });

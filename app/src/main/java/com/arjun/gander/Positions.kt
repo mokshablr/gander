@@ -8,8 +8,8 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * The page each PDF or book was last left open at, so that it opens there next time. Issues
- * #25 and #50.
+ * The page or place each document was last left open at, so that it opens there next time.
+ * Issues #25, #50 and #92.
  *
  * Kept against what the file holds rather than where it came from. One document reaches
  * the viewer under a different URI from the picker, from a granted folder and from a file
@@ -52,7 +52,8 @@ object Positions {
 
     /**
      * Where in a book the top of the screen was: the chapter by its number in the reading
-     * order, from nought, and how many of its letters and pictures were above the screen.
+     * order, from nought, and how many of its letters and pictures were above the screen. A
+     * document with no pages to count gives one in its own measure, which spot.js sets out.
      *
      * A book has no pages. What its viewer counts as one is a stretch of its files that comes
      * to more than a screenful, and a book reopened at the start of that stretch lands above
@@ -89,7 +90,7 @@ object Positions {
     fun page(context: Context, key: String): Int =
         load(context).firstOrNull { it.key == key }?.page ?: 0
 
-    /** The place to open the book under [key] at, or null for its start. */
+    /** The place to open the book or other document under [key] at, or null for its start. */
     fun place(context: Context, key: String): Place? =
         load(context).firstOrNull { it.key == key }?.place
 
@@ -106,7 +107,8 @@ object Positions {
      * is kept like any other place. What a book counts as its last page is the last two
      * kilobytes of its last file, a screen or two of the story's close or the whole of a
      * short note after it, and a reader put down there who came back to the title page would
-     * have the place to find again.
+     * have the place to find again. A document that counts no pages gives only a place, at
+     * page 0 of 0. Its page sends the start in place of its end, so that is forgotten too.
      *
      * The whole file is written again each time, through AtomicFile, so a process that dies
      * part-way through a write leaves the last good copy rather than half of a new one.

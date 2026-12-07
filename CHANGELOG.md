@@ -12,6 +12,11 @@
   copy was saved. Gander now says a file with that name already exists and leaves it as it was.
 - Once a copy is saved, Gander says where it went: "Copy saved in Download", say, by the folder's
   name as the save screen showed it, or the app that keeps it, such as Drive.
+- Every document now reopens where you left it, not only PDFs and books (#92, thanks
+  @BenjaminSk-04). A Word document opens at the page you were on. A text, Markdown, web page,
+  `.odt`, `.rtf` or `.doc` file opens at the line that was at the top of the screen, a slide deck
+  at its slide, and a spreadsheet on its sheet, scrolled down to where you were. As with a PDF, a
+  document you read to the end starts from the top again.
 
 ## 2.13 (2026-12-06)
 

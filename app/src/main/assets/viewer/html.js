@@ -170,7 +170,10 @@ var vwHtml = (function () {
 
   read()
     .then(draw)
-    .then(function () { vwStatusDone(); })
+    .then(function (body) {
+      vwStatusDone();
+      vwSpot.keep(function () { return body; });
+    })
     .catch(function (e) { vwError("Could not show this web page", String(e)); });
 
   return { encodingOf: encodingOf };

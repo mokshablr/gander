@@ -237,7 +237,8 @@ class ViewerActivityTest {
     /**
      * A Word document's night mode, page counter and Go to page go over the channel, so its page
      * gets one below Chromium 105 too, where it is too old to search itself. A Markdown file
-     * there needs none, since Chromium's own find searches it.
+     * there gets one as well, though Chromium's own find searches it, to say where the reader is
+     * for it to reopen there (#92). A 3D model's page has nothing to say over one.
      */
     @Test
     fun aWordDocumentGetsTheChannelOnAWebViewTooOldToSearchIt() {
@@ -249,7 +250,8 @@ class ViewerActivityTest {
             val web = it.webView()!!
             web.webViewClient.onPageFinished(web, it.loadedUrl())
         }
-        assertThat(shadowOf(loaded("notes.md").webView()!!).createdPorts).isEmpty()
+        assertThat(shadowOf(loaded("notes.md").webView()!!).createdPorts).hasSize(1)
+        assertThat(shadowOf(loaded("bracket.stl").webView()!!).createdPorts).isEmpty()
 
         val word = loaded("report.docx")
         val channels = shadowOf(word.webView()!!).createdPorts

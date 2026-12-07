@@ -60,6 +60,14 @@ enum class FileKind(val page: String) {
     val paged: Boolean get() = this == PDF || this == PDF_SIMPLE || this == DOCX || this == EPUB
 
     /**
+     * Reopens where the reader left it, without pages to count: its page says where it is as a
+     * book does, in its own measure (spot.js), and is handed that back when it opens again.
+     * Issue #92. A PDF and a Word document reopen at their page, and a book at its place, instead.
+     */
+    val keepsSpot: Boolean get() =
+        this == PROSE || this == MD || this == TEXT || this == HTML || this == PPTX || this == XLSX
+
+    /**
      * Turns its pages over for night mode, a PDF in either view: the simple view turns the whole
      * page over, photographs too, since its renderer says nothing of where they are. A Word
      * document, and a .doc, .odt or .rtf, since they are paper as Word's is and one switch should

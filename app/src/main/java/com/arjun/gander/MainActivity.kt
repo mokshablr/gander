@@ -1116,8 +1116,5 @@ class MainActivity : AppCompatActivity() {
         const val STATE_ACTIVE_FILTERS = "active_filters"
         const val STATE_PICKED = "picked"
         const val STATE_QUERY = "folder_query"
-
-        /** A button that can't be pressed, as Material dims one: 38 parts in a hundred. */
-        const val DISABLED_ALPHA = 97
     }
 }

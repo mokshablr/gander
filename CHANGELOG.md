@@ -22,6 +22,8 @@
   can always be opened from its folder.
 - Tapping Next file or Previous file twice in quick succession opens one file, not two viewers
   stacked one over the other.
+- Selecting photos in a folder, Delete stays dimmed while none is selected after you switch away
+  from Gander and back, rather than looking as if it could be tapped.
 
 ## 2.13 (2026-12-06)
 

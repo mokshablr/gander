@@ -52,6 +52,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowActivity
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowSystemClock
@@ -1948,6 +1949,27 @@ class ViewerActivityTest {
         assertThat(viewer.offered()).isEqualTo(before)
         assertThat(viewer.deleteItem().isEnabled).isTrue()
         assertThat(viewer.bar().navigationContentDescription).isEqualTo(context.getString(R.string.back))
+    }
+
+    /**
+     * Coming back redraws Delete for the setting, which may have changed meanwhile, and must leave one
+     * that can't be pressed dimmed. Native graphics, as the legacy kind reads every icon's alpha as 0.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aDimmedDeleteStaysDimmedAfterComingBack() {
+        val viewer = openedFrom(dcim(), "primary:DCIM/b.jpg")
+        viewer.tap(R.id.action_select)
+        assertThat(viewer.deleteItem().icon!!.alpha).isEqualTo(DISABLED_ALPHA)
+
+        viewer.pause().stop()
+        Settings.setDeleteForGood(context, true)
+        viewer.restart().start().resume()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertThat(viewer.deleteItem().title.toString()).isEqualTo(context.getString(R.string.delete_for_good))
+        assertThat(viewer.deleteItem().isEnabled).isFalse()
+        assertThat(viewer.deleteItem().icon!!.alpha).isEqualTo(DISABLED_ALPHA)
     }
 
     /** The whole point: any number of photos picked while swiping, and one prompt for them all. */

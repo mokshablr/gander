@@ -282,4 +282,9 @@ internal fun MenuItem.showDelete(context: Context) {
     val forGood = Settings.deleteForGood(context)
     setIcon(if (forGood) R.drawable.ic_delete_forever else R.drawable.ic_delete)
     setTitle(if (forGood) R.string.delete_for_good else R.string.delete_photo)
+    // A new icon comes in at full strength, which would make a Delete that can't be pressed look as if it could
+    icon?.alpha = if (isEnabled) 255 else DISABLED_ALPHA
 }
+
+/** A button that can't be pressed, as Material dims one: 38 parts in a hundred. */
+internal const val DISABLED_ALPHA = 97

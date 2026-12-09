@@ -97,9 +97,6 @@ open class ViewerActivity : AppCompatActivity() {
         private const val STATE_AS_TEXT = "as_text"
         private const val STATE_PHOTO = "photo"
         private const val STATE_PICKED = "picked"
-
-        /** A button that can't be pressed, as Material dims one: 38 parts in a hundred. */
-        private const val DISABLED_ALPHA = 97
         private const val STATE_TURNS = "turns"
 
         /**

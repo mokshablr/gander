@@ -482,6 +482,20 @@ def test_formula_openers_that_never_close_cannot_stall_the_page(viewer, page, ma
     )
 
 
+@pytest.mark.parametrize("gap", ["\n", "\n\n"], ids=["under-a-text-line", "after-a-blank-line"])
+def test_two_formulas_on_one_line_are_drawn_as_two(viewer, page, made, gap):
+    """They were read as one formula from the first opening mark to the last closing one, in red."""
+    text = (
+        "The two roots are" + gap + "$$x_1 = 2$$ and $$x_2 = 3$$" + gap + "as found above.\n\n"
+        "Brackets" + gap + "\\[a\\] and \\[b\\]" + gap + "are not formulas.\n"
+    )
+    viewer("md.html", made("two.md", text))
+    wait_until_drawn(page)
+    assert page.locator("#content .vw-math .katex-display").count() == 2
+    assert page.locator("#content .katex-error").count() == 0
+    assert "[a] and [b]" in page.inner_text("#content")
+
+
 @pytest.mark.parametrize("opener, closer", [("$$", "$$"), ("\\[", "\\]")])
 def test_a_long_formula_with_text_after_its_closing_mark_is_no_formula_of_its_own(viewer, page, made, opener, closer):
     """The closing mark fell just where the look ahead for it stops, so the text after it went unseen."""

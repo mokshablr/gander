@@ -5,8 +5,11 @@
  * loaded only for a file that has one.
  */
 var vwMath = (function () {
-  /* A formula on its own lines, which no blank line can be inside of */
-  var BLOCK = /^ {0,3}(?:\$\$((?:[^\n]|\n(?![ \t]*\n))+?)\$\$|\\\[((?:[^\n]|\n(?![ \t]*\n))+?)\\\])[ \t]*(?:\n+|$)/;
+  /*
+   * A formula on its own lines, which no blank line can be inside of. It ends at its first closing
+   * mark, so that "$$a$$ and $$b$$" is two formulas in a line of text, not one from a to b.
+   */
+  var BLOCK = /^ {0,3}(?:\$\$((?:[^\n$]|\$(?!\$)|\n(?![ \t]*\n))+?)\$\$|\\\[((?:[^\n\\]|\\(?!\])|\n(?![ \t]*\n))+?)\\\])[ \t]*(?:\n+|$)/;
   var DISPLAY = /^\$\$((?:\\[\s\S]|[^\\$])+?)\$\$/;
   var PAREN = /^\\\(((?:\\[\s\S]|[^\\\n])+?)\\\)/;
   /*

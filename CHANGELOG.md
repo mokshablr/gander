@@ -32,6 +32,8 @@
   Print, though the document was still there to read.
 - In Markdown, a very long formula line with words after its closing `$$` or `\]` stays in its
   paragraph, rather than being drawn as a formula of its own without them.
+- In Markdown, two formulas on one line, as in `$$a$$ and $$b$$`, are drawn as two. They were
+  read as one formula from the first `$$` to the last and shown in red.
 
 ## 2.13 (2026-12-06)
 

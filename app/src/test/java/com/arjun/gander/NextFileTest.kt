@@ -96,10 +96,11 @@ class NextFileTest {
         return FakeDocumentsProvider.treeUri("d")
     }
 
-    private fun openedFrom(tree: Uri, docId: String): ActivityController<ViewerActivity> {
+    private fun openedFrom(tree: Uri, docId: String, listedIn: String? = null): ActivityController<ViewerActivity> {
         val intent = Intent()
             .setComponent(ComponentName(context, ViewerActivity.INTERNAL_VIEWER))
             .setData(DocumentsContract.buildDocumentUriUsingTree(tree, docId))
+            .putExtra(ViewerActivity.EXTRA_FOLDER, listedIn)
         val controller = closing.build(ViewerActivity::class.java, intent)
         controller.get().documentLoader = Executor { it.run() }
         return controller.setup().also { shadowOf(Looper.getMainLooper()).idle() }
@@ -137,6 +138,51 @@ class NextFileTest {
 
         assertThat(shadowOf(viewer).nextStartedActivity).isNotNull()
         assertThat(shadowOf(viewer).nextStartedActivity).isNull()
+    }
+
+    /** The next viewer is told the folder too, so a provider that can't say where its files are can be stepped through. */
+    @Test
+    fun theFolderAFileWasListedInGoesOnToTheNextFile() {
+        val viewer = openedFrom(docsFolder(), "d/b.md", listedIn = "d").get()
+        viewer.menu.performIdentifierAction(R.id.action_next_file, 0)
+        assertThat(shadowOf(viewer).nextStartedActivity.getStringExtra(ViewerActivity.EXTRA_FOLDER)).isEqualTo("d")
+    }
+
+    /**
+     * A folder from a provider that never implemented findDocumentPath, as DocumentsProvider leaves
+     * it, holding two files and a folder of three more.
+     */
+    private fun folderOfAPathlessProvider(): Uri {
+        val top = listOf(ChildDoc("d/b.md", "b.md", "text/markdown", 20, 2), ChildDoc("d/f.txt", "f.txt", "text/plain", 60, 6))
+        val inside = listOf("x", "y", "z").map { ChildDoc("d/sub/$it.txt", "$it.txt", "text/plain", 1, 1) }
+        val docs = FakeDocumentsProvider.install().apply { findsPaths = false }
+            .folder("d", "d", *top.toTypedArray(), ChildDoc("d/sub", "sub", MIME_DIR, 0, 9))
+            .folder("d/sub", "sub", *inside.toTypedArray())
+        (top + inside).forEach { docs.contents(it.docId, Fixtures.bytes("plain.txt")) }
+        return FakeDocumentsProvider.treeUri("d")
+    }
+
+    /** Opened from Recents, which keeps no folder, a file at the top of the added folder is found there. */
+    @Test
+    fun aProviderThatCannotSayWhereAFileIsStillStepsThroughTheAddedFolder() {
+        val tree = folderOfAPathlessProvider()
+        val viewer = openedFrom(tree, "d/b.md").get()
+        assertThat(viewer.offers(R.id.action_next_file)).isTrue()
+        assertThat(viewer.offers(R.id.action_previous_file)).isFalse()
+
+        viewer.menu.performIdentifierAction(R.id.action_next_file, 0)
+        assertThat(shadowOf(viewer).nextStartedActivity.data).isEqualTo(DocumentsContract.buildDocumentUriUsingTree(tree, "d/f.txt"))
+    }
+
+    @Test
+    fun aProviderThatCannotSayWhereAFileIsStepsThroughTheFolderItWasListedIn() {
+        val tree = folderOfAPathlessProvider()
+        val viewer = openedFrom(tree, "d/sub/y.txt", listedIn = "d/sub").get()
+        assertThat(viewer.offers(R.id.action_next_file)).isTrue()
+        assertThat(viewer.offers(R.id.action_previous_file)).isTrue()
+
+        viewer.menu.performIdentifierAction(R.id.action_next_file, 0)
+        assertThat(shadowOf(viewer).nextStartedActivity.data).isEqualTo(DocumentsContract.buildDocumentUriUsingTree(tree, "d/sub/z.txt"))
     }
 
     @Test

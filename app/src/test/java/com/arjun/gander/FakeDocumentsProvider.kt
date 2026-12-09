@@ -44,6 +44,9 @@ internal class FakeDocumentsProvider : ContentProvider() {
     /** How many times a folder's children have been asked for. */
     var childReads = 0
 
+    /** False for a provider that never implemented findDocumentPath, which DocumentsProvider answers by throwing. */
+    var findsPaths = true
+
     /** Entries taken away, which a query for no longer finds. */
     private val gone = mutableSetOf<String>()
 
@@ -131,6 +134,7 @@ internal class FakeDocumentsProvider : ContentProvider() {
      */
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         if (method != "android:findDocumentPath") return null
+        if (!findsPaths) throw UnsupportedOperationException("findDocumentPath not supported.")
         @Suppress("DEPRECATION")
         val uri = extras?.getParcelable<Uri>("uri") ?: return null
         val top = DocumentsContract.getTreeDocumentId(uri)

@@ -24,6 +24,9 @@
   stacked one over the other.
 - Selecting photos in a folder, Delete stays dimmed while none is selected after you switch away
   from Gander and back, rather than looking as if it could be tapped.
+- Next file and Previous file also work in a folder added from an app whose storage can't tell
+  Gander which folder a file is in, where they were missing, when the file is opened from the
+  folder's list.
 
 ## 2.13 (2026-12-06)
 

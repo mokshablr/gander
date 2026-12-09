@@ -378,13 +378,14 @@ class MainActivity : AppCompatActivity() {
         undoBar?.dismiss()
     }
 
-    private fun openInViewer(uri: Uri) {
+    private fun openInViewer(uri: Uri, folder: String? = null) {
         // By the viewer's internal name, which is what lets it trust the URI and file it
         // in Recents. See ViewerActivity.INTERNAL_VIEWER.
         startActivity(
             Intent()
                 .setClassName(this, ViewerActivity.INTERNAL_VIEWER)
                 .setData(uri)
+                .putExtra(ViewerActivity.EXTRA_FOLDER, folder)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         )
     }
@@ -912,7 +913,7 @@ class MainActivity : AppCompatActivity() {
             ).joinToString(" · ").ifEmpty { null }
             rows += Row.Item(
                 badge, color, f.name, subtitle,
-                onClick = { openInViewer(fileUri) },
+                onClick = { openInViewer(fileUri, crumb.docId) },
                 thumbUri = fileUri.takeIf {
                     Thumbs.supported(FileKind.detect(ext, f.mime), ext)
                 },

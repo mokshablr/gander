@@ -48,11 +48,21 @@ internal fun neighboursIn(children: List<ChildDoc>, docId: String, sortOrder: Se
  * [neighboursIn] for the document at [file], read from its folder through the grant on the tree
  * it belongs to. Null when it wasn't opened from a folder added in Gander, or the folder can't be
  * read. Asked off the main thread, since a folder is listed by another app's provider.
+ *
+ * A provider that never implemented findDocumentPath throws for it, as DocumentsProvider does by
+ * default, so then the folder is [openedIn], the one Gander listed it in, or else the added
+ * folder's top: whichever of them holds the file.
  */
-internal fun neighboursOf(resolver: ContentResolver, file: Uri, sortOrder: Settings.SortOrder): Neighbours? {
+internal fun neighboursOf(
+    resolver: ContentResolver,
+    file: Uri,
+    sortOrder: Settings.SortOrder,
+    openedIn: String? = null,
+): Neighbours? {
     if (!DocumentsContract.isTreeUri(file)) return null
-    val folder = runCatching { DocumentsContract.findDocumentPath(resolver, file)?.path }
-        .getOrNull()?.dropLast(1)?.lastOrNull() ?: return null
-    val children = childrenOf(resolver, file, folder) ?: return null
-    return neighboursIn(children, DocumentsContract.getDocumentId(file), sortOrder)
+    val docId = DocumentsContract.getDocumentId(file)
+    val found = runCatching { DocumentsContract.findDocumentPath(resolver, file)?.path }
+        .getOrNull()?.dropLast(1)?.lastOrNull()
+    val folders = if (found != null) listOf(found) else listOfNotNull(openedIn, DocumentsContract.getTreeDocumentId(file)).distinct()
+    return folders.firstNotNullOfOrNull { folder -> childrenOf(resolver, file, folder)?.let { neighboursIn(it, docId, sortOrder) } }
 }

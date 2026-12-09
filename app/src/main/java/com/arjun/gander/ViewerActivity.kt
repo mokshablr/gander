@@ -85,6 +85,9 @@ open class ViewerActivity : AppCompatActivity() {
 
         const val EXTRA_PATH = "path"
 
+        /** The document id of the folder Gander listed the file in, for Next file where its provider can't say. */
+        const val EXTRA_FOLDER = "folder"
+
         /**
          * The one part of the cache Gander's FileProvider covers: the files of its own the viewer
          * can share, which are text another app shared and About's pages.
@@ -819,6 +822,7 @@ open class ViewerActivity : AppCompatActivity() {
      */
     private fun findNeighbours(toolbar: MaterialToolbar, uri: Uri, kind: FileKind) {
         if (!DocumentsContract.isTreeUri(uri)) return
+        val openedIn = intent.getStringExtra(EXTRA_FOLDER)
         offMain({ found: Neighbours? ->
             if (found == null || !found.any) return@offMain
             val back = found.previous?.let { doc -> { stepTo(uri, doc, forward = false) } }
@@ -837,7 +841,7 @@ open class ViewerActivity : AppCompatActivity() {
                     }
                 }
             }
-        }) { app -> neighboursOf(app.contentResolver, uri, Settings.sortOrder(app)) }
+        }) { app -> neighboursOf(app.contentResolver, uri, Settings.sortOrder(app), openedIn) }
     }
 
     /**
@@ -853,6 +857,7 @@ open class ViewerActivity : AppCompatActivity() {
             Intent()
                 .setClassName(this, INTERNAL_VIEWER)
                 .setData(target)
+                .putExtra(EXTRA_FOLDER, intent.getStringExtra(EXTRA_FOLDER))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         )
         finish()

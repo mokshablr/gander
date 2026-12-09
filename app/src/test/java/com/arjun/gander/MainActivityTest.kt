@@ -346,6 +346,24 @@ class MainActivityTest {
         return tree
     }
 
+    /** The viewer is told which folder a file was listed in, for Next file where the provider can't say. */
+    @Test
+    fun aFolderFileOpensWithTheFolderItWasListedIn() {
+        FakeDocumentsProvider.install()
+            .folder("root", "Documents", ChildDoc("sub", "Leases", MIME_DIR, 0, 0))
+            .folder("sub", "Leases", ChildDoc("sub/lease.pdf", "lease.pdf", "application/pdf", 1024, 0))
+        val tree = FakeDocumentsProvider.treeUri()
+        context.contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val controller = home()
+        controller.clickRow("Documents")
+        controller.clickRow("Leases")
+        controller.clickRow("lease.pdf")
+
+        val started = shadowOf(controller.get()).nextStartedActivity
+        assertThat(started.data).isEqualTo(DocumentsContract.buildDocumentUriUsingTree(tree, "sub/lease.pdf"))
+        assertThat(started.getStringExtra(ViewerActivity.EXTRA_FOLDER)).isEqualTo("sub")
+    }
+
     /** Clicks the first row whose title is [title]. */
     private fun ActivityController<MainActivity>.clickRow(title: String) {
         val rv = list()

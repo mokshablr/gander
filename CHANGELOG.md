@@ -37,6 +37,8 @@
 - A Markdown formula written between `\[` and `\]` on the lines just under a line of text, with no
   blank line between, is drawn as a formula. It used to show as its TeX in square brackets, as in
   "[ E = mc^2 ]".
+- A slide number with words after it, as in "Page 3 of 10", shows in its place. Gander drew it
+  at the end of the line, so the slide read "Page  of 103".
 
 ## 2.13 (2026-12-06)
 

@@ -293,6 +293,23 @@ def test_every_line_break_in_a_paragraph_breaks_it(viewer, page):
 
 
 # ---------------------------------------------------------------------------
+# Fields: see Gander's fourth change to PPTXjs (docs/VENDORED.md)
+# ---------------------------------------------------------------------------
+
+def test_a_slide_number_is_drawn_among_the_words_around_it(viewer, page):
+    """PPTXjs drew a paragraph's fields after its other runs: "Page  of 21" for "Page 1 of 2"."""
+    viewer("pptx.html", "slide-numbers.pptx")
+    wait_for_deck(page, 2)
+    paragraphs = page.evaluate(
+        """() => [...document.querySelectorAll('#result .slide')].map((slide) =>
+             [...slide.querySelectorAll('div[_name="Numbered"] .slide-prgrph')].map((p) =>
+               [...p.querySelectorAll('.text-block')].map((t) => t.textContent).join('')
+                 .replace(/\\u00a0/g, ' ')))"""
+    )
+    assert paragraphs == [["Page 1 of 2", "1 is this slide"], ["Page 2 of 2", "2 is this slide"]]
+
+
+# ---------------------------------------------------------------------------
 # No wrap: see linesLeftWhole in pptx.js
 # ---------------------------------------------------------------------------
 

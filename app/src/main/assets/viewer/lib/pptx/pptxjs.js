@@ -8634,6 +8634,10 @@
                 if (rNode !== undefined && fldNode !== undefined) {
                     fldNode = (fldNode.constructor === Array) ? fldNode : [fldNode];
                     rNode = rNode.concat(fldNode)
+                    // Gander: runs and fields in the paragraph's order, as the concat above puts every field last
+                    rNode.sort(function (a, b) {
+                        return a.attrs.order - b.attrs.order;
+                    });
                 }
                 if (rNode !== undefined && brNode !== undefined) {
                     is_first_br = true;

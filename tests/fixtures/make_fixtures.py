@@ -1960,6 +1960,42 @@ def line_breaks() -> None:
     written(OUT / "line-breaks.pptx")
 
 
+def slide_numbers() -> None:
+    """
+    Slide-number fields among a paragraph's words, as a footer writes them: "Page " then
+    the field then " of 2", and a paragraph that starts with one. PPTXjs drew a paragraph's
+    fields after all its other runs, so the first came out "Page  of 21".
+    """
+    from lxml import etree
+    from pptx import Presentation
+    from pptx.oxml.ns import qn
+    from pptx.util import Inches, Pt
+
+    prs = Presentation()
+    for number in (1, 2):
+        slide = prs.slides.add_slide(prs.slide_layouts[6])
+        box = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(8), Inches(2))
+        box.name = "Numbered"
+        first = box.text_frame.paragraphs[0]
+        second = box.text_frame.add_paragraph()
+        for paragraph, parts in ((first, ["Page ", None, " of 2"]), (second, [None, " is this slide"])):
+            for part in parts:
+                if part is None:
+                    field = etree.SubElement(paragraph._p, qn("a:fld"))
+                    field.set("id", "{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}")
+                    field.set("type", "slidenum")
+                    etree.SubElement(field, qn("a:rPr"), lang="en-US", sz="2800")
+                    etree.SubElement(field, qn("a:t")).text = str(number)
+                else:
+                    run = paragraph.add_run()
+                    run.text = part
+                    run.font.size = Pt(28)
+    fix_core_properties(prs)
+    prs.save(str(OUT / "slide-numbers.pptx"))
+    normalize_zip(OUT / "slide-numbers.pptx")
+    written(OUT / "slide-numbers.pptx")
+
+
 def unwrapped() -> None:
     """
     Text boxes set not to wrap (wrap="none"), each far too narrow for its line: one
@@ -4865,7 +4901,7 @@ def main() -> int:
                  word_odd_even, word_measured_fit, word_measured_notes, word_measured_sections, word_measured_tails,
                  word_measured_tables, word_tabs_beside_float, word_colours, word_lines,
                  cell_directions, xlsx, sheet_colours, sheet_layout, pptx,
-                 without_app_properties, freeforms, straight_lines, wrapping, weights, inherited_bold, line_breaks, unwrapped,
+                 without_app_properties, freeforms, straight_lines, wrapping, weights, inherited_bold, line_breaks, slide_numbers, unwrapped,
                  symbol_bullets, placed_by_design, unsized, unreadable, charted, slices, undrawn, grounds, relatives, texts, images, audio,
                  photo_formats, zips, prose, workbooks, models, drawings, epubs):
         step()

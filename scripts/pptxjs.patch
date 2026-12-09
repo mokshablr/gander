@@ -1,5 +1,5 @@
 diff --git a/app/src/main/assets/viewer/lib/pptx/pptxjs.js b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-index e17e480..bf73dc8 100644
+index e17e480..23bc3e7 100644
 --- a/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 +++ b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 @@ -781,6 +781,11 @@
@@ -58,7 +58,18 @@ index e17e480..bf73dc8 100644
          function processGroupSpNode(node, warpObj, source) {
              //console.log("processGroupSpNode: node: ", node)
              var xfrmNode = getTextByPathList(node, ["p:grpSpPr", "a:xfrm"]);
-@@ -10267,7 +10304,8 @@
+@@ -8597,6 +8634,10 @@
+                 if (rNode !== undefined && fldNode !== undefined) {
+                     fldNode = (fldNode.constructor === Array) ? fldNode : [fldNode];
+                     rNode = rNode.concat(fldNode)
++                    // Gander: runs and fields in the paragraph's order, as the concat above puts every field last
++                    rNode.sort(function (a, b) {
++                        return a.attrs.order - b.attrs.order;
++                    });
+                 }
+                 if (rNode !== undefined && brNode !== undefined) {
+                     is_first_br = true;
+@@ -10267,7 +10308,8 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pieChart",
@@ -68,7 +79,7 @@ index e17e480..bf73dc8 100644
                              }
                          };
                          break;
-@@ -10277,7 +10315,21 @@
+@@ -10277,7 +10319,21 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pie3DChart",
@@ -91,7 +102,7 @@ index e17e480..bf73dc8 100644
                              }
                          };
                          break;
-@@ -10317,6 +10369,30 @@
+@@ -10317,6 +10373,30 @@
              return result;
          }
  
@@ -122,7 +133,7 @@ index e17e480..bf73dc8 100644
          function genDiagram(node, warpObj, source, sType) {
              //console.log(warpObj)
              //readXmlFile(zip, sldFileName)
-@@ -13782,7 +13858,15 @@
+@@ -13782,7 +13862,15 @@
  
          function processMsgQueue(queue) {
              for (var i = 0; i < queue.length; i++) {
@@ -138,7 +149,7 @@ index e17e480..bf73dc8 100644
              }
          }
  
-@@ -13809,10 +13893,26 @@
+@@ -13809,10 +13897,26 @@
                      break;
                  case "pieChart":
                  case "pie3DChart":
@@ -165,7 +176,7 @@ index e17e480..bf73dc8 100644
                      break;
                  case "areaChart":
                      data = chartData;
-@@ -14019,40 +14119,16 @@
+@@ -14019,40 +14123,16 @@
              }
              return aNum;
          }

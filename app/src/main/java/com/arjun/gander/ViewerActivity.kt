@@ -849,6 +849,8 @@ open class ViewerActivity : AppCompatActivity() {
      * goes to the folder. It slides in from the side it lies on.
      */
     private fun stepTo(from: Uri, to: ChildDoc, forward: Boolean) {
+        // A second tap lands before this viewer has gone, and would open a second one over the first
+        if (isFinishing) return
         val target = runCatching { DocumentsContract.buildDocumentUriUsingTree(from, to.docId) }.getOrNull() ?: return
         startActivity(
             Intent()

@@ -126,6 +126,19 @@ class NextFileTest {
         assertThat(viewer.isFinishing).isTrue()
     }
 
+    /** The viewer is gone a moment after the first tap, and a second must not open a second viewer over the next file. */
+    @Test
+    fun aQuickSecondTapOpensOnlyOneViewer() {
+        val viewer = openedFrom(docsFolder(), "d/b.md").get()
+
+        viewer.menu.performIdentifierAction(R.id.action_next_file, 0)
+        viewer.menu.performIdentifierAction(R.id.action_next_file, 0)
+        viewer.menu.performIdentifierAction(R.id.action_previous_file, 0)
+
+        assertThat(shadowOf(viewer).nextStartedActivity).isNotNull()
+        assertThat(shadowOf(viewer).nextStartedActivity).isNull()
+    }
+
     @Test
     fun previousFileGoesBack() {
         val tree = docsFolder()

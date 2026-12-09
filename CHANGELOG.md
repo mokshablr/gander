@@ -20,6 +20,8 @@
 - Opening files from a folder no longer pushes a file you picked out of Recents, which then had to
   be picked again. When the list is full, the oldest file from a folder makes room first, as it
   can always be opened from its folder.
+- Tapping Next file or Previous file twice in quick succession opens one file, not two viewers
+  stacked one over the other.
 
 ## 2.13 (2026-12-06)
 

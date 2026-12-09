@@ -34,6 +34,9 @@
   paragraph, rather than being drawn as a formula of its own without them.
 - In Markdown, two formulas on one line, as in `$$a$$ and $$b$$`, are drawn as two. They were
   read as one formula from the first `$$` to the last and shown in red.
+- A Markdown formula written between `\[` and `\]` on the lines just under a line of text, with no
+  blank line between, is drawn as a formula. It used to show as its TeX in square brackets, as in
+  "[ E = mc^2 ]".
 
 ## 2.13 (2026-12-06)
 

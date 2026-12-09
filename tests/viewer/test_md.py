@@ -482,6 +482,83 @@ def test_formula_openers_that_never_close_cannot_stall_the_page(viewer, page, ma
     )
 
 
+@pytest.mark.parametrize("formula", ["\\[\nE = mc^2\n\\]", "\\[E = mc^2\\]", "$$\nE = mc^2\n$$"])
+def test_a_formula_on_the_lines_just_under_a_text_line_is_drawn_on_its_own(viewer, page, made, formula):
+    """With no blank line between, \\[ ... \\] showed as "[ E = mc^2 ]" in the text's paragraph."""
+    viewer("md.html", made("under.md", "The energy is\n" + formula + "\nwhere c is the speed of light.\n"))
+    wait_until_drawn(page)
+    assert page.locator("#content > .vw-math-display .katex-display").count() == 1
+    assert page.locator("#content > p").evaluate_all("ps => ps.map(p => p.textContent)") == [
+        "The energy is", "where c is the speed of light."]
+
+
+def test_lines_that_only_look_like_a_formula_under_a_text_line_stay_in_its_paragraph(viewer, page, made):
+    """An opener whose closer has text after it, or a blank line before it, is no formula of its own."""
+    text = "Costs\n$$5 or $$6 each\n\nChorus\n\\[x\n\n\\]\n"
+    viewer("md.html", made("looks.md", text))
+    wait_until_drawn(page)
+    assert page.locator("#content > :not(p)").count() == 0
+    assert page.locator("#content > p").count() == 3
+
+
+@pytest.mark.parametrize("unit", [
+    "Text\n\\[a\\]\n", "Text\n$$a$$\n", "Text\n\\[\na\n\\]\n", "Text\n" + "$$ x $$ y\n" * 200 + "\\[a\\]\n",
+], ids=["brackets", "dollars", "brackets-over-lines", "after-openers-that-fail"])
+def test_formulas_under_text_lines_with_no_blank_line_anywhere_cannot_stall_the_page(viewer, page, made, unit):
+    """
+    Each formula ends the paragraph above it, and the lines left were scanned again to the next
+    blank line each time, for a setext heading, which took time growing with the square of the file.
+    KaTeX is kept out so that only the reading is timed.
+    """
+    page.route("**/lib/katex/katex.min.js", lambda route: route.abort())
+    file = unit * (320000 // len(unit))
+    viewer("md.html", made("unbroken.md", file))
+    page.wait_for_function(
+        "() => document.getElementById('vw-status').style.display === 'none'", timeout=5000
+    )
+    assert page.locator("#content > div.vw-math").count() == file.count("Text")
+
+
+def test_a_formula_under_a_line_that_only_looks_like_one_is_still_drawn_on_its_own(viewer, page, made):
+    """The line above ends at its first closing mark, which the formula's opening mark comes after."""
+    text = "Text\n$$x$$ and $$y$$\n$$z$$\nmore\n\nText\n\\[a\\] and \\[b\\]\n\\[c\\]\nmore\n"
+    viewer("md.html", made("after.md", text))
+    wait_until_drawn(page)
+    assert page.locator("#content > div.vw-math").count() == 2
+    assert page.locator("#content > p").count() == 4
+
+
+@pytest.mark.parametrize("unit", [
+    "Some text on a line\n# A heading\n", "Some text on a line\n```\ncode\n```\n", "Costs\n$$5 or $$6 each\n",
+], ids=["headings", "fences", "look-alikes"])
+def test_short_paragraphs_with_no_blank_line_between_read_about_as_fast_as_with_one(viewer, page, made, unit):
+    """
+    Each paragraph was read up to 8000 characters ahead for a formula, and a line that only looks
+    like a formula is told apart only to save time, so both show only as a file read several times
+    slower. It is timed against the same text with blank lines, as a slower machine slows both.
+    """
+    viewer("md.html", made("short.md", "Text\n"))
+    wait_until_drawn(page)
+    ratio = page.evaluate(
+        """unit => {
+          const file = unit.repeat(Math.floor(1000000 / unit.length));
+          const spaced = file.replace(/\\n/g, "\\n\\n");
+          function fastest(src) {
+            let best = Infinity;
+            for (let i = 0; i < 3; i++) {
+              const start = performance.now();
+              marked.parse(src, { gfm: true, breaks: false });
+              best = Math.min(best, performance.now() - start);
+            }
+            return best;
+          }
+          return fastest(file) / fastest(spaced);
+        }""",
+        unit,
+    )
+    assert ratio < 2.5
+
+
 @pytest.mark.parametrize("gap", ["\n", "\n\n"], ids=["under-a-text-line", "after-a-blank-line"])
 def test_two_formulas_on_one_line_are_drawn_as_two(viewer, page, made, gap):
     """They were read as one formula from the first opening mark to the last closing one, in red."""

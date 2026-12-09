@@ -30,6 +30,47 @@ var vwMath = (function () {
     return head.indexOf(closer, opener) < 0 ? null : head;
   }
 
+  /* The formula on its own lines at the start of src, if one is there */
+  function block(src) {
+    var open = /^ {0,3}(\$\$|\\\[)/.exec(src);
+    var head = open && closed(src, open[0].length, open[1] === "$$" ? "$$" : "\\]");
+    var m = head && BLOCK.exec(head);
+    // A closing mark at the end of a head cut short is followed by more of the line
+    if (m && m[0].length === head.length && head.length < src.length && !/\n$/.test(m[0])) return null;
+    return m;
+  }
+
+  /*
+   * Lines that end a paragraph in marked, and a setext heading's text too: a heading, a fence, a
+   * quote, a rule or a list item. Only those both stop, so that stopping here changes nothing.
+   */
+  var ENDS = / {0,3}(?:#{1,6}(?:\s|$)|`{3,}(?=[^`\n]*(?:\n|$))|~~~|>|(?:(?:-[\t ]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})(?:\n|$)|(?:[*+-]|1[.)]) [ \t]*[^ \t\n])/;
+  var LINE = new RegExp("\\n[ \\t]*(?=\\n)|\\n(?=" + ENDS.source + ")|\\n {0,3}(\\$\\$|\\\\\\[)", "g");
+
+  /*
+   * Where the first line after the first of src starts a formula of its own, before the paragraph
+   * ends anyway and within LONGEST, else -1. Only a real one, since marked ends the paragraph at
+   * whatever this answers. Stopping where the paragraph ends keeps a file of short paragraphs with
+   * no blank line between them from being read up to LONGEST ahead at every one. Once an opener
+   * fails, later ones of its kind up to the closing mark it found are skipped, as they would end
+   * at that mark too.
+   */
+  function nextBlock(src) {
+    var head = src.slice(0, LONGEST);
+    var failedTo = {};
+    var line = new RegExp(LINE);
+    var m;
+    while ((m = line.exec(head))) {
+      if (!m[1]) return -1;
+      var open = m.index + m[0].length;
+      if (open <= failedTo[m[1]]) continue;
+      if (block(src.slice(m.index + 1))) return m.index + 1;
+      var close = head.indexOf(m[1] === "$$" ? "$$" : "\\]", open);
+      failedTo[m[1]] = close < 0 ? Infinity : close;
+    }
+    return -1;
+  }
+
   function escapeHtml(s) {
     return s.replace(/[&<>"]/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
@@ -46,12 +87,13 @@ var vwMath = (function () {
     extensions: [{
       name: "vwMathBlock",
       level: "block",
+      // So that a formula on the lines just under a text line ends its paragraph
+      start: function (src) {
+        var i = nextBlock(src);
+        return i >= 0 ? i : undefined;
+      },
       tokenizer: function (src) {
-        var open = /^ {0,3}(\$\$|\\\[)/.exec(src);
-        var head = open && closed(src, open[0].length, open[1] === "$$" ? "$$" : "\\]");
-        var m = head && BLOCK.exec(head);
-        // A closing mark at the end of a head cut short is followed by more of the line
-        if (m && m[0].length === head.length && head.length < src.length && !/\n$/.test(m[0])) m = null;
+        var m = block(src);
         if (m) return { type: "vwMathBlock", raw: m[0], tex: m[1] || m[2] };
       },
       renderer: function (token) { return mark(token.tex, true, true); }
@@ -76,6 +118,17 @@ var vwMath = (function () {
       },
       renderer: function (token) { return mark(token.tex, token.display, false); }
     }],
+    /*
+     * A setext heading's text ends where a formula starts. Without that bound marked looks for its
+     * underline as far as the next blank line again after every formula, which grows with the
+     * square of a file that has none.
+     */
+    tokenizer: {
+      lheading: function (src) {
+        var i = nextBlock(src);
+        return i < 0 ? false : marked.Tokenizer.prototype.lheading.call(this, src.slice(0, i)) || undefined;
+      }
+    },
     renderer: {
       code: function (token) {
         return (token.lang || "").trim() === "math" ? mark(token.text, true, true) : false;

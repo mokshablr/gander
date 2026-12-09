@@ -80,4 +80,4 @@ vwOpenText()
       whole: function () { return more.hidden; }
     });
   })
-  .catch(function (e) { vwError("Could not read this file", String(e)); });
+  .catch(function (e) { vwOpenFailed("Could not read this file", String(e)); });

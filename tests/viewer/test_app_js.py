@@ -7,6 +7,8 @@ than exercised through a document.
 
 import pytest
 
+from helpers import wait_until_done
+
 
 @pytest.fixture
 def loaded(viewer, page):
@@ -114,18 +116,90 @@ def test_error_text_is_set_as_text_rather_than_markup(loaded):
     assert loaded.query_selector(".vw-error-detail img") is None
 
 
-def test_a_resize_observers_notice_of_sizes_left_for_the_next_frame_brings_no_card(loaded):
+@pytest.fixture
+def opening(viewer, page):
+    """A page whose document never arrives, so it is still opening."""
+    page.route("**/doc/**", lambda route: None)
+    viewer("text.html", "plain.txt")
+    page.wait_for_function("() => typeof vwFormatSize === 'function'", timeout=15000)
+    return page
+
+
+def test_a_resize_observers_notice_of_sizes_left_for_the_next_frame_brings_no_card(opening):
     """
     Chromium 102 sends the first as a sheet with wrapped text opens, over a sheet that drew;
-    newer Chromium words it the second way. Any other error still brings the card.
+    newer Chromium words it the second way. Any other error while the page opens still brings the card.
     """
     for notice in ("ResizeObserver loop limit exceeded",
                    "ResizeObserver loop completed with undelivered notifications."):
-        loaded.evaluate("(m) => window.dispatchEvent(new ErrorEvent('error', { message: m }))", notice)
-    assert loaded.query_selector(".vw-error-title") is None
-    loaded.evaluate("() => window.dispatchEvent(new ErrorEvent('error', { message: 'TypeError: x is undefined' }))")
-    assert loaded.text_content(".vw-error-title") == "Something went wrong while rendering"
-    assert loaded.text_content(".vw-error-detail") == "TypeError: x is undefined"
+        opening.evaluate("(m) => window.dispatchEvent(new ErrorEvent('error', { message: m }))", notice)
+    assert opening.query_selector(".vw-error-title") is None
+    opening.evaluate("() => window.dispatchEvent(new ErrorEvent('error', { message: 'TypeError: x is undefined' }))")
+    assert opening.text_content(".vw-error-title") == "Something went wrong while rendering"
+    assert opening.text_content(".vw-error-detail") == "TypeError: x is undefined"
+
+
+@pytest.mark.parametrize("html, fixture, shown", [
+    ("text.html", "plain.txt", "#content"),
+    ("md.html", "notes.md", "#content"),
+    ("pdf.html", "six-pages.pdf", "#pages .pg"),
+])
+def test_an_error_after_the_document_has_drawn_leaves_it_and_its_tools_alone(
+        viewer, page, port, html, fixture, shown):
+    """
+    A late script error used to put the failed card over a drawn document and tell the app, which
+    then took away Search, Night mode and Print. It is still left to the engine to log.
+    """
+    thrown = []
+    page.on("pageerror", lambda e: thrown.append(str(e)))
+    viewer(html, fixture)
+    wait_until_done(page, timeout=30000)
+    channel = port()
+    page.evaluate("() => setTimeout(() => { throw new Error('late and unrelated'); })")
+    page.wait_for_timeout(500)
+    # A handler that returned true would have kept it out of the log as well
+    assert any("late and unrelated" in t for t in thrown)
+    assert page.query_selector(".vw-error") is None
+    assert "failed" not in channel.messages()
+    assert page.is_visible(shown)
+
+
+@pytest.mark.parametrize("html, fixture, shown", [
+    ("docx.html", "report.docx", "#container"),
+    ("md.html", "notes.md", "#content"),
+    ("html.html", "page.htm", "#content"),
+    ("text.html", "plain.txt", "#content"),
+    ("prose.html", "letter.odt", "#container"),
+    ("xlsx.html", "budget.xlsx", "#grid"),
+    ("pdf.html", "six-pages.pdf", "#pages .pg"),
+])
+def test_a_step_that_fails_after_the_document_has_drawn_leaves_it_and_its_tools_alone(
+        viewer, page, port, html, fixture, shown):
+    """
+    After drawing, a page goes on to put back the place last read, follow pages or list contents,
+    and a throw there reached the catch for a document that could not be opened, which put the
+    card over it. Here the step is the one that says the document is drawn, made to throw after.
+    """
+    logged = []
+    page.on("console", lambda m: logged.append(m.text) if m.type == "error" else None)
+    held, opened = [], []
+    page.route("**/doc/**", lambda route: route.continue_() if opened else held.append(route))
+    viewer(html, fixture)
+    page.wait_for_function("() => typeof vwStatusDone === 'function'", timeout=15000)
+    channel = port()
+    page.evaluate("""() => {
+      const done = vwStatusDone;
+      window.vwStatusDone = function () { done(); window.vwThrown = true; throw new Error('late step'); };
+    }""")
+    opened.append(True)
+    for route in held:
+        route.continue_()
+    page.wait_for_function("() => window.vwThrown === true", timeout=30000)
+    page.wait_for_timeout(500)
+    assert page.query_selector(".vw-error") is None
+    assert "failed" not in channel.messages()
+    assert page.is_visible(shown)
+    assert any("late step" in text for text in logged)
 
 
 # ---------------------------------------------------------------------------

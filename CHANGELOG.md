@@ -27,6 +27,9 @@
 - Next file and Previous file also work in a folder added from an app whose storage can't tell
   Gander which folder a file is in, where they were missing, when the file is opened from the
   folder's list.
+- A document that has opened stays open if something goes wrong on its page afterwards. Gander
+  used to put "Something went wrong while rendering" over it and take away Search, Night mode and
+  Print, though the document was still there to read.
 
 ## 2.13 (2026-12-06)
 

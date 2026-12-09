@@ -17,7 +17,11 @@ function vwStatus(msg) {
   el.style.display = "";
 }
 
+/* Set once the document is on the page, after which a stray script error must not take it away. */
+var vwShown = false;
+
 function vwStatusDone() {
+  vwShown = true;
   var el = document.getElementById("vw-status");
   if (el) el.style.display = "none";
 }
@@ -59,6 +63,16 @@ function vwError(title, detail, kept) {
     button.addEventListener("click", function () { vwTellApp("elsewhere"); });
     el.appendChild(button);
   });
+}
+
+/*
+ * The card for a document that could not be opened, from the catch at the end of a page's
+ * opening steps. Once the document is drawn, a step after that failing leaves it and its tools
+ * on the page, as window.onerror does, and is only logged.
+ */
+function vwOpenFailed(title, detail) {
+  if (vwShown) console.error(title + ": " + detail);
+  else vwError(title, detail);
 }
 
 /*
@@ -792,5 +806,8 @@ function vwFormatSize(bytes) {
  */
 window.onerror = function (message) {
   if (/ResizeObserver loop/.test(String(message))) return;
+  /* A drawn document stays, with Search, Night mode and Print; the engine still logs the error,
+     since this does not return true. */
+  if (vwShown) return;
   vwError("Something went wrong while rendering", String(message));
 };

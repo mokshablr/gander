@@ -3111,6 +3111,6 @@ if (!vwPdfBlocked) {
     })
     .catch(function (e) {
       var said = vwFailure(e);
-      vwError(said[0], said[1]);
+      vwOpenFailed(said[0], said[1]);
     });
 }

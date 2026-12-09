@@ -22,7 +22,7 @@ if (!vwWebViewTooOld("Markdown files")) {
         vwSpot.keep(function () { return content; });
       });
     })
-    .catch(function (e) { vwError("Could not render this Markdown file", String(e)); });
+    .catch(function (e) { vwOpenFailed("Could not render this Markdown file", String(e)); });
 }
 
 /* GitHub shows one of a light and a dark logo, by these endings; md.html hides the other. The

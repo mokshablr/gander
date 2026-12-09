@@ -422,5 +422,5 @@ if (!vwWebViewTooOld("Word documents")) {
       vwResume();
       vwReadContents();
     })
-    .catch(function (e) { vwError("Could not render this Word document", String(e)); });
+    .catch(function (e) { vwOpenFailed("Could not render this Word document", String(e)); });
 }

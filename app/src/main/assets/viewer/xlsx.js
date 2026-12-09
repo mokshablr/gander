@@ -1776,4 +1776,4 @@ vwFetchDoc("buffer")
       return [shown.indexOf(current) + 1, down];
     });
   })
-  .catch(function (e) { vwError("Could not open this spreadsheet", String(e)); });
+  .catch(function (e) { vwOpenFailed("Could not open this spreadsheet", String(e)); });

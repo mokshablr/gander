@@ -17,6 +17,9 @@
   `.odt`, `.rtf` or `.doc` file opens at the line that was at the top of the screen, a slide deck
   at its slide, and a spreadsheet on its sheet, scrolled down to where you were. As with a PDF, a
   document you read to the end starts from the top again.
+- Opening files from a folder no longer pushes a file you picked out of Recents, which then had to
+  be picked again. When the list is full, the oldest file from a folder makes room first, as it
+  can always be opened from its folder.
 
 ## 2.13 (2026-12-06)
 

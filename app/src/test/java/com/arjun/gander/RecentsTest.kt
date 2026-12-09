@@ -288,6 +288,44 @@ class RecentsTest {
         assertThat(kept(tree)).isTrue()
     }
 
+    /** Folder files make room among themselves, so a picked file never loses its grant to them. */
+    @Test
+    fun folderFilesNeverPushOffAPickedFile() {
+        val picked = granted("a.pdf")
+        Recents.add(context, picked, "Picked")
+        val tree = addedFolder()
+        (1..30).forEach { Recents.add(context, inFolder(tree, "primary:Docs/f$it.pdf"), "File $it") }
+
+        assertThat(Recents.all(context)).hasSize(25)
+        assertThat(names()).contains("Picked")
+        assertThat(names().first()).isEqualTo("File 30")
+        assertThat(kept(picked)).isTrue()
+    }
+
+    /** With the list full of picked files, a folder file is the one left out. */
+    @Test
+    fun aFolderFileLeavesAListOfPickedFilesAlone() {
+        val picks = (1..25).map { granted("f$it.pdf").also { uri -> Recents.add(context, uri, "File $it") } }
+        Recents.add(context, inFolder(addedFolder(), "primary:Docs/lease.pdf"), "lease.pdf")
+
+        assertThat(names()).doesNotContain("lease.pdf")
+        assertThat(Recents.all(context)).hasSize(25)
+        assertThat(picks.all(::kept)).isTrue()
+    }
+
+    /** An entry whose grant has gone is hidden, so it makes room before any file the list shows. */
+    @Test
+    fun anEntryThatCanNoLongerBeOpenedMakesRoomFirst() {
+        val lost = granted("lost.pdf")
+        Recents.add(context, lost, "Lost")
+        context.contentResolver.releasePersistableUriPermission(lost, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val tree = addedFolder()
+        (1..25).forEach { Recents.add(context, inFolder(tree, "primary:Docs/f$it.pdf"), "File $it") }
+
+        assertThat(Recents.all(context)).hasSize(25)
+        assertThat(names().last()).isEqualTo("File 1")
+    }
+
     @Test
     fun aFolderFilePushedOffTheEndLeavesTheFoldersGrant() {
         val tree = addedFolder()

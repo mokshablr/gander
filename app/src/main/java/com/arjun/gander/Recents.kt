@@ -15,7 +15,8 @@ import org.json.JSONObject
  * open. Stored as JSON in SharedPreferences.
  *
  * A picked file's grant goes when its entry does, whether it is removed or pushed off the end,
- * since nothing else opens the file by it. A folder's file has no grant of its own to give back.
+ * since nothing else opens the file by it. A folder's file has no grant of its own to give back,
+ * so folder files are the first pushed off.
  */
 object Recents {
 
@@ -27,8 +28,12 @@ object Recents {
 
     fun all(context: Context): List<Entry> {
         val granted = readGrants(context)
-        return load(context).filter { it.uri in granted || folderOf(it.uri.toUri()) in granted }
+        return load(context).filter { opens(it, granted) }
     }
+
+    /** Whether [entry] can still be opened, by its own grant or its folder's, out of [granted] as [readGrants] gives it. */
+    private fun opens(entry: Entry, granted: Set<String>): Boolean =
+        entry.uri in granted || folderOf(entry.uri.toUri()) in granted
 
     /** Whether [uri] is a file in a folder the reader added, which may go in without a grant of its own. */
     fun inAddedFolder(context: Context, uri: Uri): Boolean =
@@ -55,12 +60,24 @@ object Recents {
         .flatMap { listOfNotNull(it.uri.toString(), folderOf(it.uri)) }
         .toSet()
 
+    /**
+     * Puts [uri] first. When that overfills the list, an entry that can no longer be opened goes
+     * first, as the list hides it anyway. Then the oldest folder file goes before any picked file,
+     * even the one just opened: a picked file pushed off loses its grant for good, while a folder
+     * file can always be opened from its folder again.
+     */
     fun add(context: Context, uri: Uri, name: String) {
         val key = uri.toString()
         val items = load(context).filter { it.uri != key }.toMutableList()
         items.add(0, Entry(key, name, System.currentTimeMillis()))
-        save(context, items.take(MAX))
-        items.drop(MAX).forEach { release(context, it.uri) }
+        val granted = if (items.size > MAX) readGrants(context) else emptySet()
+        while (items.size > MAX) {
+            val hidden = items.indexOfLast { !opens(it, granted) }
+            val folderFile = items.indexOfLast { folderOf(it.uri.toUri()) != null }
+            val gone = if (hidden >= 0) hidden else if (folderFile >= 0) folderFile else items.lastIndex
+            release(context, items.removeAt(gone).uri)
+        }
+        save(context, items)
     }
 
     fun remove(context: Context, uri: String) {

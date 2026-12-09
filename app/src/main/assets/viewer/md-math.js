@@ -47,6 +47,8 @@ var vwMath = (function () {
         var open = /^ {0,3}(\$\$|\\\[)/.exec(src);
         var head = open && closed(src, open[0].length, open[1] === "$$" ? "$$" : "\\]");
         var m = head && BLOCK.exec(head);
+        // A closing mark at the end of a head cut short is followed by more of the line
+        if (m && m[0].length === head.length && head.length < src.length && !/\n$/.test(m[0])) m = null;
         if (m) return { type: "vwMathBlock", raw: m[0], tex: m[1] || m[2] };
       },
       renderer: function (token) { return mark(token.tex, true, true); }

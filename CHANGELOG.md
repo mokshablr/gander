@@ -30,6 +30,8 @@
 - A document that has opened stays open if something goes wrong on its page afterwards. Gander
   used to put "Something went wrong while rendering" over it and take away Search, Night mode and
   Print, though the document was still there to read.
+- In Markdown, a very long formula line with words after its closing `$$` or `\]` stays in its
+  paragraph, rather than being drawn as a formula of its own without them.
 
 ## 2.13 (2026-12-06)
 

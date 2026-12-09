@@ -482,6 +482,15 @@ def test_formula_openers_that_never_close_cannot_stall_the_page(viewer, page, ma
     )
 
 
+@pytest.mark.parametrize("opener, closer", [("$$", "$$"), ("\\[", "\\]")])
+def test_a_long_formula_with_text_after_its_closing_mark_is_no_formula_of_its_own(viewer, page, made, opener, closer):
+    """The closing mark fell just where the look ahead for it stops, so the text after it went unseen."""
+    viewer("md.html", made("cut.md", opener + "x" * 7996 + closer + " and more\n"))
+    wait_until_drawn(page)
+    assert page.locator("#content > div.vw-math").count() == 0
+    assert "and more" in page.inner_text("#content > p")
+
+
 def test_a_tapped_link_to_a_website_asks_to_go_there(viewer, page, made):
     """The app stops it and offers the address to the reader (#91); the page stays."""
     went = []

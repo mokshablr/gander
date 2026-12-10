@@ -508,7 +508,8 @@ function vwConditional(sheet) {
   for (var k = 0; k < rules.length; k++) {
     var rule = rules[k], count = 0;
     vwEachRange(rule.ranges, sheet, function (cells) { count += cells; });
-    if (!count) continue;
+    // A rule's test may read every cell it covers before it is applied, as a colour scale's does
+    if (!count || work + count > VW_RULE_WORK) continue;
     var test;
     try {
       test = vwRuleTest(rule, sheet);

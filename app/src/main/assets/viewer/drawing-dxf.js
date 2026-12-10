@@ -57,6 +57,9 @@ function vwDxfAciColour(i) {
  */
 var VW_DXF_TOLERANCE = 2e-6;
 var VW_DXF_CURVE_MOST = 4096;
+/* The highest degree of curve drawn as the file gives it. Each point of a curve costs the degree
+   squared, and CAD programs stop well short of this. */
+var VW_DXF_DEGREE_MOST = 16;
 
 /* Blocks inside blocks, as deep as any real drawing goes and well short of a loop's. */
 var VW_DXF_DEPTH = 24;
@@ -615,7 +618,7 @@ function vwDxfBulge(ctx, m, x0, y0, x1, y1, bulge, out) {
 function vwDxfNurbs(ctx, m, degree, knots, ctrl, weights, out) {
   var n = ctrl.length / 2;
   if (n < 2) return out;
-  var p = Math.max(1, Math.min(degree, n - 1));
+  var p = Math.max(1, Math.min(degree, n - 1, VW_DXF_DEGREE_MOST));
   // Knots missing or wrong in number: a clamped uniform set, as the curve most likely had
   if (knots.length !== n + p + 1) {
     knots = [];

@@ -2,6 +2,7 @@
 
 import base64
 import re
+import time
 
 import pytest
 
@@ -510,3 +511,35 @@ def test_markup_in_a_cells_formatted_runs_stays_text(viewer, page, made):
     assert page.evaluate(
         "() => [...document.querySelectorAll('#sheet *')].every(e => getComputedStyle(e).position !== 'fixed')")
     assert "body{background:red}" in page.locator("#sheet").inner_text()
+
+
+
+def test_a_sheet_that_declares_itself_the_whole_grid_opens_at_once(viewer, page, made):
+    """
+    The sheet took its size from the <dimension> the file declares, not from its cells, so a
+    one-cell file that called itself a million rows by 16,384 columns took 9.5 s to draw on a
+    Mac, and 40 s with a colour scale over that range.
+    """
+    data = small_xlsx('<row r="1"><c r="A1"><v>7</v></c></row>', dimension="A1:XFD1048576")
+    started = time.monotonic()
+    viewer("xlsx.html", made("whole.xlsx", data))
+    wait_for_sheet(page)
+    wait_until_done(page)
+    took = time.monotonic() - started
+    assert took < 3, f"{took:.1f} s"
+    assert page.locator("#sheet td", has_text="7").count() >= 1
+
+
+def test_a_colour_scale_too_large_for_the_rules_budget_is_left_off_before_it_is_read(viewer, page):
+    """A colour scale reads every cell it covers for its lowest and highest, which was done before the budget was checked."""
+    viewer("xlsx.html", "budget.xlsx")
+    wait_for_sheet(page)
+    took = page.evaluate(
+        "() => { const started = performance.now();"
+        "  const rule = { type: 'colorScale', ranges: [{ s: { r: 0, c: 0 }, e: { r: 1048575, c: 16383 } }],"
+        "    cfvos: [{ type: 'min' }, { type: 'max' }], colours: ['#f8696b', '#63be7b'] };"
+        "  const sheet = { style: { rules: [rule] }, lastRow: 1048575, lastCol: 16383, cell: () => ({ t: 'n', v: 1 }) };"
+        "  if (vwConditional(sheet) !== null) return -1;"
+        "  return performance.now() - started; }"
+    )
+    assert 0 <= took < 100, f"{took:.0f} ms"

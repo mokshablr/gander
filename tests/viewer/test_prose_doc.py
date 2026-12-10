@@ -476,3 +476,42 @@ def test_a_compound_file_built_to_trap_its_reader_is_refused_at_once(viewer, pag
         list(data),
     )
     assert kind == "Error" and took < 100, f"{kind} after {took:.0f} ms"
+
+
+def opened_reader(viewer, page):
+    """The Word 97 reader's page, open on a text file so its functions can be called directly."""
+    viewer("prose.html", "plain.txt")
+    page.wait_for_function("() => typeof docLists === 'function' && typeof docStyle === 'function'")
+
+
+def test_many_lists_and_overrides_are_matched_in_time_that_grows_with_their_number(viewer, page):
+    """
+    Each list override was matched to its list by reading every list, so a file of 32,000
+    lists and 64,000 overrides, 1.9 MB of table, took seconds, growing with the product.
+    """
+    opened_reader(viewer, page)
+    took, matched = page.evaluate(
+        "() => { const lists = 32000, overrides = 64000;"
+        "  const lfoAt = 0, lstAt = 4 + overrides * 16, b = new Uint8Array(lstAt + 2 + lists * 28);"
+        "  const view = new DataView(b.buffer);"
+        "  view.setUint32(lfoAt, overrides, true);"
+        "  for (let i = 0; i < overrides; i++) view.setInt32(lfoAt + 4 + i * 16, i % lists, true);"
+        "  view.setUint16(lstAt, lists, true);"
+        "  for (let i = 0; i < lists; i++) { view.setInt32(lstAt + 2 + i * 28, i, true); b[lstAt + 2 + i * 28 + 26] = 1; }"
+        "  const doc = { table: b, at: { lst: { fc: lstAt, lcb: 2 + lists * 28 }, lfo: { fc: lfoAt, lcb: lstAt } } };"
+        "  const started = performance.now(); const out = docLists(doc);"
+        "  return [performance.now() - started, out.lfo[lists + 5].lst === out.lst[5]]; }"
+    )
+    assert matched
+    assert took < 500, f"{took:.0f} ms"
+
+
+def test_styles_based_on_each_other_in_a_ring_are_read_without_running_out_of_stack(viewer, page):
+    """Only a style based on itself was caught. Two based on each other recursed until the engine gave up."""
+    opened_reader(viewer, page)
+    sizes = page.evaluate(
+        "() => { const doc = { table: new Uint8Array(0), defaultFtc: 0,"
+        "    styles: { done: [], list: [{ base: 1 }, { base: 2 }, { base: 0 }] } };"
+        "  return [0, 1, 2].map(i => docStyle(doc, i).chp.size); }"
+    )
+    assert sizes == [10, 10, 10]

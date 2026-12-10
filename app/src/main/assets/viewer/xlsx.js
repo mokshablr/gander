@@ -33,8 +33,8 @@ function readWorkbook(bytes) {
     // Not UTF-8
   }
   return text === null
-    ? XLSX.read(bytes, { type: "array", cellDates: true, dense: true, bookFiles: true })
-    : XLSX.read(text, { type: "string", cellDates: true, dense: true });
+    ? XLSX.read(bytes, { type: "array", cellDates: true, dense: true, bookFiles: true, nodim: true })
+    : XLSX.read(text, { type: "string", cellDates: true, dense: true, nodim: true });
 }
 
 /*

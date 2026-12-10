@@ -515,3 +515,23 @@ def test_a_slow_drawing_moves_as_a_picture_and_is_drawn_in_full_when_still(viewe
     page.wait_for_function("() => window.fullDraws > 0", timeout=2000)
     page.mouse.up()
     assert page.evaluate("() => vwDrawSnap.view.x === vwDrawView.x")
+
+
+def read_time(page, text):
+    """How long the reader takes over [text], in milliseconds."""
+    return page.evaluate("(text) => { const t = performance.now(); vwDxfRead(text, 1e7); return performance.now() - t; }", text)
+
+
+def test_a_spline_of_a_degree_no_drawing_uses_is_read_at_once(viewer, page, fixture_path):
+    """
+    The degree came from the file with no cap but the control point count, and each step of the
+    curve costs its square: one spline of 2,000 points at degree 1,999, 34 KB, took 30 s.
+    """
+    reader(viewer, page, fixture_path)
+    points = []
+    for i in range(2000):
+        points += [(10, i), (20, (i * 37) % 100)]
+    text = dxf([(0, "SPLINE"), (71, 1999)] + points)
+    took = read_time(page, text)
+    assert took < 500, f"{took:.0f} ms"
+    assert sketch(page, text)["count"] == 1

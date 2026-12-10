@@ -942,7 +942,8 @@ Sheet.prototype.artBlock = function () {
       el.appendChild(name);
       el.appendChild(why);
     }
-    el.style.insetInlineStart = left + "px";
+    // Not inset-inline-start, which Chromium has only from 87, and the sheet has no floor
+    el.style[self.style.rtl ? "right" : "left"] = left + "px";
     el.style.top = top + "px";
     el.style.width = width + "px";
     el.style.height = height + "px";

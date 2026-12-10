@@ -386,7 +386,7 @@ open class ViewerActivity : AppCompatActivity() {
                 return whetherWhole(uri) { whole -> show(if (whole) FileKind.PDF_SIMPLE else detected) }
             }
             // The card's button for it is offered on the same terms, and needs the channel to ask over
-            if (canPortSearch() &&
+            if (PageChannel.supported() &&
                 pdfCardOffersSimple(engineHere(), webViewProviderIsLocked(), Build.VERSION.SDK_INT)
             ) {
                 return whetherWhole(uri) { whole ->
@@ -741,7 +741,7 @@ open class ViewerActivity : AppCompatActivity() {
      * Turning a document's pages over for reading in the dark: a PDF's since issue #19,
      * a Word document's since #47, and a .doc, .odt or .rtf's on the prose page.
      *
-     * Only where the page is handed the message port, see [pageGetsChannel], since that is the
+     * Only where the page is handed the message port, see [PageChannel.handedTo], since that is the
      * whole of how it is told. Without it a document still opens in the right mode from the
      * URL, but a control that could not change it would quietly do nothing.
      */
@@ -751,7 +751,7 @@ open class ViewerActivity : AppCompatActivity() {
         // turning a card dark is not a feature. webViewFloorParams is non-empty exactly for the first.
         val blocked = webView == null ||
             webViewFloorParamsFor(kind, webView?.settings?.userAgentString).isNotEmpty()
-        if (!kind.turnsOver || !pageGetsChannel(kind) || blocked) {
+        if (!kind.turnsOver || !PageChannel.handedTo(kind, pageSearches) || blocked) {
             item.isVisible = false
             return
         }
@@ -762,8 +762,8 @@ open class ViewerActivity : AppCompatActivity() {
             it.isChecked = on
             Settings.setNight(this, on)
             nightChrome.show(on)
-            if (searchPort != null) loadedNight = on
-            tellPage(PortCommand.nightMode(on))
+            if (channel.isOpen) loadedNight = on
+            channel.tell(PortCommand.nightMode(on))
             true
         }
     }
@@ -979,14 +979,14 @@ open class ViewerActivity : AppCompatActivity() {
     }
 
     /** Gander's own end of the channel to the page, for every page that is given one. */
-    private var searchPort: WebMessagePortCompat? = null
+    private val channel = PageChannel()
 
     /**
      * The night mode the page was loaded with, so a tap made before the channel exists
      * is not lost. setUpNightMode runs in onCreate and the port only arrives on page
      * finished; in between the item is tappable and there is nowhere to send it. The
      * preference is the truth, so the port corrects the page on the way up, the same
-     * way openSearchChannel replays a query typed too early.
+     * way openChannel replays a query typed too early.
      */
     private var loadedNight = false
 
@@ -1028,7 +1028,7 @@ open class ViewerActivity : AppCompatActivity() {
     private val coverBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             isEnabled = false
-            tellPage(PortCommand.closeOver())
+            channel.tell(PortCommand.closeOver())
         }
     }
 
@@ -1173,7 +1173,7 @@ open class ViewerActivity : AppCompatActivity() {
         val last = if (book) Int.MAX_VALUE else pageTotal
         // Dark over a document in night mode, like Go to page
         ContentsList.show(nightChrome.dialogs, listedContents, here, last, byChapter = book) {
-            tellPage(PortCommand.contentsEntry(it))
+            channel.tell(PortCommand.contentsEntry(it))
         }
     }
 
@@ -1243,7 +1243,7 @@ open class ViewerActivity : AppCompatActivity() {
                 entry.error = getString(R.string.page_out_of_range, total)
             } else {
                 // Straight down the channel search uses. See PortFinder for the shape.
-                tellPage(PortCommand.goToPage(n))
+                channel.tell(PortCommand.goToPage(n))
                 dialog.dismiss()
             }
         }
@@ -1602,7 +1602,7 @@ open class ViewerActivity : AppCompatActivity() {
         // WebView's find does not look.
         val wordless = kind == FileKind.MODEL || kind == FileKind.DRAWING || kind == FileKind.PDF_SIMPLE ||
             kind == FileKind.IMAGE_WEB
-        if (web == null || (kind == FileKind.PDF && !canPortSearch()) || blocked || wordless) {
+        if (web == null || (kind == FileKind.PDF && !PageChannel.supported()) || blocked || wordless) {
             // No WebView at all, or one too old to carry a message channel, which is close to
             // unreachable since channels came long before the Chromium 125 pdf.html needs. Or a
             // PDF, Word or Markdown file under the card saying the WebView is too old, which has
@@ -1713,132 +1713,90 @@ open class ViewerActivity : AppCompatActivity() {
     private inner class PortFinder : Finder {
         override fun query(q: String) {
             pendingQuery = q
-            tellPage(PortCommand.query(q))
+            channel.tell(PortCommand.query(q))
         }
-        override fun next() = tellPage(PortCommand.next())
-        override fun prev() = tellPage(PortCommand.prev())
+        override fun next() = channel.tell(PortCommand.next())
+        override fun prev() = channel.tell(PortCommand.prev())
         override fun clear() {
             pendingQuery = ""
-            tellPage(PortCommand.clear())
+            channel.tell(PortCommand.clear())
         }
     }
 
-    /** Down the channel, once the page has one: a search, and the title bar over a document. */
-    @SuppressLint("RequiresFeature") // A channel exists only where canPortSearch() found the feature
-    private fun tellPage(command: String) {
-        searchPort?.postMessage(WebMessageCompat(command))
-    }
-
-    private fun canPortSearch(): Boolean =
-        WebViewFeature.isFeatureSupported(WebViewFeature.CREATE_WEB_MESSAGE_CHANNEL) &&
-            WebViewFeature.isFeatureSupported(WebViewFeature.POST_WEB_MESSAGE) &&
-            WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_PORT_SET_MESSAGE_CALLBACK) &&
-            WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_PORT_POST_MESSAGE) &&
-            WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_PORT_CLOSE)
-
     /**
-     * Whether the page is handed the channel: a page that searches itself, and a paged or
-     * night-mode document whatever searches it, since its page counter and night mode go over
-     * the channel too, as does where in any other document the reader is.
+     * Hands the page its end of the channel, see [PageChannel], and sends down it what was
+     * asked for before it existed.
      */
-    private fun pageGetsChannel(kind: FileKind): Boolean =
-        pageSearches || ((kind.paged || kind.turnsOver || kind.keepsSpot) && canPortSearch())
-
-    /**
-     * Hand the page one end of a message channel: pdf.html, or a page that finds with find.js.
-     *
-     * This is the only channel from this app into a page, and it is deliberately not
-     * addJavascriptInterface. That call reflects a Java object into script running on
-     * an untrusted document and lets it call methods on it; this passes strings, in
-     * the same direction the query parameters on the URL already go. Nothing on
-     * either side is evaluated, and what comes back is read as a few integers or one of a
-     * few fixed words, and dropped if it is anything else: see [parsePortMessage]. See the note beside vwAskPassword in pdf.mjs
-     * about why that boundary is most of what keeps a document away from the app.
-     *
-     * Posted on page finished rather than at load, because the listener that takes it
-     * lives in the page and is not there until the page has run.
-     */
-    @SuppressLint("RequiresFeature") // Checked by canPortSearch() on the first line, which lint can't follow
-    private fun openSearchChannel(web: WebView, kind: FileKind) {
-        if (!canPortSearch() || searchPort != null) return
-        val ends = WebViewCompat.createWebMessageChannel(web)
-        val mine = ends[0]
-        mine.setWebMessageCallback(
-            Handler(Looper.getMainLooper()),
-            object : WebMessagePortCompat.WebMessageCallbackCompat() {
-                override fun onMessage(port: WebMessagePortCompat, message: WebMessageCompat?) {
-                    when (val said = parsePortMessage(message?.data)) {
-                        // Only a PDF and a Word document have pages to report. Any other
-                        // page saying so is its document talking, and is not given a
-                        // readout to write in.
-                        is PortMessage.Page -> if (kind.paged) {
-                            if (pageTotal == 0) {
-                                goToPageItem?.isVisible = !book
-                                textSizeItem?.isVisible = book
-                            }
-                            pageAt = said.n
-                            pageTotal = said.of
-                            showContentsItem()
-                            setPageIndicatorText()
-                            showPageIndicator()
-                        }
-                        is PortMessage.SearchCount ->
-                            onSearchCount?.invoke(said.at, said.total, said.done)
-                        PortMessage.Locked -> if (kind == FileKind.PDF) printLocked = true
-                        // A book's place, or where in any document that counts no pages the reader is
-                        is PortMessage.Place -> if (book || spotKept) {
-                            docPlace = Positions.Place(said.chapter, said.past)
-                            // The page works its place out once it has stopped moving, and
-                            // that may be after the viewer has left the screen and saved
-                            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                                savePosition()
-                            }
-                        }
-                        // A book's place to go back to, or a sheet's selected cell
-                        is PortMessage.Covered ->
-                            if (book || kind == FileKind.XLSX) coverBackCallback.isEnabled = said.on
-                        is PortMessage.Reflows -> if (book) {
-                            bookReflows = said.on
-                            applyTextSize()
-                        }
-                        // A PDF's outline, a Word document's headings or a book's own list
-                        is PortMessage.Contents -> if (kind == FileKind.PDF || kind == FileKind.DOCX || book) {
-                            listedContents = said.entries
-                            showContentsItem()
-                        }
-                        // Only the card that has the button may ask
-                        PortMessage.SimpleView -> if (kind == FileKind.PDF && cardOffersSimple) askForSimpleView()
-                        // Only a PDF shrinks its pages, and zooms its own double tap while they are
-                        is PortMessage.Shrunk -> if (kind == FileKind.PDF) doubleTapZoom?.leftToPage = said.on
-                        PortMessage.Failed -> onDocumentFailed()
-                        // Only once the card that has the button is up
-                        PortMessage.OpenElsewhere -> if (documentFailed) openElsewhere?.invoke()
-                        // Anything else came from the document rather than from
-                        // the renderer, and is dropped without a word.
-                        null -> Unit
-                    }
-                }
-            })
-        searchPort = mine
-        // Addressed to Gander's own origin rather than to "*", so the port is only ever
-        // handed to a page served from it, whatever the WebView is showing by then.
-        WebViewCompat.postWebMessage(web, WebMessageCompat("vw-search-port", arrayOf(ends[1])), "https://$ASSET_HOST".toUri())
+    private fun openChannel(web: WebView, kind: FileKind) {
+        if (!channel.open(web) { said -> heard(said, kind) }) return
         // Anything typed while there was nowhere to send it.
-        if (pendingQuery.isNotEmpty()) mine.postMessage(WebMessageCompat(PortCommand.query(pendingQuery)))
+        if (pendingQuery.isNotEmpty()) channel.tell(PortCommand.query(pendingQuery))
         // And any night mode tapped in the same window. Compared against what the URL
         // carried rather than tracked as a flag, so any number of taps comes out right.
         if (Settings.night(this) != loadedNight) {
             loadedNight = Settings.night(this)
-            mine.postMessage(WebMessageCompat(PortCommand.nightMode(loadedNight)))
+            channel.tell(PortCommand.nightMode(loadedNight))
         }
         // And the title bar as it is now, which may not be as the URL had it
         documentChrome?.replay()
     }
 
-    @SuppressLint("RequiresFeature") // A channel exists only where canPortSearch() found the feature
-    private fun closeSearchChannel() {
-        runCatching { searchPort?.close() }
-        searchPort = null
+    /** What the page on show, a [kind], said over the channel. */
+    private fun heard(said: PortMessage?, kind: FileKind) {
+        when (said) {
+            // Only a document that counts pages has pages to report. Any other
+            // page saying so is its document talking, and is not given a
+            // readout to write in.
+            is PortMessage.Page -> if (kind.paged) {
+                if (pageTotal == 0) {
+                    goToPageItem?.isVisible = !book
+                    textSizeItem?.isVisible = book
+                }
+                pageAt = said.n
+                pageTotal = said.of
+                showContentsItem()
+                setPageIndicatorText()
+                showPageIndicator()
+            }
+            is PortMessage.SearchCount ->
+                onSearchCount?.invoke(said.at, said.total, said.done)
+            PortMessage.Locked -> if (kind == FileKind.PDF) printLocked = true
+            // A book's place, or where in any document that counts no pages the reader is
+            is PortMessage.Place -> if (book || spotKept) {
+                docPlace = Positions.Place(said.chapter, said.past)
+                // The page works its place out once it has stopped moving, and
+                // that may be after the viewer has left the screen and saved
+                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    savePosition()
+                }
+            }
+            // A book's place to go back to, or a sheet's selected cell
+            is PortMessage.Covered ->
+                if (book || kind == FileKind.XLSX) coverBackCallback.isEnabled = said.on
+            is PortMessage.Reflows -> if (book) {
+                bookReflows = said.on
+                applyTextSize()
+            }
+            // A PDF's outline, a Word document's headings or a book's own list
+            is PortMessage.Contents -> if (kind == FileKind.PDF || kind == FileKind.DOCX || book) {
+                listedContents = said.entries
+                showContentsItem()
+            }
+            // Only the card that has the button may ask
+            PortMessage.SimpleView -> if (kind == FileKind.PDF && cardOffersSimple) askForSimpleView()
+            // Only a PDF shrinks its pages, and zooms its own double tap while they are
+            is PortMessage.Shrunk -> if (kind == FileKind.PDF) doubleTapZoom?.leftToPage = said.on
+            PortMessage.Failed -> onDocumentFailed()
+            // Only once the card that has the button is up
+            PortMessage.OpenElsewhere -> if (documentFailed) openElsewhere?.invoke()
+            // Anything else came from the document rather than from
+            // the renderer, and is dropped without a word.
+            null -> Unit
+        }
+    }
+
+    private fun closeChannel() {
+        channel.close()
         onSearchCount = null
     }
 
@@ -2090,7 +2048,7 @@ open class ViewerActivity : AppCompatActivity() {
             return
         }
         webView = web
-        pageSearches = canPortSearch() &&
+        pageSearches = PageChannel.supported() &&
             searchesInPage(kind, webViewChromiumMajor(web.settings.userAgentString))
 
         with(web.settings) {
@@ -2192,7 +2150,7 @@ open class ViewerActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView, url: String) {
                 // The viewers that search from inside the page need a way to answer, and a
                 // paged document a way to report its pages and hear night mode
-                if (pageGetsChannel(kind)) openSearchChannel(view, kind)
+                if (PageChannel.handedTo(kind, pageSearches)) openChannel(view, kind)
                 // The unknown-format card's View as text turns the page into the text page, which
                 // the WebView's own find searches. Only a page served from Gander's own address.
                 if (kind == FileKind.UNSUPPORTED && webView === view) {
@@ -2247,9 +2205,9 @@ open class ViewerActivity : AppCompatActivity() {
         // is given the channel, which is how it is told what room to leave the bar at its top, so
         // a picture, a model and a card keep the bar above them.
         val floor = webViewFloorParamsFor(kind, web.settings.userAgentString)
-        if (pageGetsChannel(kind) && floor.isEmpty()) {
+        if (PageChannel.handedTo(kind, pageSearches) && floor.isEmpty()) {
             documentChrome = DocumentChrome(
-                this, nightChrome, ::touchExplorationOn, ::tellPage, ::keepThumbBelowBar,
+                this, nightChrome, ::touchExplorationOn, channel::tell, ::keepThumbBelowBar,
                 ::applySystemBarInsets, ::keepOverDocumentClear,
             ).apply { float() }
         }
@@ -2451,7 +2409,7 @@ open class ViewerActivity : AppCompatActivity() {
         listedContents = emptyList()
         textSizeItem?.isVisible = false
         coverBackCallback.isEnabled = false
-        closeSearchChannel()
+        closeChannel()
         // Back above the card, which has nothing to scroll that would bring back a bar gone out of sight
         documentChrome?.land()
         documentChrome = null

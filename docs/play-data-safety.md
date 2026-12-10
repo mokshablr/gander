@@ -4,7 +4,7 @@ Internal reference for filling in the Play Console. Written to match
 [the privacy policy](privacy.html) exactly, because Google reviews the two against
 each other and a disagreement between them is a common reason for rejection.
 
-Last checked against the code: 26 October 2026, after version **2.7 (versionCode 35)**.
+Last checked against the code: 10 December 2026, on `main` after version **2.13 (versionCode 47)**, for 2.14.
 
 Note for anyone comparing against an older build: the backup section below relies
 on `android:allowBackup="false"`, which arrived in 1.10 (`2c3076d`). The released
@@ -50,8 +50,9 @@ passing it to a third party. Gander does neither, and cannot:
   that has not been signed off, and it runs that check on the bundle as well as the
   APK, so this cannot regress silently into a Play upload.
 - No analytics, advertising, crash reporting or network SDK is present. The full
-  dependency list is AndroidX core, appcompat, recyclerview, webkit and
-  exifinterface, Material Components, Media3 ExoPlayer, and one image view library.
+  dependency list is AndroidX core, appcompat, recyclerview, viewpager2, webkit and
+  exifinterface, Material Components, Media3 ExoPlayer and its UI, and one image view
+  library.
 - No accounts, no sign-in, no server.
 
 **Is all of the user data collected by your app encrypted in transit?**
@@ -103,8 +104,8 @@ and performance, device or other IDs): **not declared.** None of it is touched.
 | What | Where | Notes |
 | --- | --- | --- |
 | Recents: file name, content URI, timestamp, max 25 | `SharedPreferences` (`Recents.kt`) | Filtered at read time against the URIs still holding a persisted read grant, or lying in an added folder that holds one. A folder's files are dropped when it is removed |
-| Reading positions: a PDF's page, or a book's place (its chapter and how far into it), and a timestamp, max 100 | `noBackupFilesDir/positions` (`Positions.kt`) | Keyed by a SHA-256 of the file's length and first 64 KiB, so no file name or URI is stored. A PDF's first and last pages are not kept; a book's end is. `BackupAgent` always excludes `no_backup`, from cloud backup and device-to-device transfer alike |
-| Viewer settings: night mode, the folder sort order, the text size of books, text and Markdown, and whether Delete deletes for good | `SharedPreferences` (`Settings.kt`) | Four values, no file names |
+| Reading positions, for every kind of document since 2.14: the page (a PDF's or a Word document's), or the place (a book's chapter and how far into it, the line at the top of a text, Markdown, web page, .odt, .rtf or .doc, a deck's slide, a sheet's sheet and how far down), and a timestamp, max 100 | `noBackupFilesDir/positions` (`Positions.kt`) | Keyed by a SHA-256 of the file's length and first 64 KiB, so no file name or URI is stored. A paged document's first and last pages are not kept, nor the start of one that gives only a place; a book's end is. `BackupAgent` always excludes `no_backup`, from cloud backup and device-to-device transfer alike |
+| Viewer settings: night mode, the folder sort order, the text size of books, text, Markdown and web pages, and whether Delete deletes for good | `SharedPreferences` (`Settings.kt`) | Four values, no file names |
 | Folder grants | Held by the system, not by the app (`MainActivity.kt`) | Released when the folder is removed from Gander |
 | Thumbnails, about 192 px | `cacheDir/thumbs/` (`Thumbs.kt`), a folder's in a subfolder of their own | From photos, a video's first frame, or a PDF's first page. Dropped when their file is removed from Recents or their folder from Gander |
 | Shared-text temp file | `cacheDir/shared/shared-text.txt` (`ViewerActivity.kt`) | Deleted when its viewer closes |

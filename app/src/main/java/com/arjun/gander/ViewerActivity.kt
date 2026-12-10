@@ -142,15 +142,15 @@ open class ViewerActivity : AppCompatActivity() {
     private var webView: ScrollProbeWebView? = null
 
     /** The scroll thumb beside every WebView page but a picture's. See [FastScroll]. */
-    private val fastScroll by lazy {
+    private val fastScroll: FastScroll by lazy {
         FastScroll(
             this, { webView },
             grabbed = { documentChrome?.grabbed() },
             released = { event ->
                 documentChrome?.touched(event)
-                restartPageIndicatorIdle()
+                readout.restartIdle()
             },
-            dragReadout = ::showDragReadout,
+            dragReadout = { readout.dragged(it) },
         )
     }
 
@@ -213,7 +213,6 @@ open class ViewerActivity : AppCompatActivity() {
         private set
 
     /** Whether the page readout counts a folder's photos rather than a document's pages. */
-    private var countsPhotos = false
 
     private val createDocument = CreateTypedDocument()
 
@@ -294,7 +293,7 @@ open class ViewerActivity : AppCompatActivity() {
         // After the search bar's, so it is asked first: what it closes is over the whole page
         onBackPressedDispatcher.addCallback(this, coverBackCallback)
         onBackPressedDispatcher.addCallback(this, pickBackCallback)
-        pageIndicator.setOnClickListener { askForPage() }
+        readout.indicator.setOnClickListener { readout.askForPage() }
 
         copySource = savedInstanceState?.getString(STATE_COPY_SOURCE)?.let(Uri::parse)
         bin.restore(savedInstanceState)
@@ -559,15 +558,15 @@ open class ViewerActivity : AppCompatActivity() {
         mime: String?
     ) {
         setUpNightMode(toolbar, kind)
-        goToPageItem = toolbar.menu.findItem(R.id.action_go_to_page).apply {
-            setOnMenuItemClickListener { askForPage(); true }
+        readout.goToPageItem = toolbar.menu.findItem(R.id.action_go_to_page).apply {
+            setOnMenuItemClickListener { readout.askForPage(); true }
         }
-        contentsItem = toolbar.menu.findItem(R.id.action_contents).apply {
+        readout.contentsItem = toolbar.menu.findItem(R.id.action_contents).apply {
             // A PDF's, a Word document's or a book's, which its page sent: see ContentsList
-            setOnMenuItemClickListener { showContentsList(); true }
+            setOnMenuItemClickListener { readout.showContentsList(); true }
         }
-        textSizeItem = toolbar.menu.findItem(R.id.action_text_size).apply {
-            setOnMenuItemClickListener { askForTextSize(); true }
+        readout.textSizeItem = toolbar.menu.findItem(R.id.action_text_size).apply {
+            setOnMenuItemClickListener { readout.askForTextSize(); true }
             // Not over a card saying the WebView is too old, which has no text of the file's
             isVisible = kind.sizesText && webView != null &&
                 webViewFloorParamsFor(kind, webView?.settings?.userAgentString).isEmpty()
@@ -883,9 +882,9 @@ open class ViewerActivity : AppCompatActivity() {
         search.close()
         val menu = findViewById<MaterialToolbar>(R.id.toolbar).menu
         for (id in DOCUMENT_ONLY_ACTIONS) menu.findItem(id)?.isVisible = false
-        pageAt = 0
-        pageTotal = 0
-        pageFader.hideNow()
+        readout.pageAt = 0
+        readout.pageTotal = 0
+        readout.fader.hideNow()
         fastScroll.turnOff()
     }
 
@@ -967,12 +966,12 @@ open class ViewerActivity : AppCompatActivity() {
     private val channel = PageChannel()
 
     /** Search in the page on show. See [InPageSearch]. */
-    private val search by lazy {
+    private val search: InPageSearch by lazy {
         InPageSearch(
             this, channel, { webView },
             opened = {
                 documentChrome?.searching(true)
-                pageFader.hideNow()
+                readout.fader.hideNow()
             },
             closed = { documentChrome?.searching(false) },
         )
@@ -1008,43 +1007,6 @@ open class ViewerActivity : AppCompatActivity() {
     }
 
     /**
-     * Last page the document reported, and how many there are. Zero until it says, which under
-     * Robolectric it never does, so tests set the count themselves.
-     */
-    private var pageAt = 0
-
-    @androidx.annotation.VisibleForTesting
-    internal var pageTotal = 0
-
-    /** What a document's page or place is saved under; see [Positions]. Null for one that keeps neither. */
-    private var positionKey: String? = null
-
-    /**
-     * Whether the document is a book, whose readout is how far through it the reader is and
-     * which has no page to go to.
-     */
-    private var book = false
-
-    /**
-     * Where in a book the top of the screen is, or in a document that counts no pages where the
-     * reader is ([FileKind.keepsSpot]); see [Positions.Place]. Null until its page says.
-     */
-    private var docPlace: Positions.Place? = null
-
-    /** Whether the document keeps its place rather than a page: see [FileKind.keepsSpot]. */
-    private var spotKept = false
-
-    /** Whether the chapter on screen takes the reader's text size. See [applyTextSize]. */
-    private var bookReflows = true
-
-    /** A PDF's, a Word document's or a book's contents list, once its page has sent one. Empty for one with none. */
-    @androidx.annotation.VisibleForTesting
-    internal var listedContents: List<ContentsEntry> = emptyList()
-
-    /** The text zoom the WebView came with, which is the phone's own font size setting. */
-    private var phoneTextZoom = 100
-
-    /**
      * Where a document's length and a PDF's page are looked up before the page loads, which
      * means asking its provider and, for the page, reading the start of the file, and where a
      * WebP or PNG is read for whether it moves. Tests swap in one that runs inline.
@@ -1052,232 +1014,32 @@ open class ViewerActivity : AppCompatActivity() {
     @androidx.annotation.VisibleForTesting
     internal var documentLoader: java.util.concurrent.Executor? = null
 
-    private val pageIndicator: TextView by lazy { findViewById(R.id.pageIndicator) }
-
     /** The viewer's own parts, dark with a document in night mode. See [NightChrome]. */
     private val nightChrome by lazy { NightChrome(this) }
 
-    private val pageFader by lazy { AutoHide(pageIndicator, View.GONE) }
-
-    /** Bound once the toolbar exists, shown once pdf.html has said how long the file is. */
-    private var goToPageItem: MenuItem? = null
-
-    /** A book's two, shown once epub.html has said the book is open. */
-    private var contentsItem: MenuItem? = null
-    private var textSizeItem: MenuItem? = null
-
-    /**
-     * Put the page readout on screen, or keep it there.
-     *
-     * Called from two places that know different things. The page says which page is on
-     * screen, over the port search already uses, and only when that number changes. The
-     * WebView says that something scrolled at all, which is what decides the pill is
-     * worth showing: scrolling within one tall page changes no page number, and a
-     * readout that only appeared on crossing a boundary would be absent exactly when
-     * somebody goes looking for it.
-     *
-     * A no-op until a paged document, a PDF in either view, a Word document or a book, has said
-     * it is more than one page long, since nothing else sets the total.
-     */
-    private fun showPageIndicator() {
-        if (pageTotal < 2 || search.isOpen) return
-        // While the thumb has hold of it, where the pill sits and whether it is up at
-        // all belong to the drag. The number is set where it changes, not here: this
-        // runs once a frame for the length of a fling, and the text is the same on all
-        // but the few frames that cross a page boundary.
-        if (fastScroll.dragging) return
-        pageFader.show()
-        restartPageIndicatorIdle()
-    }
-
-    private fun setPageIndicatorText() {
-        val pill = pageIndicator
-        // Description before text, as the search counter does it: anything already
-        // reading this node has to find the spoken form in place by the time the
-        // visible one changes under it.
-        if (book) {
-            // What a book's page counts is a stretch of its files and not a page anybody
-            // could turn to, so the reader is told how far through it they are
-            val percent = bookPercent(pageAt, pageTotal)
-            pill.contentDescription = getString(R.string.book_position_spoken, percent)
-            pill.text = getString(R.string.scroll_position, percent)
-            return
-        }
-        pill.contentDescription = getString(
-            if (countsPhotos) R.string.photo_indicator_spoken else R.string.page_indicator_spoken,
-            pageAt, pageTotal
+    /** Where in the document the reader is, and the page or place kept. See [PageReadout]. */
+    private val readout: PageReadout by lazy {
+        PageReadout(
+            this, nightChrome, channel, { webView },
+            searchOpen = { search.isOpen },
+            dragging = { fastScroll.dragging },
+            touchExploration = ::touchExplorationOn,
         )
-        pill.text = getString(R.string.page_indicator, pageAt, pageTotal)
     }
 
-    private fun restartPageIndicatorIdle() {
-        // A page readout does not fade under a screen reader: a view at zero alpha
-        // cannot be reached by swipe navigation, and this is the only thing on screen
-        // that knows where in the document the reader is. Same reason media controls
-        // stay up. A percentage left over from a drag is not worth keeping, so that
-        // still goes.
-        if (!touchExplorationOn() || pageTotal < 2) pageFader.restartIdle()
-        else pageFader.cancelIdle()
-    }
-
-    /**
-     * Contents is offered only where [showContentsList] would open: a book with its list, or a
-     * document with entries once it has said it has two pages or more. A PDF's or Word
-     * document's list can come before its first page count, and a tap then did nothing.
-     */
-    private fun showContentsItem() {
-        contentsItem?.isVisible = listedContents.isNotEmpty() && (book || pageTotal >= 2)
-    }
-
-    /**
-     * The document's contents list, from the menu. See [ContentsList]. A PDF's and a Word
-     * document's entries are pages, and the reader is on [pageAt]. A book's are chapters in
-     * reading order from one, and the reader is in the one its place names, which its page does
-     * not count past.
-     */
+    // What the tests read and set, kept where they look for them
     @androidx.annotation.VisibleForTesting
-    internal fun showContentsList() {
-        if (listedContents.isEmpty() || (!book && pageTotal < 2)) return
-        val here = if (book) (docPlace?.chapter ?: -1) + 1 else pageAt
-        val last = if (book) Int.MAX_VALUE else pageTotal
-        // Dark over a document in night mode, like Go to page
-        ContentsList.show(nightChrome.dialogs, listedContents, here, last, byChapter = book) {
-            channel.tell(PortCommand.contentsEntry(it))
-        }
-    }
+    internal var pageTotal: Int
+        get() = readout.pageTotal
+        set(value) { readout.pageTotal = value }
 
-    /**
-     * Asks for a page number and goes there.
-     *
-     * A bare EditText rather than a TextInputLayout, which is used nowhere else here, so a
-     * floating label would pull more of Material into the APK. setError is also what Android 16
-     * names as the way to report a bad value, so the small answer is the accessible one too.
-     */
-    // The field starts with the page in the digits the number keyboard types, whatever the locale
-    @SuppressLint("SetTextI18n")
-    private fun askForPage() {
-        val total = pageTotal
-        if (total < 2 || book) return
+    @androidx.annotation.VisibleForTesting
+    internal var listedContents: List<ContentsEntry>
+        get() = readout.listedContents
+        set(value) { readout.listedContents = value }
 
-        // Dark over a document in night mode, like the rest of the viewer. See NightChrome.
-        val themed = nightChrome.dialogs
-        val entry = EditText(themed).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER
-            imeOptions = EditorInfo.IME_ACTION_GO
-            hint = getString(R.string.page_number)
-            // A plain field comes out at 43dp, under the 48 Android asks of anything tapped
-            minHeight = (48 * resources.displayMetrics.density).toInt()
-            setText(pageAt.toString())
-            setSelection(text.length)
-            requestFocus()
-        }
-        val gutter = (24 * resources.displayMetrics.density).toInt()
-        val holder = FrameLayout(themed).apply {
-            setPadding(gutter, gutter / 3, gutter, 0)
-            addView(
-                entry,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            )
-        }
-
-        // The password box's insets, for its reason: see field_box_inset. With Material's own the
-        // box could also come up short under the keyboard, Go and Cancel cut to a sliver.
-        val inset = resources.getDimensionPixelSize(R.dimen.field_box_inset)
-        val dialog = DialogBuilder(themed)
-            .setTitle(R.string.go_to_page)
-            .setMessage(getString(R.string.page_range, total))
-            .setView(holder)
-            .setBackgroundInsetTop(inset)
-            .setBackgroundInsetBottom(inset)
-            .setPositiveButton(R.string.go, null)
-            .setNegativeButton(android.R.string.cancel, null)
-            .create()
-        // ALWAYS_VISIBLE rather than VISIBLE: the weaker one leaves the keyboard down
-        // until the field is tapped, and the only thing anybody opens this to do is type
-        // a number into it.
-        dialog.window?.setSoftInputMode(
-            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
-        )
-        dialog.show()
-
-        // Bound after show() on purpose: the button a builder makes dismisses the dialog
-        // before its listener runs, and a number outside the document has to be able to
-        // say so without the box closing under the answer.
-        val go = {
-            val n = entry.text.toString().trim().toIntOrNull()
-            if (n == null || n < 1 || n > total) {
-                entry.error = getString(R.string.page_out_of_range, total)
-            } else {
-                // Straight down the channel search uses. See InPageSearch.PortFinder for the shape.
-                channel.tell(PortCommand.goToPage(n))
-                dialog.dismiss()
-            }
-        }
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { go() }
-        entry.setOnEditorActionListener { _, _, _ -> go(); true }
-    }
-
-    /**
-     * Sets the size of a book's text, or a text or Markdown file's, by the WebView's own text
-     * zoom, which scales every letter and its line whatever unit the book gave the size in. A
-     * rule laid over the book's stylesheets would leave a book that sets its type in points
-     * where it was. The choice multiplies the zoom the WebView came with, so the phone's font
-     * size is where it starts.
-     *
-     * A page of a fixed size gets neither: it was drawn around its type at the size its book
-     * gave it, and larger letters run out of the boxes they were placed in.
-     */
-    private fun applyTextSize() {
-        val web = webView ?: return
-        web.settings.textZoom =
-            readerTextZoom(phoneTextZoom, Settings.textSize(this), bookReflows)
-    }
-
-    /**
-     * The text size: a button either side of the size, each tap showing on the page at once.
-     * At the foot of the screen and with nothing dimmed, so the text being sized can be read
-     * above it. See [Settings.textSize].
-     */
-    private fun askForTextSize() {
-        val themed = nightChrome.dialogs
-        val row = LayoutInflater.from(themed).inflate(R.layout.dialog_text_size, null)
-        val smaller = row.findViewById<View>(R.id.textSmaller)
-        val larger = row.findViewById<View>(R.id.textLarger)
-        val now = row.findViewById<TextView>(R.id.textSizeNow)
-        val sizes = Settings.TEXT_SIZES
-
-        fun show() {
-            val percent = Settings.textSize(this)
-            // Description before text, as the page readout does it
-            now.contentDescription = getString(R.string.text_size_spoken, percent)
-            now.text = getString(R.string.scroll_position, percent)
-            smaller.isEnabled = percent > sizes.first()
-            larger.isEnabled = percent < sizes.last()
-        }
-        fun step(by: Int) {
-            val to = sizes.getOrNull(sizes.indexOf(Settings.textSize(this)) + by) ?: return
-            Settings.setTextSize(this, to)
-            applyTextSize()
-            show()
-        }
-        smaller.setOnClickListener { step(-1) }
-        larger.setOnClickListener { step(1) }
-        show()
-
-        val dialog = DialogBuilder(themed)
-            .setTitle(R.string.text_size)
-            .setView(row)
-            .setPositiveButton(R.string.done, null)
-            .create()
-        dialog.window?.apply {
-            setGravity(Gravity.BOTTOM)
-            clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        }
-        dialog.show()
-    }
+    @androidx.annotation.VisibleForTesting
+    internal fun showContentsList() = readout.showContentsList()
 
     private val accessibility: AccessibilityManager? by lazy {
         getSystemService(ACCESSIBILITY_SERVICE) as? AccessibilityManager
@@ -1311,39 +1073,39 @@ open class ViewerActivity : AppCompatActivity() {
             // page saying so is its document talking, and is not given a
             // readout to write in.
             is PortMessage.Page -> if (kind.paged) {
-                if (pageTotal == 0) {
-                    goToPageItem?.isVisible = !book
-                    textSizeItem?.isVisible = book
+                if (readout.pageTotal == 0) {
+                    readout.goToPageItem?.isVisible = !readout.book
+                    readout.textSizeItem?.isVisible = readout.book
                 }
-                pageAt = said.n
-                pageTotal = said.of
-                showContentsItem()
-                setPageIndicatorText()
-                showPageIndicator()
+                readout.pageAt = said.n
+                readout.pageTotal = said.of
+                readout.showContentsItem()
+                readout.setText()
+                readout.show()
             }
             is PortMessage.SearchCount ->
                 search.counted(said.at, said.total, said.done)
             PortMessage.Locked -> if (kind == FileKind.PDF) printLocked = true
             // A book's place, or where in any document that counts no pages the reader is
-            is PortMessage.Place -> if (book || spotKept) {
-                docPlace = Positions.Place(said.chapter, said.past)
+            is PortMessage.Place -> if (readout.book || readout.spotKept) {
+                readout.docPlace = Positions.Place(said.chapter, said.past)
                 // The page works its place out once it has stopped moving, and
                 // that may be after the viewer has left the screen and saved
                 if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                    savePosition()
+                    readout.save()
                 }
             }
             // A book's place to go back to, or a sheet's selected cell
             is PortMessage.Covered ->
-                if (book || kind == FileKind.XLSX) coverBackCallback.isEnabled = said.on
-            is PortMessage.Reflows -> if (book) {
-                bookReflows = said.on
-                applyTextSize()
+                if (readout.book || kind == FileKind.XLSX) coverBackCallback.isEnabled = said.on
+            is PortMessage.Reflows -> if (readout.book) {
+                readout.bookReflows = said.on
+                readout.applyTextSize()
             }
             // A PDF's outline, a Word document's headings or a book's own list
-            is PortMessage.Contents -> if (kind == FileKind.PDF || kind == FileKind.DOCX || book) {
-                listedContents = said.entries
-                showContentsItem()
+            is PortMessage.Contents -> if (kind == FileKind.PDF || kind == FileKind.DOCX || readout.book) {
+                readout.listedContents = said.entries
+                readout.showContentsItem()
             }
             // Only the card that has the button may ask
             PortMessage.SimpleView -> if (kind == FileKind.PDF && cardOffersSimple) askForSimpleView()
@@ -1479,12 +1241,12 @@ open class ViewerActivity : AppCompatActivity() {
      * picture hides and the next brings back. Issue #71.
      */
     private fun floatOverPicture() {
-        readoutLift = (pageIndicator.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+        readoutLift = (readout.indicator.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
         pictureChrome = OverChrome(
             this, nightChrome, ::touchExplorationOn, ::applySystemBarInsets,
             // A folder's photo count keeps clear of the phone's bars at the bottom, which the
             // picture now runs under
-            keepClearOf = { clear, _ -> placeReadout(readoutLift + clear.bottom) },
+            keepClearOf = { clear, _ -> readout.place(readoutLift + clear.bottom) },
         ).apply { float() }
     }
 
@@ -1493,14 +1255,7 @@ open class ViewerActivity : AppCompatActivity() {
         val chrome = pictureChrome ?: return
         pictureChrome = null
         chrome.land()
-        placeReadout(readoutLift)
-    }
-
-    private fun placeReadout(bottom: Int) {
-        val params = pageIndicator.layoutParams as ViewGroup.MarginLayoutParams
-        if (params.bottomMargin == bottom) return
-        params.bottomMargin = bottom
-        pageIndicator.layoutParams = params
+        readout.place(readoutLift)
     }
 
     /** The photo on screen and the tiling view drawing it, where one does. */
@@ -1530,9 +1285,9 @@ open class ViewerActivity : AppCompatActivity() {
         val opened = ChildDoc(DocumentsContract.getDocumentId(uri), name, mime.orEmpty(), 0, 0)
         val pager = PhotoPager(this, uri, opened, photoHost)
         photoPager = pager
-        countsPhotos = true
+        readout.countsPhotos = true
         // The readout counts photos, and has no page to go to
-        pageIndicator.isClickable = false
+        readout.indicator.isClickable = false
         container.addView(pager.view, matchParent())
         offMain({ found: Pair<List<ChildDoc>, Int>? ->
             photosListed = true
@@ -1567,12 +1322,12 @@ open class ViewerActivity : AppCompatActivity() {
             val ext = photo.name.substringAfterLast('.', "").lowercase()
             pointActionsAt(toolbar, uri, photo.name, ext, photo.mime.ifEmpty { null })
             updateRotate()
-            pageAt = at + 1
-            pageTotal = of
-            setPageIndicatorText()
-            showPageIndicator()
+            readout.pageAt = at + 1
+            readout.pageTotal = of
+            readout.setText()
+            readout.show()
             // One photo left after a delete, which has no count to show
-            if (of < 2) pageFader.hideNow()
+            if (of < 2) readout.fader.hideNow()
             // The bar stays given over to picking, and its button says whether this photo is picked
             drawPicking()
         }
@@ -1675,17 +1430,17 @@ open class ViewerActivity : AppCompatActivity() {
                 minimumFontSize = 1
                 minimumLogicalFontSize = 8
             }
-            phoneTextZoom = textZoom
+            readout.phoneTextZoom = textZoom
             // A sheet takes the phone's text size as the zoom it opens at, cells and all, rather
             // than as larger letters in columns the file sized for smaller ones: see the URL below
             if (kind == FileKind.XLSX) textZoom = 100
         }
-        book = kind == FileKind.EPUB
-        spotKept = kind.keepsSpot
-        if (book || kind.sizesText) applyTextSize()
-        if (book) {
+        readout.book = kind == FileKind.EPUB
+        readout.spotKept = kind.keepsSpot
+        if (readout.book || kind.sizesText) readout.applyTextSize()
+        if (readout.book) {
             // Its readout is no page number, so a tap on it has no page to ask for
-            pageIndicator.isClickable = false
+            readout.indicator.isClickable = false
         }
 
         // Cookies go for the same reason as DOM storage. Nothing here ever sets one, since
@@ -1797,9 +1552,9 @@ open class ViewerActivity : AppCompatActivity() {
         }
 
         // Any scroll at all is what brings the readout up; the number in it comes from
-        // the port. See showPageIndicator for why the two are separate.
+        // the port. See PageReadout.show for why the two are separate.
         web.setOnScrollChangeListener { _, _, y, _, oldY ->
-            showPageIndicator()
+            readout.show()
             fastScroll.sync()
             documentChrome?.scrolled(y, oldY)
         }
@@ -1833,8 +1588,8 @@ open class ViewerActivity : AppCompatActivity() {
             (kind == FileKind.PDF || kind == FileKind.PDF_SIMPLE || kind == FileKind.EPUB ||
                 kind == FileKind.DOCX || kind.keepsSpot) &&
                 !ArchiveProvider.isEntry(this, uri)
-        positionKey = null
-        docPlace = null
+        readout.positionKey = null
+        readout.docPlace = null
 
         // Both looked up off the main thread, since both ask the provider, and the page's
         // fingerprint reads the start of the file itself. A provider that fetches a file
@@ -1844,7 +1599,7 @@ open class ViewerActivity : AppCompatActivity() {
         offMain({ (total, key, placeAt, resumeAt): Opening ->
             if (webView !== web) return@offMain
             server.total = total
-            positionKey = key
+            readout.positionKey = key
             // The load strategy is decided here, not in the page, so the headers we serve
             // and the loader the page picks cannot disagree
             val ranged = if (useRanges(total)) 1 else 0
@@ -1865,7 +1620,7 @@ open class ViewerActivity : AppCompatActivity() {
                     // The zoom the phone itself asks for, which a book's page keeps its
                     // own words at whatever size the reader gives the book's, and a sheet
                     // opens zoomed to
-                    (if (kind == FileKind.EPUB || kind == FileKind.XLSX) "&type=$phoneTextZoom" else "") +
+                    (if (kind == FileKind.EPUB || kind == FileKind.XLSX) "&type=${readout.phoneTextZoom}" else "") +
                     // The room to leave at the top for the title bar floating over it, and at the
                     // foot for the phone's navigation bar
                     (documentChrome?.let { "&top=${it.heightDp()}&foot=${it.footDp()}" } ?: "") +
@@ -1940,11 +1695,11 @@ open class ViewerActivity : AppCompatActivity() {
         // working one, which is where a new channel comes from.
         search.close()
         // Kept before it is forgotten, so Reload comes back to this page rather than the top.
-        savePosition()
-        pageAt = 0
-        pageTotal = 0
-        goToPageItem?.isVisible = false
-        pageFader.hideNow()
+        readout.save()
+        readout.pageAt = 0
+        readout.pageTotal = 0
+        readout.goToPageItem?.isVisible = false
+        readout.fader.hideNow()
         fastScroll.turnOff()
         // Night mode goes with the search item: the channel both of them speak over is
         // closed below, so leaving either on screen offers a control that does nothing, and
@@ -1967,9 +1722,9 @@ open class ViewerActivity : AppCompatActivity() {
         // A book's two speak to the page that has gone as well: Contents would do nothing,
         // and Text size would change the stored size with nothing on screen to show for it.
         // Its page can no longer answer Back either.
-        contentsItem?.isVisible = false
-        listedContents = emptyList()
-        textSizeItem?.isVisible = false
+        readout.contentsItem?.isVisible = false
+        readout.listedContents = emptyList()
+        readout.textSizeItem?.isVisible = false
         coverBackCallback.isEnabled = false
         closeChannel()
         // Back above the card, which has nothing to scroll that would bring back a bar gone out of sight
@@ -2028,28 +1783,11 @@ open class ViewerActivity : AppCompatActivity() {
         ViewGroup.LayoutParams.MATCH_PARENT
     )
 
-    /** The readout during a drag, where it always is, at the foot of the screen, rather than beside the thumb. */
-    private fun showDragReadout(fraction: Float) {
-        if (search.isOpen) return
-        val pill = pageIndicator
-        if (pageTotal < 2) {
-            // Nothing else knows how far into a Word document or a five megabyte log the
-            // reader is, so the thumb says it rather than dragging blind.
-            val percent = (fraction * 100f).toInt().coerceIn(0, 100)
-            pill.contentDescription = getString(R.string.scroll_position_spoken, percent)
-            pill.text = getString(R.string.scroll_position, percent)
-        }
-        pageFader.pin()
-    }
-
     /** The scroll thumb and the page readout [bottom] px up from the screen's foot and [end] px in from its end. */
     private fun keepOverDocumentClear(bottom: Int, end: Int) {
-        placeReadout(readoutBase + bottom)
+        readout.place(readout.base + bottom)
         fastScroll.keepClear(bottom, end)
     }
-
-    // As the layout has them, before any room is kept for the phone's bars
-    private val readoutBase by lazy { (pageIndicator.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin }
 
     /**
      * The tap highlight goes as the viewer leaves, for the reason MainActivity.onPause gives: a
@@ -2091,35 +1829,8 @@ open class ViewerActivity : AppCompatActivity() {
     /** A track may play on with the screen off: see [PlayerScreen.stopped]. */
     override fun onStop() {
         playerScreen?.stopped()
-        savePosition()
+        readout.save()
         super.onStop()
-    }
-
-    /**
-     * Keeps the page a PDF or a Word document is on, or the place a book or another document is
-     * at, for the next time it is opened. See [Positions].
-     *
-     * On stop, rather than every time the readout changes, since a fling across three
-     * hundred pages would otherwise be three hundred writes of a number of which only the
-     * last matters. Stop arrives for Back, Home, a switch to another app and the screen
-     * going off alike, and Android does not reclaim the process for memory before it. A
-     * book's page, and any page that keeps a place, works it out a moment after it stops
-     * moving, so one that arrives after the stop is saved as it arrives.
-     *
-     * Nothing until the page has reported, so a document closed before it finished
-     * opening keeps the page it had from last time.
-     */
-    private fun savePosition() {
-        val key = positionKey ?: return
-        // A document that counts no pages has only its place to keep, once its page has said it
-        if (spotKept) {
-            Positions.save(this, key, 0, 0, docPlace ?: return)
-            return
-        }
-        if (pageAt < 1 || pageTotal < 2) return
-        // A book that has said how far through it is but not yet where keeps the place it had
-        if (book && docPlace == null) return
-        Positions.save(this, key, pageAt, pageTotal, docPlace)
     }
 
     override fun onDestroy() {
@@ -2139,7 +1850,7 @@ open class ViewerActivity : AppCompatActivity() {
 /**
  * The text zoom a book's WebView is given: [phone] is the zoom it came with, [chosen] the
  * reader's size as a percentage of that, and [reflows] whether the chapter on screen is one
- * that takes either. See [ViewerActivity.applyTextSize].
+ * that takes either. See [PageReadout.applyTextSize].
  */
 internal fun readerTextZoom(phone: Int, chosen: Int, reflows: Boolean): Int =
     if (reflows) phone * chosen / 100 else 100

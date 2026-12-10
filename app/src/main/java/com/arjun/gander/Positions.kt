@@ -35,7 +35,7 @@ import java.security.MessageDigest
  */
 object Positions {
 
-    private const val FILE_NAME = "positions"
+    internal const val FILE_NAME = "positions"
 
     /** More documents than anybody has on the go at once, and a few kilobytes at most. */
     private const val MAX = 100

@@ -149,6 +149,13 @@ open class ViewerActivity : AppCompatActivity() {
      */
     private var pageSearches = false
 
+    /**
+     * Whether the page on show is the card saying the WebView is too old for the file's format,
+     * see [webViewFloorParams], which has no document on it to search, size, turn over or print.
+     * Decided once the WebView exists, since each answer asks the package manager.
+     */
+    private var underFloorCard = false
+
     /** A video or a track, while one is on show. See [PlayerScreen]. Read by tests. */
     internal var playerScreen: PlayerScreen? = null
         private set
@@ -331,7 +338,7 @@ open class ViewerActivity : AppCompatActivity() {
                 FileKind.ARCHIVE -> showArchive(container, uri, name, savedInstanceState)
                 else -> showWeb(container, uri, kind, name, ext)
             }
-            search.setUp(toolbar, kind, pageSearches, webViewFloorParamsFor(kind, webView?.settings?.userAgentString).isNotEmpty())
+            search.setUp(toolbar, kind, pageSearches, underFloorCard)
             setUpActions(toolbar, kind, uri, name, ext, mime)
             // A photo's folder is swiped through instead, and a zip's list has its own way back
             if (fromGander && kind != FileKind.IMAGE && kind != FileKind.IMAGE_WEB && kind != FileKind.ARCHIVE) {
@@ -530,8 +537,7 @@ open class ViewerActivity : AppCompatActivity() {
         readout.textSizeItem = toolbar.menu.findItem(R.id.action_text_size).apply {
             setOnMenuItemClickListener { readout.askForTextSize(); true }
             // Not over a card saying the WebView is too old, which has no text of the file's
-            isVisible = kind.sizesText && webView != null &&
-                webViewFloorParamsFor(kind, webView?.settings?.userAgentString).isEmpty()
+            isVisible = kind.sizesText && webView != null && !underFloorCard
         }
         photos.setUpRotate(toolbar)
         setUpPrint(toolbar, kind, uri, name)
@@ -587,9 +593,8 @@ open class ViewerActivity : AppCompatActivity() {
     private fun setUpNightMode(toolbar: MaterialToolbar, kind: FileKind) {
         val item = toolbar.menu.findItem(R.id.action_night_mode)
         // Not for a card in place of the document, saying the WebView is too old or isn't there:
-        // turning a card dark is not a feature. webViewFloorParams is non-empty exactly for the first.
-        val blocked = webView == null ||
-            webViewFloorParamsFor(kind, webView?.settings?.userAgentString).isNotEmpty()
+        // turning a card dark is not a feature
+        val blocked = webView == null || underFloorCard
         if (!kind.turnsOver || !PageChannel.handedTo(kind, pageSearches) || blocked) {
             item.isVisible = false
             return
@@ -612,8 +617,7 @@ open class ViewerActivity : AppCompatActivity() {
         val item = toolbar.menu.findItem(R.id.action_print)
         val route = printRoute(kind)
         // A card saying the WebView is too old or isn't there has no document on it to print
-        val blocked = webView == null ||
-            webViewFloorParamsFor(kind, webView?.settings?.userAgentString).isNotEmpty()
+        val blocked = webView == null || underFloorCard
         if (route == null || blocked || !packageManager.hasSystemFeature(PackageManager.FEATURE_PRINTING)) {
             item.isVisible = false
             return
@@ -1191,7 +1195,8 @@ open class ViewerActivity : AppCompatActivity() {
         // is given the channel, which is how it is told what room to leave the bar at its top, so
         // a picture, a model and a card keep the bar above them.
         val floor = webViewFloorParamsFor(kind, web.settings.userAgentString)
-        if (PageChannel.handedTo(kind, pageSearches) && floor.isEmpty()) {
+        underFloorCard = floor.isNotEmpty()
+        if (PageChannel.handedTo(kind, pageSearches) && !underFloorCard) {
             documentChrome = DocumentChrome(
                 this, nightChrome, ::touchExplorationOn, channel::tell, fastScroll::keepBelowBar,
                 ::applySystemBarInsets, ::keepOverDocumentClear,
@@ -1343,6 +1348,7 @@ open class ViewerActivity : AppCompatActivity() {
         doubleTapZoom?.cancel()
         doubleTapZoom = null
         webView = null
+        underFloorCard = false
         (view.parent as? ViewGroup)?.removeView(view)
         view.destroy()
     }

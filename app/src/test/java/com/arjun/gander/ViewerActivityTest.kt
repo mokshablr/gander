@@ -468,6 +468,25 @@ class ViewerActivityTest {
         }
     }
 
+    /** The card has no document on it to search, turn over, print or size the text of. */
+    @Test
+    fun theCardOffersNothingThatWorksOnTheDocument() {
+        oldWebView()
+        val pdf = handingOver(false) { open("six-pages.pdf") }
+        assertThat(pdf.loadedUrl()).contains("&needs=125")
+        assertThat(
+            listOf(R.id.action_search, R.id.action_night_mode, R.id.action_print).filter { pdf.toolbarItem(it).isVisible }
+        ).isEmpty()
+
+        ShadowWebView.setCurrentWebViewPackage(PackageInfo().apply {
+            packageName = "com.google.android.webview"
+            versionName = "90.0.4430.210"
+        })
+        val markdown = open("notes.md")
+        assertThat(markdown.loadedUrl()).contains("&needs=93")
+        assertThat(markdown.toolbarItem(R.id.action_text_size).isVisible).isFalse()
+    }
+
     /** Where pdf.js runs there is no card, and a page asking for the simple view isn't heard. */
     @Test
     fun aPdfWherePdfJsRunsCantBeAskedIntoTheSimpleView() {

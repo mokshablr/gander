@@ -2494,19 +2494,12 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener("resize", moved, { passive: true });
 }
 
-window.addEventListener("message", function (e) {
-  /* The only message this page ever receives is the one handing it the port, sent
-     by ViewerActivity once the document is up. Anything else is not ours. */
-  if (!e.ports || !e.ports.length || searchPort) return;
-  searchPort = e.ports[0];
-  searchPort.onmessage = function (m) {
-    /* An error would reach window.onerror, which puts the error card over a document that is fine */
-    try { onCommand(String(m.data || "")); } catch (err) { report(); }
-  };
-  searchPort.start();
+vwOnCommand(onCommand, report);
+vwOnAppPort(function () {
+  searchPort = vwAppPort;
   /* The document may well have opened before the port arrived, in which case the first
      report went nowhere and no other would follow until the reader scrolled. The same
-     reason openSearchChannel replays a query typed before there was anywhere to send it. */
+     reason PageChannel replays a query typed before there was anywhere to send it. */
   reportPage();
   reportLocked();
   reportShrunk();

@@ -277,7 +277,7 @@ open class ViewerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_viewer)
         applySystemBarInsets(findViewById(R.id.root))
-        onBackPressedDispatcher.addCallback(this, searchBackCallback)
+        onBackPressedDispatcher.addCallback(this, search.backCallback)
         // After the search bar's, so it is asked first: what it closes is over the whole page
         onBackPressedDispatcher.addCallback(this, coverBackCallback)
         onBackPressedDispatcher.addCallback(this, pickBackCallback)
@@ -357,7 +357,7 @@ open class ViewerActivity : AppCompatActivity() {
                 FileKind.ARCHIVE -> showArchive(container, uri, name, savedInstanceState)
                 else -> showWeb(container, uri, kind, name, ext)
             }
-            setUpSearch(toolbar, kind)
+            search.setUp(toolbar, kind, pageSearches, webViewFloorParamsFor(kind, webView?.settings?.userAgentString).isNotEmpty())
             setUpActions(toolbar, kind, uri, name, ext, mime)
             // A photo's folder is swiped through instead, and a zip's list has its own way back
             if (fromGander && kind != FileKind.IMAGE && kind != FileKind.IMAGE_WEB && kind != FileKind.ARCHIVE) {
@@ -867,7 +867,7 @@ open class ViewerActivity : AppCompatActivity() {
     private fun onDocumentFailed() {
         if (documentFailed) return
         documentFailed = true
-        closeSearchBar()
+        search.close()
         val menu = findViewById<MaterialToolbar>(R.id.toolbar).menu
         for (id in DOCUMENT_ONLY_ACTIONS) menu.findItem(id)?.isVisible = false
         pageAt = 0
@@ -951,35 +951,20 @@ open class ViewerActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * Where a search goes. Two of these, because native find cannot see a whole document.
-     *
-     * findAllAsync is Chromium's own find-in-page, which searches the DOM. pdf.html holds
-     * only about eleven pages of a document in the DOM at once, so native find would
-     * report matches from the part of it currently on screen and silently miss the rest,
-     * which is worse than offering no search at all. PDF therefore searches in the page,
-     * over text it extracts itself, and reports back over a message port. So do the Word,
-     * prose, Markdown, text, spreadsheet and slide pages, through find.js, for the same
-     * reason on a smaller scale: a workbook draws one sheet at a time and a long text file
-     * its first pages. Native find is what those fall back to on an engine too old to mark
-     * matches for them, see [searchesInPage], and what everything else is searched with.
-     */
-    private interface Finder {
-        fun query(q: String)
-        fun next()
-        fun prev()
-        fun clear()
-    }
-
-    private class NativeFinder(private val web: WebView) : Finder {
-        override fun query(q: String) = web.findAllAsync(q)
-        override fun next() { web.findNext(true) }
-        override fun prev() { web.findNext(false) }
-        override fun clear() = web.clearMatches()
-    }
-
     /** Gander's own end of the channel to the page, for every page that is given one. */
     private val channel = PageChannel()
+
+    /** Search in the page on show. See [InPageSearch]. */
+    private val search by lazy {
+        InPageSearch(
+            this, channel, { webView },
+            opened = {
+                documentChrome?.searching(true)
+                pageFader.hideNow()
+            },
+            closed = { documentChrome?.searching(false) },
+        )
+    }
 
     /**
      * The night mode the page was loaded with, so a tap made before the channel exists
@@ -989,28 +974,6 @@ open class ViewerActivity : AppCompatActivity() {
      * way openChannel replays a query typed too early.
      */
     private var loadedNight = false
-
-    /** Set once the counter exists, called with (position, total, indexFinished). */
-    private var onSearchCount: ((Int, Int, Boolean) -> Unit)? = null
-
-    /**
-     * Closes the search bar, whoever asked: the close button, Back, or a renderer that
-     * died underneath it. Held as a field because showRendererGone has to reach it from
-     * outside setUpSearch, and it stays a no-op until there is a bar to close.
-     */
-    private var closeSearchBar: () -> Unit = {}
-
-    /**
-     * Takes Back while the search bar is open, so it closes the bar instead of the
-     * document, which would throw away the reading position and the query together.
-     *
-     * Nothing here calls finish(). The callback closes the bar and switches itself off,
-     * and the next press falls through to the default, which is what keeps predictive
-     * back working: an enabled callback suppresses the animation and owns the event.
-     */
-    private val searchBackCallback = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = closeSearchBar()
-    }
 
     /** Back while photos are being picked ends the picking, and the viewer stays. */
     private val pickBackCallback = object : OnBackPressedCallback(false) {
@@ -1077,12 +1040,6 @@ open class ViewerActivity : AppCompatActivity() {
     @androidx.annotation.VisibleForTesting
     internal var documentLoader: java.util.concurrent.Executor? = null
 
-    /**
-     * True while the find box is up. The page readout stands down for it: two counters
-     * on one screen, the lower of them behind the keyboard, is not information.
-     */
-    private var searchBarOpen = false
-
     private val pageIndicator: TextView by lazy { findViewById(R.id.pageIndicator) }
 
     /** The viewer's own parts, dark with a document in night mode. See [NightChrome]. */
@@ -1111,7 +1068,7 @@ open class ViewerActivity : AppCompatActivity() {
      * it is more than one page long, since nothing else sets the total.
      */
     private fun showPageIndicator() {
-        if (pageTotal < 2 || searchBarOpen) return
+        if (pageTotal < 2 || search.isOpen) return
         // While the thumb has hold of it, where the pill sits and whether it is up at
         // all belong to the drag. The number is set where it changes, not here: this
         // runs once a frame for the length of a fling, and the text is the same on all
@@ -1242,7 +1199,7 @@ open class ViewerActivity : AppCompatActivity() {
             if (n == null || n < 1 || n > total) {
                 entry.error = getString(R.string.page_out_of_range, total)
             } else {
-                // Straight down the channel search uses. See PortFinder for the shape.
+                // Straight down the channel search uses. See InPageSearch.PortFinder for the shape.
                 channel.tell(PortCommand.goToPage(n))
                 dialog.dismiss()
             }
@@ -1538,7 +1495,7 @@ open class ViewerActivity : AppCompatActivity() {
 
     /** The readout during a drag, where it always is, at the foot of the screen, rather than beside the thumb. */
     private fun showDragReadout(fraction: Float) {
-        if (searchBarOpen) return
+        if (search.isOpen) return
         val pill = pageIndicator
         if (pageTotal < 2) {
             // Nothing else knows how far into a Word document or a five megabyte log the
@@ -1586,143 +1543,6 @@ open class ViewerActivity : AppCompatActivity() {
         ViewCompat.setSystemGestureExclusionRects(track, want?.let { listOf(it) } ?: emptyList())
     }
 
-    /** In-document search: a message port where the page searches itself, findAllAsync otherwise. */
-    private fun setUpSearch(toolbar: MaterialToolbar, kind: FileKind) {
-        val bar = findViewById<LinearLayout>(R.id.searchBar)
-        val input = findViewById<EditText>(R.id.searchInput)
-        val count = findViewById<TextView>(R.id.searchCount)
-        val searchItem = toolbar.menu.findItem(R.id.action_search)
-
-        val web = webView
-        val blocked = webViewFloorParamsFor(kind, web?.settings?.userAgentString).isNotEmpty()
-        // A 3D model is a picture drawn on a canvas, and the only words on its page are its
-        // size, so there is nothing in it to find. A CAD drawing's words are drawn on its canvas
-        // too, where find does not look. Nor in a PDF's simple view, which shows pictures of its
-        // pages, or in a GIF, AVIF, ICO or SVG: even an SVG's text is inside an <img>, where the
-        // WebView's find does not look.
-        val wordless = kind == FileKind.MODEL || kind == FileKind.DRAWING || kind == FileKind.PDF_SIMPLE ||
-            kind == FileKind.IMAGE_WEB
-        if (web == null || (kind == FileKind.PDF && !PageChannel.supported()) || blocked || wordless) {
-            // No WebView at all, or one too old to carry a message channel, which is close to
-            // unreachable since channels came long before the Chromium 125 pdf.html needs. Or a
-            // PDF, Word or Markdown file under the card saying the WebView is too old, which has
-            // no document on it to search.
-            searchItem.isVisible = false
-            return
-        }
-        // Not on the card for a format Gander doesn't know, which has only its own words to find,
-        // until its View as text has put the file there: see onPageFinished.
-        searchItem.isVisible = kind != FileKind.UNSUPPORTED
-
-        // One place that renders a count, whichever transport produced it. The
-        // ordering inside it is load-bearing and is explained where it happens.
-        val show = { active: Int, total: Int, settled: Boolean ->
-            val asked = input.text.isNotEmpty()
-            // Set the spoken form before the text: the live region fires on the text
-            // change, and by then the description has to be the one to read out
-            count.contentDescription = when {
-                total > 0 -> getString(R.string.match_count_spoken, active, total)
-                // "No matches" only once there is nothing left to look through. While
-                // the PDF index is still being read a zero is a not-yet, and saying so
-                // out loud would be wrong twice over: wrong now, and again when the
-                // count changes under the reader.
-                asked && settled -> getString(R.string.no_matches)
-                else -> null
-            }
-            count.text = when {
-                total > 0 -> getString(R.string.match_count, active, total)
-                asked && settled -> getString(R.string.match_count, 0, 0)
-                else -> ""
-            }
-        }
-
-        val finder: Finder
-        if (pageSearches) {
-            onSearchCount = { active, total, settled -> show(active, total, settled) }
-            finder = PortFinder()
-        } else {
-            web.setFindListener { active, total, done ->
-                // Native find counts from zero and only means it once done.
-                if (done) show(active + 1, total, true)
-            }
-            finder = NativeFinder(web)
-        }
-
-        // Every call into the finder goes through here. NativeFinder holds the WebView
-        // directly, and onRenderProcessGone destroys it and nulls the field before
-        // showRendererGone runs, so a clear arriving after that would land on a dead
-        // one. The close path reaches this twice over: once itself, and once through the
-        // text watcher that emptying the box fires.
-        fun find(action: (Finder) -> Unit) { if (webView != null) action(finder) }
-
-        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-        searchItem.setOnMenuItemClickListener {
-            bar.visibility = LinearLayout.VISIBLE
-            searchBackCallback.isEnabled = true
-            searchBarOpen = true
-            documentChrome?.searching(true)
-            pageFader.hideNow()
-            input.requestFocus()
-            imm.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
-            true
-        }
-        input.addTextChangedListener(object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: android.text.Editable?) {
-                val q = s?.toString().orEmpty()
-                if (q.isEmpty()) {
-                    find { it.clear() }
-                    count.text = ""
-                    count.contentDescription = null
-                } else {
-                    find { it.query(q) }
-                }
-            }
-        })
-        input.setOnEditorActionListener { _, _, _ ->
-            find { it.next() }
-            true
-        }
-        findViewById<ImageButton>(R.id.searchPrev).setOnClickListener { find { it.prev() } }
-        findViewById<ImageButton>(R.id.searchNext).setOnClickListener { find { it.next() } }
-
-        closeSearchBar = {
-            imm.hideSoftInputFromWindow(input.windowToken, 0)
-            input.text.clear()
-            find { it.clear() }
-            bar.visibility = LinearLayout.GONE
-            searchBackCallback.isEnabled = false
-            searchBarOpen = false
-            documentChrome?.searching(false)
-        }
-        findViewById<ImageButton>(R.id.searchClose).setOnClickListener { closeSearchBar() }
-    }
-
-    /**
-     * What the reader last asked for, kept so it can be asked again.
-     *
-     * The search button is on the toolbar from the moment the activity is built, but
-     * the channel does not exist until the page has run. Somebody quick enough to open
-     * the box and type in that window would otherwise have their query go nowhere,
-     * with the counter sitting empty and no way back except retyping it.
-     */
-    private var pendingQuery: String = ""
-
-    /** One letter of command, then the payload. Read by onCommand() in pdf.mjs and find.js. */
-    private inner class PortFinder : Finder {
-        override fun query(q: String) {
-            pendingQuery = q
-            channel.tell(PortCommand.query(q))
-        }
-        override fun next() = channel.tell(PortCommand.next())
-        override fun prev() = channel.tell(PortCommand.prev())
-        override fun clear() {
-            pendingQuery = ""
-            channel.tell(PortCommand.clear())
-        }
-    }
-
     /**
      * Hands the page its end of the channel, see [PageChannel], and sends down it what was
      * asked for before it existed.
@@ -1730,7 +1550,7 @@ open class ViewerActivity : AppCompatActivity() {
     private fun openChannel(web: WebView, kind: FileKind) {
         if (!channel.open(web) { said -> heard(said, kind) }) return
         // Anything typed while there was nowhere to send it.
-        if (pendingQuery.isNotEmpty()) channel.tell(PortCommand.query(pendingQuery))
+        if (search.pendingQuery.isNotEmpty()) channel.tell(PortCommand.query(search.pendingQuery))
         // And any night mode tapped in the same window. Compared against what the URL
         // carried rather than tracked as a flag, so any number of taps comes out right.
         if (Settings.night(this) != loadedNight) {
@@ -1759,7 +1579,7 @@ open class ViewerActivity : AppCompatActivity() {
                 showPageIndicator()
             }
             is PortMessage.SearchCount ->
-                onSearchCount?.invoke(said.at, said.total, said.done)
+                search.counted(said.at, said.total, said.done)
             PortMessage.Locked -> if (kind == FileKind.PDF) printLocked = true
             // A book's place, or where in any document that counts no pages the reader is
             is PortMessage.Place -> if (book || spotKept) {
@@ -1797,7 +1617,7 @@ open class ViewerActivity : AppCompatActivity() {
 
     private fun closeChannel() {
         channel.close()
-        onSearchCount = null
+        search.forgetCount()
     }
 
     /**
@@ -2375,7 +2195,7 @@ open class ViewerActivity : AppCompatActivity() {
         // PDF so does the channel: its far end was in the renderer that just died, so
         // it can neither be asked anything nor answer. The activity restarts to get a
         // working one, which is where a new channel comes from.
-        closeSearchBar()
+        search.close()
         // Kept before it is forgotten, so Reload comes back to this page rather than the top.
         savePosition()
         pageAt = 0

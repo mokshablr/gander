@@ -57,7 +57,7 @@ A native fast-scroll thumb serves every WebView page but `imgweb.html`, reading 
 
 ## WebView floors
 
-`WebViewFloor.kt` reads the Chromium version from the user agent. Below a page's floor the page shows a card instead of failing: PDF needs 125, Markdown 93, Word 80. Search in the page needs 105, below which the WebView's own find is used.
+`WebViewFloor.kt` reads the Chromium version from the user agent. Below a page's floor the page shows a card instead of failing: PDF needs 125, Markdown 93, Word 80. Search in the page needs 105, below which the WebView's own find is used (`InPageSearch` holds both).
 
 ## Dependencies
 

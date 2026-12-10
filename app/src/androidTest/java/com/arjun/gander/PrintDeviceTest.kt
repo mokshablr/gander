@@ -1,6 +1,5 @@
 package com.arjun.gander
 
-import android.app.ActivityManager
 import android.os.Build
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
@@ -105,10 +104,12 @@ class PrintDeviceTest {
         throw AssertionError("The page never said the PDF asked for a password")
     }
 
-    /** The package of the activity on top of Gander's own task, which is where the print screen opens. */
+    /**
+     * The package of the window in front, which is where the print screen opens. Not the top
+     * of Gander's own task: Android 17 reports another app's activity there with an empty name.
+     */
     private fun topPackage(): String? =
-        instrumentation.targetContext.getSystemService(ActivityManager::class.java)
-            .appTasks.firstOrNull()?.taskInfo?.topActivity?.packageName
+        instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString()
 
     private fun awaitTop(done: (String?) -> Boolean): String? {
         val deadline = System.currentTimeMillis() + 15_000

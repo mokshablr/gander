@@ -993,10 +993,17 @@ function vwDxfFitFollows(code) {
 /*
  * The paths a hatch's style keeps. Normal hatches every other level of nesting, which the
  * even-odd rule does by itself; outer keeps the outside and the islands just inside it; ignore
- * keeps the outside alone. How deep a path is nested is how many others hold its first corner.
+ * keeps the outside alone. How deep a path is nested is how many others hold its first corner,
+ * which costs paths times points: past VW_DXF_ISLANDS_MOST every path is kept, and drawn as a
+ * normal hatch is.
  */
+var VW_DXF_ISLANDS_MOST = 1000000;
+
 function vwDxfIslands(paths, style) {
   if (style !== 1 && style !== 2) return paths;
+  var points = 0;
+  for (var p = 0; p < paths.length; p++) points += paths[p].length / 2;
+  if (paths.length * points > VW_DXF_ISLANDS_MOST) return paths;
   var keep = [];
   for (var i = 0; i < paths.length; i++) {
     var depth = 0;
@@ -1058,19 +1065,46 @@ function vwDxfEdge(ctx, m, kind, f, knots, ctrl, weights, fit) {
 }
 
 /*
+ * A hatch's paths, and its pattern's lines once asked for, in its own plane, worked out once for
+ * each scale it is drawn at: a block inserted thousands of times would otherwise flatten and sort
+ * them again for every copy, work no budget counts. The scale is all of the transform that
+ * changes them, through how finely a curve is flattened.
+ */
+function vwDxfHatchOnce(ctx, m, ent) {
+  var kept = ent.vwHatches || (ent.vwHatches = {});
+  var key = vwDxfScaleOf(m) + " " + ctx.tol;
+  return kept[key] || (kept[key] = { hp: vwDxfHatchPaths(ctx, m, ent), lines: undefined });
+}
+
+/* The pattern's lines through [m], or false for a pattern too fine to draw line by line. */
+function vwDxfHatchPattern(sk, m, hatch, ent, look) {
+  if (hatch.lines === undefined) hatch.lines = vwDxfHatchLines(ent, hatch.hp.next, hatch.hp.paths);
+  var lines = hatch.lines;
+  if (!lines) return false;
+  var pieces = lines.pieces, dots = lines.dots;
+  for (var q = 0; q < pieces.length; q++) vwDxfRun(sk, m, pieces[q], false, look, false);
+  for (var z = 0; z < dots.length; z += 2) {
+    var px = m[0] * dots[z] + m[2] * dots[z + 1] + m[4];
+    var py = m[1] * dots[z] + m[3] * dots[z + 1] + m[5];
+    sk.points.push({ x: px, y: py, colour: look.colour, mode: 0 });
+  }
+  return true;
+}
+
+/*
  * The lines of a patterned hatch, cut to its boundary.
  *
  * Each line of a pattern is a family of parallel lines, through its base point at its angle and
  * again at every offset from there; in a DXF they are written already scaled and turned by the
  * hatch's own scale and angle. Each line is cut where it crosses the boundary, keeping what lies
  * inside by the even-odd rule, which is how islands stay clear, and then broken into its dashes
- * from its own origin. Answers false for a pattern so fine it would be thousands of lines across
+ * from its own origin. Answers null for a pattern so fine it would be thousands of lines across
  * the hatch, which is drawn as a faint fill instead, as it would read at that size anyway.
  */
 var VW_DXF_HATCH_LINES = 2000;
 var VW_DXF_HATCH_PIECES = 100000;
 
-function vwDxfHatchPattern(sk, m, ent, from, paths, look) {
+function vwDxfHatchLines(ent, from, paths) {
   var codes = ent.codes, values = ent.values;
   var families = [];
   var f = null;
@@ -1088,7 +1122,7 @@ function vwDxfHatchPattern(sk, m, ent, from, paths, look) {
       else if (k !== 79) f = null;
     }
   }
-  if (!families.length) return false;
+  if (!families.length) return null;
   var edges = [];
   var min = [Infinity, Infinity], max = [-Infinity, -Infinity];
   for (var p = 0; p < paths.length; p++) {
@@ -1124,7 +1158,7 @@ function vwDxfHatchPattern(sk, m, ent, from, paths, look) {
     }
     var k0 = Math.floor(lo), k1 = Math.ceil(hi);
     lines += k1 - k0 + 1;
-    if (lines > VW_DXF_HATCH_LINES) return false;
+    if (lines > VW_DXF_HATCH_LINES) return null;
     var total = 0;
     for (var di = 0; di < f.dashes.length; di++) total += Math.abs(f.dashes[di]);
     var dashed = f.dashes.length > 1 && total > 0;
@@ -1159,21 +1193,15 @@ function vwDxfHatchPattern(sk, m, ent, from, paths, look) {
             } else if (dash === 0 && at >= s0) dots.push(ox + dx * at, oy + dy * at);
             at = end;
             idx = (idx + 1) % f.dashes.length;
-            if (pieces.length + dots.length / 2 > VW_DXF_HATCH_PIECES) return false;
-            if (++steps > 4 * VW_DXF_HATCH_PIECES) return false;
+            if (pieces.length + dots.length / 2 > VW_DXF_HATCH_PIECES) return null;
+            if (++steps > 4 * VW_DXF_HATCH_PIECES) return null;
           }
         }
-        if (pieces.length > VW_DXF_HATCH_PIECES) return false;
+        if (pieces.length > VW_DXF_HATCH_PIECES) return null;
       }
     }
   }
-  for (var q = 0; q < pieces.length; q++) vwDxfRun(sk, m, pieces[q], false, look, false);
-  for (var z = 0; z < dots.length; z += 2) {
-    var px = m[0] * dots[z] + m[2] * dots[z + 1] + m[4];
-    var py = m[1] * dots[z] + m[3] * dots[z + 1] + m[5];
-    sk.points.push({ x: px, y: py, colour: look.colour, mode: 0 });
-  }
-  return true;
+  return { pieces: pieces, dots: dots };
 }
 
 // ---------------------------------------------------------------------------
@@ -1323,10 +1351,11 @@ function vwDxfDraw(d, sk, ctx, ent) {
       return;
     }
     case "HATCH": {
-      var hp = vwDxfHatchPaths(ctx, plane, ent);
+      var hatch = vwDxfHatchOnce(ctx, plane, ent);
+      var hp = hatch.hp;
       if (!hp.paths.length) return;
       var solid = vwDxfInt(ent, 70, 0) === 1;
-      if (solid || !vwDxfHatchPattern(sk, plane, ent, hp.next, hp.paths, look)) {
+      if (solid || !vwDxfHatchPattern(sk, plane, hatch, ent, look)) {
         // A solid fill, or a pattern too fine to draw line by line, drawn faint
         var fill = { colour: colour, faint: !solid };
         for (var pi = 0; pi < hp.paths.length; pi++) vwDxfRun(sk, plane, hp.paths[pi], true, fill, true);

@@ -535,3 +535,70 @@ def test_a_spline_of_a_degree_no_drawing_uses_is_read_at_once(viewer, page, fixt
     took = read_time(page, text)
     assert took < 500, f"{took:.0f} ms"
     assert sketch(page, text)["count"] == 1
+
+
+def nested_squares(n, style, solid=True):
+    """A hatch of [n] squares one inside the next, of island style [style]."""
+    paths = []
+    for k in range(n):
+        a, b = k + 1, 2 * n - k + 1
+        paths += [(92, 3), (72, 0), (73, 1), (93, 4), (10, a), (20, a), (10, b), (20, a), (10, b), (20, b),
+                  (10, a), (20, b), (97, 0)]
+    head = [(0, "HATCH"), (8, "0"), (10, 0), (20, 0), (30, 0), (2, "SOLID" if solid else "P"),
+            (70, 1 if solid else 0), (71, 0), (91, n)]
+    tail = [(75, style), (76, 1)] + ([] if solid else [(52, 0), (41, 1), (77, 0), (78, 1)] + ACROSS) + [(98, 0)]
+    return head + paths + tail
+
+
+def round_hatch(corners):
+    """A patterned hatch whose one path is a circle of radius 25 drawn with [corners] corners."""
+    import math
+    path = [(92, 3), (72, 0), (73, 1), (93, corners)]
+    for i in range(corners):
+        a = 2 * math.pi * i / corners
+        path += [(10, round(25 * math.cos(a), 6)), (20, round(25 * math.sin(a), 6))]
+    return ([(0, "HATCH"), (8, "0"), (10, 0), (20, 0), (30, 0), (2, "P"), (70, 0), (71, 0), (91, 1)] + path +
+            [(97, 0), (75, 0), (76, 1), (52, 0), (41, 1), (77, 0), (78, 1)] + ACROSS + [(98, 0)])
+
+
+def arrayed(entity, cols, rows):
+    """[entity] in a block, inserted as an array of [cols] by [rows] copies."""
+    blocks = [(0, "BLOCK"), (2, "H"), (70, 0), (10, 0), (20, 0)] + entity + [(0, "ENDBLK")]
+    return dxf([(0, "INSERT"), (2, "H"), (10, 0), (20, 0), (70, cols), (71, rows), (44, 1000), (45, 1000)],
+               blocks=blocks)
+
+
+def test_a_hatch_in_an_arrayed_block_is_worked_out_once(viewer, page, fixture_path):
+    """
+    Its outline was worked out again for every copy, islands and all: 300 nested squares in a
+    block inserted 2,000 times, 24 KB, took 12 s, far inside the budgets for entities and points.
+    """
+    reader(viewer, page, fixture_path)
+    # Each about a quarter of its limit once worked out once, on a Mac; the last is a pattern's
+    # lines cut against a boundary of thousands of corners
+    cases = {
+        "solid": (arrayed(nested_squares(300, 1), 40, 50), 1000),
+        "patterned": (arrayed(nested_squares(300, 1, solid=False), 40, 50), 2000),
+        "round": (arrayed(round_hatch(5000), 40, 50), 800),
+    }
+    slow = {}
+    for name, (text, most) in cases.items():
+        took = read_time(page, text)
+        if took >= most:
+            slow[name] = round(took)
+    assert slow == {}
+    # Each copy still keeps the outside and the islands just inside it, where it was put
+    s = sketch(page, arrayed(nested_squares(3, 1), 2, 1))
+    xy = s["fills"][0]["xy"]
+    # Two copies of two squares, each closed in six points
+    assert len(xy) == 2 * 2 * 6 * 2
+    assert min(xy[0::2]) == 1 and max(xy[0::2]) == 1007
+
+
+def test_a_hatch_of_thousands_of_islands_keeps_them_all_rather_than_sort_them(viewer, page, fixture_path):
+    """Sorting which path holds which costs paths times points: 594 ms for 6,000 squares on a Mac."""
+    reader(viewer, page, fixture_path)
+    text = dxf(nested_squares(6000, 1))
+    took = read_time(page, text)
+    assert took < 200, f"{took:.0f} ms"
+    assert len(sketch(page, text)["fills"][0]["xy"]) == 6000 * 6 * 2

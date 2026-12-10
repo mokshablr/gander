@@ -491,6 +491,60 @@ def test_a_merged_cell_tapped_is_selected_whole(viewer, page):
     assert page.evaluate(BAR).startswith("E14:G15")
 
 
+# Where a tap on a cell lands on text that runs on over it from another cell, and that cell
+RUN_ON = """(a) => {
+  const td = vwCellAt(a);
+  td.scrollIntoView({ block: 'center', inline: 'center' });
+  const box = td.getBoundingClientRect(), x = box.left + box.width / 2;
+  const text = [...td.parentNode.querySelectorAll('.vw-sp')].map(s => s.getBoundingClientRect())
+    .find(r => r.left < x && r.right > x && r.bottom > box.top && r.top < box.bottom);
+  if (!text) return [x, 0, null];
+  const y = (Math.max(box.top, text.top) + Math.min(box.bottom, text.bottom)) / 2;
+  const hit = document.elementFromPoint(x, y);
+  return [x, y, hit && hit.closest('.vw-sp') ? vwCellOf(hit.closest('td')) : null];
+}"""
+
+
+def test_a_tap_on_an_empty_cell_that_text_runs_over_selects_that_cell(phone):
+    """A1's title runs on over D1, carried out of the frozen column in C1's box, and G19's text set
+    right runs left over F19. The cell under the finger is the one meant, as in Excel. Zoomed, since
+    the place tapped is measured against the cells."""
+    open_sheet, touch = phone
+    page = open_sheet("layout.xlsx", type=130)
+    assert page.evaluate("() => vwSheetZoom()") == pytest.approx(1.3)
+    for address, under in (("D1", "C1"), ("F19", "G19")):
+        # The bar put away first, as the sheet near its foot moves when it goes
+        page.keyboard.press("Escape")
+        page.wait_for_function("() => document.getElementById('cellbar').hidden")
+        x, y, drawn_by = page.evaluate(RUN_ON, address)
+        assert drawn_by == under
+        touch("touchStart", [(x, y)])
+        touch("touchEnd", [])
+        page.wait_for_function(BAR)
+        assert page.evaluate(BAR).startswith(address)
+        assert page.evaluate("(a) => vwCellAt(a).classList.contains('vw-sel')", address)
+
+
+def test_a_click_with_no_finger_on_text_that_runs_on_selects_the_texts_own_cell(phone):
+    """A click no finger made, as TalkBack's double tap or another accessibility click makes, carries 0
+    or the middle of what it clicked rather than a place, so it picks the cell whose text it is"""
+    open_sheet, _ = phone
+    page = open_sheet("layout.xlsx", type=130)
+    for address, own in (("D1", "C1"), ("F19", "G19")):
+        for how in ("click()", "at the text"):
+            page.keyboard.press("Escape")
+            page.wait_for_function("() => document.getElementById('cellbar').hidden")
+            x, y, drawn_by = page.evaluate(RUN_ON, address)
+            assert drawn_by == own
+            page.evaluate("""([x, y, how]) => {
+              const text = document.elementFromPoint(x, y);
+              if (how === 'click()') text.click();
+              else text.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y }));
+            }""", [x, y, how])
+            page.wait_for_function(BAR)
+            assert page.evaluate(BAR).startswith(own), (address, how)
+
+
 def test_back_puts_the_selection_down_before_it_leaves(viewer, page, port):
     """The page says it has something for Back to do, and puts the bar away when Back comes"""
     opened(viewer, page)

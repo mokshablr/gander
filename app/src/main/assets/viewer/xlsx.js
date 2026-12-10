@@ -125,6 +125,12 @@ var DOUBLE_TAP_MS = 250;
 var DOUBLE_TAP_GAP_MS = 300;
 var DOUBLE_TAP_SLOP = 40;
 var TAP_SLOP = 12;
+/*
+ * A tap's click comes a few ms after its finger lets go, near where it let go (touch adjustment can
+ * move it a little); a click later or further than this had no finger
+ */
+var CLICK_AFTER_UP_MS = 500;
+var CLICK_AFTER_UP_SLOP = 40;
 
 /* A column's letters from its number, 0 being A */
 function columnName(c) {
@@ -1321,10 +1327,15 @@ vwFetchDoc("buffer")
      * A cell tapped, and the bar that shows it
      * ------------------------------------------------------------------------------------- */
 
-    /* The cell a tapped element is in, as the sheet's row and column, or null */
-    function cellOf(target) {
+    /*
+     * The cell a tapped element is in, as the sheet's row and column, or null. Given [x], where on
+     * the screen the tap was: text that runs on over the empty cells beside its own is drawn inside
+     * its own cell's td, and the cell under the finger is the one meant, as in Excel.
+     */
+    function cellOf(target, x) {
       var td = target && target.closest ? target.closest("td") : null;
       if (!td || !grid.contains(td)) return null;
+      if (x !== undefined && target.closest(".vw-sp")) td = cellAcross(td.parentNode, x) || td;
       var tr = td.parentNode, table = tr.parentNode.closest ? tr.parentNode.closest("table") : null;
       var block = table && table.parentNode;
       if (!block || !current) return null;
@@ -1336,6 +1347,16 @@ vwFetchDoc("buffer")
       if (c < 0) return null;
       var merge = current.mergeAt(r, c);
       return merge ? { r: merge.top, c: merge.left, merge: merge } : { r: r, c: c, merge: null };
+    }
+    /* The td of row [tr] at [x] across the screen, or null */
+    function cellAcross(tr, x) {
+      // A box inside CSS zoom reads in the zoom's own px before Chromium 128, and in the page's since: see seen()
+      var at = x * (probe.getBoundingClientRect().height / 100 || 1) / zoom;
+      for (var i = 0; i < tr.cells.length; i++) {
+        var box = tr.cells[i].getBoundingClientRect();
+        if (tr.cells[i].tagName === "TD" && at >= box.left && at < box.right) return tr.cells[i];
+      }
+      return null;
     }
     window.vwCellOf = function (td) {
       var at = cellOf(td);
@@ -1498,13 +1519,28 @@ vwFetchDoc("buffer")
       setTimeout(function () { button.classList.remove("vw-done"); }, 1200);
     };
 
+    /*
+     * Where across the screen a click's finger was, or undefined. A click no finger made, as
+     * TalkBack's double tap or another accessibility click makes, carries 0 or the middle of what it
+     * clicked, so only a click just after a pointer let go at about its place has a place to trust.
+     */
+    var lastUp = null;
+    document.addEventListener("pointerup", function (e) {
+      lastUp = { x: e.clientX, y: e.clientY, t: Date.now() };
+    }, true);
+    function fingerX(e) {
+      var near = lastUp && Date.now() - lastUp.t < CLICK_AFTER_UP_MS &&
+        Math.abs(e.clientX - lastUp.x) + Math.abs(e.clientY - lastUp.y) < CLICK_AFTER_UP_SLOP;
+      return near ? e.clientX : undefined;
+    }
+
     grid.addEventListener("click", function (e) {
       // A tap on a cell's link picks the cell, whose bar then shows the link's address
       var link = e.target.closest && e.target.closest("a");
       if (link) e.preventDefault();
       // The second tap of a double tap, which zoomed: see putBack
       if (Date.now() - zoomedAt < DOUBLE_TAP_GAP_MS) return;
-      var at = cellOf(e.target);
+      var at = cellOf(e.target, fingerX(e));
       if (!at) return;
       if (selected && selected.r === at.r && selected.c === at.c) return;
       select(at);

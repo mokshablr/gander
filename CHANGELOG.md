@@ -39,6 +39,8 @@
   "[ E = mc^2 ]".
 - A slide number with words after it, as in "Page 3 of 10", shows in its place. Gander drew it
   at the end of the line, so the slide read "Page  of 103".
+- In a spreadsheet, tapping an empty cell that the text of the cell beside it runs over selects
+  the cell you tapped, as Excel does. It selected the cell the text belongs to instead.
 
 ## 2.13 (2026-12-06)
 

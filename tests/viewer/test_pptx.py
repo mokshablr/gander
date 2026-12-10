@@ -881,3 +881,22 @@ def test_a_deck_of_photos_opens_on_a_small_javascript_heap(launch_browser, serve
         assert page.query_selector(".vw-error") is None, status_text(page)
     finally:
         browser.close()
+
+
+def test_a_font_name_cannot_carry_markup_or_styles_onto_the_slide(viewer, page, made, fixture_path):
+    """PPTXjs writes a run's font name into a quoted style attribute as the deck gives it. Its runs are sapn elements."""
+    name = "Arial;position:fixed;inset:0&apos;&gt;&lt;img src=x class=&apos;vw-bad"
+    deck = deck_changed(made, fixture_path, "font.pptx", lambda xml: xml.replace(
+        '<a:rPr sz="2400"/><a:t>A circle', f'<a:rPr sz="2400"><a:latin typeface="{name}"/></a:rPr><a:t>A circle', 1
+    ).replace(
+        '<a:rPr sz="2400"/><a:t>An arrowhead',
+        '<a:rPr sz="2400"><a:latin typeface="Times New Roman"/></a:rPr><a:t>An arrowhead', 1))
+    viewer("pptx.html", deck)
+    wait_for_deck(page, 2)
+    assert page.evaluate("() => document.querySelectorAll('#result img.vw-bad, #result img[src=x]').length") == 0
+    assert page.evaluate(
+        "() => [...document.querySelectorAll('#result *')].every(e => getComputedStyle(e).position !== 'fixed')")
+    family = page.evaluate(
+        "() => [...document.querySelectorAll('#result sapn')].find(e => e.textContent.startsWith('An arrowhead'))"
+        ".style.fontFamily")
+    assert "Times New Roman" in family

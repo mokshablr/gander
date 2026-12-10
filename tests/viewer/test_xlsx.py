@@ -5,7 +5,7 @@ import re
 
 import pytest
 
-from helpers import ROW_DRAWN, big_sheet, bring_row, wait_until_done
+from helpers import ROW_DRAWN, big_sheet, bring_row, small_xlsx, wait_until_done
 
 
 def wait_for_sheet(page, timeout=25000):
@@ -473,3 +473,40 @@ def test_a_workbook_whose_styles_cannot_be_read_is_drawn_plain_and_not_refused(v
     look = open_colours(viewer, page)
     assert "Yellow" in page.text_content("#sheet")
     assert look("A3")["fill"] == NONE
+
+
+def rich_cell(made, runs):
+    """A workbook whose one cell, A1, is a shared string of formatted runs."""
+    return made("rich.xlsx", small_xlsx('<row r="1"><c r="A1" t="s"><v>0</v></c></row>', [runs]))
+
+
+def test_formatted_runs_in_a_cell_keep_their_weight_slant_line_and_size(viewer, page, made):
+    viewer("xlsx.html", rich_cell(made, (
+        '<r><rPr><b/><sz val="20"/></rPr><t>Big</t></r>'
+        '<r><rPr><i/><u/></rPr><t xml:space="preserve"> and slanted</t></r>'
+    )))
+    wait_for_sheet(page)
+    cell = page.locator("#sheet td", has_text="Big").first
+    assert cell.locator("b").inner_text() == "Big"
+    assert cell.locator("i").inner_text().strip() == "and slanted"
+    assert "underline" in cell.locator("i").evaluate("e => getComputedStyle(e.closest('span')).textDecorationLine")
+    assert cell.locator("b").evaluate("e => getComputedStyle(e).fontSize") != cell.locator("i").evaluate(
+        "e => getComputedStyle(e).fontSize")
+
+
+def test_markup_in_a_cells_formatted_runs_stays_text(viewer, page, made):
+    """
+    SheetJS writes a formatted run's text into its HTML unescaped, and its size into a style
+    attribute, so a crafted cell could put its own markup and styles on the page.
+    """
+    viewer("xlsx.html", rich_cell(made, (
+        "<r><rPr><b/></rPr><t>&lt;style&gt;body{background:red}&lt;/style&gt;&lt;img src=\"x\"&gt;</t></r>"
+        '<r><rPr><sz val="11;position:fixed;inset:0&quot;"/></rPr><t>pinned</t></r>'
+    )))
+    wait_for_sheet(page)
+    page.wait_for_function("() => document.querySelector('#sheet').textContent.includes('pinned')")
+    assert page.evaluate("() => document.querySelectorAll('#sheet img, #sheet style').length") == 0
+    assert page.evaluate("() => getComputedStyle(document.body).backgroundColor") != "rgb(255, 0, 0)"
+    assert page.evaluate(
+        "() => [...document.querySelectorAll('#sheet *')].every(e => getComputedStyle(e).position !== 'fixed')")
+    assert "body{background:red}" in page.locator("#sheet").inner_text()

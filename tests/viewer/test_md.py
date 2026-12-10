@@ -298,6 +298,28 @@ def test_the_prose_after_the_injected_markup_survives(viewer, page):
     assert "Text after the injected markup" in page.text_content("#content")
 
 
+def test_a_style_in_the_document_cannot_restyle_the_page(viewer, page, made):
+    viewer("md.html", made("styled.md", "Words\n\n<style>body { background: red !important }</style>\n"))
+    wait_for_render(page)
+    assert page.query_selector("#content style") is None
+    assert page.evaluate("() => getComputedStyle(document.body).backgroundColor") != "rgb(255, 0, 0)"
+
+
+def test_an_element_cannot_take_the_name_of_one_of_ganders_own_hooks(viewer, page, made):
+    """
+    The browser answers window.vwFindParts with an element of that id when the page has set
+    none, so a Markdown file could break search in itself. Other ids are kept, as a link to
+    a place in the file needs them.
+    """
+    viewer("md.html", made("ids.md", (
+        '<p id="vwFindParts">one</p>\n\n<p id="vwPageCommand">two</p>\n\n'
+        '<p name="vwPortReady" id="notes">three</p>\n'
+    )))
+    wait_for_render(page)
+    assert page.evaluate("() => [window.vwFindParts, window.vwPageCommand, window.vwPortReady]") == [None] * 3
+    assert page.evaluate("() => document.getElementById('notes').textContent") == "three"
+
+
 # ---------------------------------------------------------------------------
 # The too-old-WebView card, which Kotlin decides and app.js words
 # ---------------------------------------------------------------------------

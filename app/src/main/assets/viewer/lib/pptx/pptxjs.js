@@ -10976,7 +10976,9 @@
                 typeface = getTextByPathList(fontSchemeNode, [fontGrup, "a:latin", "attrs", "typeface"]);
             }
 
-            return (typeface === undefined) ? "inherit" : typeface;
+            // Gander: the name goes into a quoted style attribute, so it keeps only letters,
+            // digits, spaces, dots and dashes, or a deck could add markup and styles of its own
+            return (typeface === undefined) ? "inherit" : String(typeface).replace(/[^\w .\-\u0080-\uffff]/g, "");
         }
 
         function getFontColorPr(node, pNode, lstStyle, pFontStyle, lvl, idx, type, warpObj) {

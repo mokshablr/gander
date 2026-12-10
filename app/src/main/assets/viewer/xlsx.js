@@ -768,12 +768,37 @@ Sheet.prototype.contentHtml = function (d, wrap) {
   var cell = d.cell;
   if (!cell || !d.text) return "";
   var rich = !d.cut && cell.h && cell.h.length <= CELL_MOST_CHARS * 2 && /<span|<b>|<i>|<u>|<s>/.test(cell.h);
-  var html = rich ? String(cell.h) : escapeHtml(d.text);
+  var html = rich ? richHtml(String(cell.h)) : escapeHtml(d.text);
   html = wrap ? html.replace(/\n/g, "<br>") : html.replace(/<br\s*\/?>/gi, " ").replace(/\s*\n\s*/g, " ");
   var target = cell.l && cell.l.Target;
   if (target && String(target).charAt(0) !== "#") html = '<a href="' + escapeHtml(target) + '">' + html + "</a>";
   return html;
 };
+
+/* SheetJS's HTML for formatted runs, rebuilt from the tags it writes. It writes a run's text
+   unescaped and its size into a style attribute as the file gives it, so the HTML is read in an
+   inert template and only these tags, an underline and a size that is a number come out. */
+var RICH_TAGS = { SPAN: 1, B: 1, I: 1, U: 1, S: 1, SUP: 1, SUB: 1 };
+function richHtml(h) {
+  var box = document.createElement("template");
+  box.innerHTML = h;
+  return (function rebuild(node) {
+    var html = "";
+    for (var c = node.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType !== 1) html += c.nodeType === 3 ? escapeHtml(c.data) : "";
+      else if (c.tagName === "BR") html += "<br>";
+      else if (!RICH_TAGS[c.tagName]) html += escapeHtml(c.textContent);
+      else {
+        var tag = c.tagName.toLowerCase(), style = "", css = c.getAttribute("style") || "";
+        var size = /(?:^|;)\s*font-size:\s*(\d+(?:\.\d+)?)pt\s*;/.exec(css);
+        if (size && +size[1] > 0 && +size[1] <= 409) style += "font-size:" + +size[1] + "pt;";
+        if (/(?:^|;)\s*text-decoration:\s*underline\s*;/.test(css)) style += "text-decoration:underline;";
+        html += "<" + tag + (style ? ' style="' + style + '"' : "") + ">" + rebuild(c) + "</" + tag + ">";
+      }
+    }
+    return html;
+  })(box.content);
+}
 
 /* A cell's text in a box as wide as the cells it runs over, cut off at their edges */
 Sheet.prototype.spillHtml = function (d, content) {

@@ -29,13 +29,15 @@ function readWorkbook(bytes) {
 /*
  * A large sheet is drawn a piece of about PIECE_CELLS cells at a time, since one table of
  * 100,000 rows took 17 s to appear. Pieces past the first stand as empty blocks of their height
- * until they come within a screen. A merged range is never cut.
+ * until they come within a screen. A piece grows to hold a merged range begun in it, up to
+ * PIECE_ROWS_MERGED rows; a taller one goes on in the next piece, its text in its first part.
  */
 var PIECE_CELLS = 5000;
 
 /* Rows in a piece, whatever the width of the sheet */
 var PIECE_ROWS_MIN = 20;
 var PIECE_ROWS_MAX = 500;
+var PIECE_ROWS_MERGED = 4 * PIECE_ROWS_MAX;
 
 /* The column letters' row, in px, and the row numbers' column at its narrowest and per digit */
 var HEAD_HEIGHT = 20;
@@ -381,15 +383,16 @@ Sheet.prototype.cut = function () {
   var pieces = [];
   for (var i = 0; i < n;) {
     var end = Math.min(i + step, n) - 1;
-    // Stretched to the foot of every merge begun in it
+    var most = Math.min(i + PIECE_ROWS_MERGED, n) - 1;
+    // Stretched to the foot of every merge in it, as far as most
     for (var grew = true; grew;) {
       grew = false;
       for (var k = i; k <= end; k++) {
         var list = this.rowMerges[body[k]];
         if (!list) continue;
         for (var q = 0; q < list.length; q++) {
-          if (list[q].e.r > body[end] && end < n - 1) {
-            end = Math.min(firstAtLeast(body, list[q].e.r + 1), n) - 1;
+          if (list[q].e.r > body[end] && end < most) {
+            end = Math.min(firstAtLeast(body, list[q].e.r + 1) - 1, most);
             grew = true;
           }
         }

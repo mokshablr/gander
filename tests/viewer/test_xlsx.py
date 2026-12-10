@@ -530,6 +530,30 @@ def test_a_sheet_that_declares_itself_the_whole_grid_opens_at_once(viewer, page,
     assert page.locator("#sheet td", has_text="7").count() >= 1
 
 
+def test_a_merge_down_a_long_column_leaves_the_sheet_in_pieces(viewer, page, made):
+    """
+    A piece was stretched to the foot of every merge begun in it, so one merge down 60,000 rows
+    made the sheet one piece: 9.8 s and 120,002 rows on the page on a Mac, against 0.2 s without it.
+    """
+    data = small_xlsx(
+        '<row r="1"><c r="A1"><v>1</v></c><c r="B1"><v>7</v></c></row>'
+        '<row r="60000"><c r="A60000"><v>2</v></c></row>',
+        after_data='<mergeCells count="1"><mergeCell ref="B1:B60000"/></mergeCells>',
+    )
+    started = time.monotonic()
+    viewer("xlsx.html", made("tall-merge.xlsx", data))
+    wait_for_sheet(page)
+    wait_until_done(page)
+    took = time.monotonic() - started
+    assert took < 3, f"{took:.1f} s"
+    # Pieces drawn, by their rows, and those standing in for pieces not drawn yet
+    drawn = page.evaluate("() => [...document.querySelectorAll('#grid > .vw-p')].map(p => p.querySelectorAll('tr').length)")
+    later = page.locator("#grid > .vw-later").count()
+    assert len(drawn) + later > 1 and max(drawn) < 10000, (drawn, later)
+    # The merge's value is drawn once, at its top
+    assert page.locator("#sheet td", has_text="7").count() == 1
+
+
 def test_a_colour_scale_too_large_for_the_rules_budget_is_left_off_before_it_is_read(viewer, page):
     """A colour scale reads every cell it covers for its lowest and highest, which was done before the budget was checked."""
     viewer("xlsx.html", "budget.xlsx")

@@ -308,7 +308,7 @@ itself. That makes the Chromium floor a fact to check rather than a preference.
   the `.textLayer` block against the one in `pdf.html` on any upgrade.
 
 - **The text layer's font is a second contract, and it fails the same silent way.**
-  `pdf.html` rewrites `textContent.styles[key].fontFamily` to the PDF's own embedded
+  `pdf.mjs` rewrites `textContent.styles[key].fontFamily` to the PDF's own embedded
   face as the chunks stream past, so pdf.js measures each run in the typeface the page
   was set in rather than in a generic. Without it, `--scale-x` corrects a run's total
   width and leaves every character position inside it wrong, which is a search
@@ -317,7 +317,7 @@ itself. That makes the Chromium floor a fact to check rather than a preference.
   - `textContent.styles` is keyed by `font.loadedName`, and `item.fontName` is that
     same key, so the mapping is direct rather than a lookup.
   - Embedded faces are registered as `new FontFace(font.loadedName, font.data, {})`,
-    awaited inside `page.render()`. `pdf.html` builds the text layer only after the
+    awaited inside `page.render()`. `pdf.mjs` builds the text layer only after the
     canvas render resolves, which is what makes the face present.
   - The name spaces are disjoint: embedded fonts are `g_d<n>_f<n>`, substituted system
     fonts `g_d<n>_s<n>`, failures `g_font_error`. That is what makes the

@@ -13,7 +13,7 @@ Every format you are likely to be sent:
 - Photos: JPG, PNG, WebP, HEIC, BMP, GIF, SVG, AVIF and more
 - Video: MP4, MKV, WebM, MOV and more
 - Audio: MP3, M4A, FLAC, WAV, OGG, Opus
-- Markdown, plain text, and source code
+- Markdown, web pages (.html), plain text, and source code
 - Zip archives (.zip)
 - 3D models (.stl)
 
@@ -32,7 +32,7 @@ Built for reading on a phone
 - Find in document: search inside PDF, Word, Excel, PowerPoint, Markdown, text and code, with match navigation
 - Select and copy text in a PDF, and read one with a screen reader
 - Open password protected PDFs by entering the password
-- Night mode for PDFs and Word documents: paper goes black and text goes white, colours keep their hue, and photographs are left exactly as they were printed
+- Night mode for PDFs, Word documents and spreadsheets: paper goes black and text goes white, colours keep their hue, and photographs are left exactly as they were printed
 - Deep zoom into large photos with tiled decoding, and correct rotation read from EXIF
 - Share the open file onward, save a copy of it, or jump to the folder it sits in
 - Material 3 design, dark mode, edge to edge

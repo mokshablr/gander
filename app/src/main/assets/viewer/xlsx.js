@@ -966,66 +966,6 @@ Sheet.prototype.mergeAt = function (r, c) {
   return null;
 };
 
-/* What a table gives a cell under [base], its own look, which wins wherever it gives anything */
-VwLooks.prototype.under = function (base, table) {
-  var key = base + "|" + table.key;
-  this.unders = this.unders || {};
-  if (this.unders[key] !== undefined) return this.unders[key];
-  var own = this.list[base] || {}, look = {};
-  for (var field in own) if (own.hasOwnProperty(field)) look[field] = own[field];
-  ["fill", "ink"].forEach(function (field) { if (!own[field] && table[field]) look[field] = table[field]; });
-  ["b", "i"].forEach(function (field) { if (!own[field] && table[field]) look[field] = true; });
-  var mine = own.borders || {}, theirs = table.borders;
-  look.borders = { l: mine.l || theirs.l, r: mine.r || theirs.r, t: mine.t || theirs.t, b: mine.b || theirs.b };
-  return (this.unders[key] = this.add(look));
-};
-
-/* [base] with what conditional formatting gives a cell over it, as a look of its own */
-VwLooks.prototype.mix = function (base, ruled) {
-  var key = base + "|" + [ruled.fill, ruled.ink, ruled.b, ruled.i, ruled.u, ruled.s].join(",");
-  this.mixes = this.mixes || {};
-  if (this.mixes[key] !== undefined) return this.mixes[key];
-  var look = {}, own = this.list[base] || {};
-  for (var field in own) if (own.hasOwnProperty(field)) look[field] = own[field];
-  ["fill", "ink", "b", "i", "u", "s"].forEach(function (field) {
-    if (ruled[field] !== undefined && ruled[field] !== null) look[field] = ruled[field];
-  });
-  return (this.mixes[key] = this.add(look));
-};
-
-/*
- * A data bar of a colour, as a class: the bar fading from it, as Excel's do, as long as the cell's
- * --vw-bar says, by day and turned over at night.
- */
-VwLooks.prototype.barClass = function (hex) {
-  this.bars = this.bars || {};
-  if (!this.bars[hex]) {
-    var name = this.bars[hex] = "vw-b" + hex;
-    var rule = function (from) {
-      return "background-image: linear-gradient(90deg, #" + from + ", #" + vwBlend(from, "FFFFFF", 0.8) + "); " +
-        "background-size: var(--vw-bar) calc(100% - 4px); background-repeat: no-repeat; background-position: 1px center";
-    };
-    var night = vwSheetNight(hex);
-    this.rules.push("#grid td." + name + " { " + rule(hex) + " }\nhtml.vw-night #grid td." +
-      name + " { background-image: linear-gradient(90deg, #" + night + ", #" + vwBlend(night, VW_SHEET_NIGHT_GROUND, 0.8) + ") }");
-  }
-  return this.bars[hex];
-};
-
-/*
- * A colour a number format gives its value, as a class: the colour by day, and turned over at night.
- * Doubled, so that it wins over the colour of the cell's font, as it does in Excel.
- */
-VwLooks.prototype.inkClass = function (hex) {
-  this.inks = this.inks || {};
-  if (!this.inks[hex]) {
-    var name = this.inks[hex] = "vw-k" + hex;
-    this.rules.push("#grid td." + name + "." + name + " { color: #" + hex + " }\n" +
-      "html.vw-night #grid td." + name + "." + name + " { color: #" + vwSheetNight(hex) + " }");
-  }
-  return this.inks[hex];
-};
-
 /*
  * Night mode, as the app has it: from the address when the sheet opens, and over the port when
  * the reader turns it on or off. Taken before the sheet is drawn, since the port can come first.

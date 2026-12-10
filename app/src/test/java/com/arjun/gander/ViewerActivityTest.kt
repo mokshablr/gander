@@ -468,6 +468,25 @@ class ViewerActivityTest {
         }
     }
 
+    /** The card has no document on it to search, turn over, print or size the text of. */
+    @Test
+    fun theCardOffersNothingThatWorksOnTheDocument() {
+        oldWebView()
+        val pdf = handingOver(false) { open("six-pages.pdf") }
+        assertThat(pdf.loadedUrl()).contains("&needs=125")
+        assertThat(
+            listOf(R.id.action_search, R.id.action_night_mode, R.id.action_print).filter { pdf.toolbarItem(it).isVisible }
+        ).isEmpty()
+
+        ShadowWebView.setCurrentWebViewPackage(PackageInfo().apply {
+            packageName = "com.google.android.webview"
+            versionName = "90.0.4430.210"
+        })
+        val markdown = open("notes.md")
+        assertThat(markdown.loadedUrl()).contains("&needs=93")
+        assertThat(markdown.toolbarItem(R.id.action_text_size).isVisible).isFalse()
+    }
+
     /** Where pdf.js runs there is no card, and a page asking for the simple view isn't heard. */
     @Test
     fun aPdfWherePdfJsRunsCantBeAskedIntoTheSimpleView() {
@@ -2572,6 +2591,38 @@ class ViewerActivityTest {
         assertThat(activity.findViewById<LinearProgressIndicator>(R.id.saveProgress).visibility)
             .isEqualTo(android.view.View.GONE)
         assertThat(ShadowToast.getTextOfLatestToast()).isEqualTo(context.getString(R.string.save_copy_done))
+    }
+
+    /**
+     * The copy's length is asked of a provider that has to fetch the file first off the main
+     * thread too, where it held the viewer still for the whole fetch. The bar spins until the
+     * length is known, then counts.
+     */
+    @Test
+    fun aProviderSlowToSayHowLongAFileIsDoesNotHoldTheViewerUpWhileSaving() {
+        val activity = open("six-pages.pdf").get()
+        val disk = DiskDocumentsProvider.install()
+        val bar = activity.findViewById<LinearProgressIndicator>(R.id.saveProgress)
+        FixtureProvider.gate = java.util.concurrent.CountDownLatch(1)
+        // Handed over in fifteen seconds whatever happens, so a save that waits for it on the
+        // main thread comes back late rather than never
+        Thread { Thread.sleep(15_000); FixtureProvider.gate.countDown() }.apply { isDaemon = true }.start()
+        try {
+            val started = System.nanoTime()
+            activity.copier.copy(FixtureProvider.uriFor(FixtureProvider.SLOW), disk.put("copy.pdf"))
+            val tookMs = (System.nanoTime() - started) / 1_000_000
+            assertWithMessage("the save waited for the provider on the main thread")
+                .that(tookMs).isLessThan(10_000L)
+            assertThat(bar.visibility).isEqualTo(android.view.View.VISIBLE)
+            assertThat(bar.isIndeterminate).isTrue()
+
+            FixtureProvider.gate.countDown()
+            waitForCopy(activity)
+            assertThat(disk.bytes("copy.pdf")).isEqualTo(Fixtures.bytes("six-pages.pdf"))
+            assertThat(bar.isIndeterminate).isFalse()
+        } finally {
+            FixtureProvider.gate.countDown()
+        }
     }
 
     /** Picked on the save screen, the open file is left as it is, and the reader is told why. */

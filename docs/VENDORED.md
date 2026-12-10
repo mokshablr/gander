@@ -28,7 +28,7 @@ commit.
 | `purify.min.js` | DOMPurify | 3.4.17 | Apache-2.0 or MPL-2.0 dual | https://github.com/cure53/DOMPurify |
 | `katex/katex.min.js`, `katex/katex.min.css` | KaTeX | 0.19.1 | MIT | https://github.com/KaTeX/KaTeX |
 | `katex/fonts/` (12 of 20 files) | KaTeX fonts | 0.19.1 | SIL OFL 1.1 | https://github.com/KaTeX/katex-fonts |
-| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with four changes (below) | MIT | https://github.com/meshesha/PPTXjs |
+| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with five changes (below) | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/divs2slides.js` | divs2slides (PPTXjs) | 1.3.2 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/filereader.js` | FileReader.js (PPTXjs bundle) | 0.99 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/jquery.min.js` | jQuery | 1.11.3 | MIT | https://github.com/jquery/jquery |
@@ -215,9 +215,9 @@ prints on two sheets, or if its footer moves in print.
 is not. `drawLrTbAcross` can go once a release reads `lrTb` as horizontal text; 0.4.1,
 which is upstream's c533f38 (21 September 2026), still reads it as vertical.
 
-## PPTXjs's four changes
+## PPTXjs's five changes
 
-`pptx/pptxjs.js` is upstream's 1.21.1 with four changes, all in `scripts/pptxjs.patch`, which
+`pptx/pptxjs.js` is upstream's 1.21.1 with five changes, all in `scripts/pptxjs.patch`, which
 `fetch-viewer-libs.sh` applies after each fetch, stopping if upstream's file has moved under
 it. Everything else is still put right from outside, in `pptx.js`, as the package opens.
 
@@ -250,6 +250,11 @@ its fields, such as a slide number, and put them back in the paragraph's order o
 paragraph had a line break, so a field came after the words that follow it: "Page 1 of 2" was
 drawn "Page  of 21". The runs and fields are now always put in order. `test_pptx.py` checks
 `slide-numbers.pptx`.
+
+The fifth, marked `Gander:`, is in `getFontType`. A run's font name goes into a quoted
+`style` attribute as the deck gives it, so a crafted name could close the attribute and add
+markup or styles of its own. The name now keeps only letters, digits, spaces, dots and
+dashes. `test_pptx.py` opens a deck whose font name tries it.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's
@@ -303,7 +308,7 @@ itself. That makes the Chromium floor a fact to check rather than a preference.
   the `.textLayer` block against the one in `pdf.html` on any upgrade.
 
 - **The text layer's font is a second contract, and it fails the same silent way.**
-  `pdf.html` rewrites `textContent.styles[key].fontFamily` to the PDF's own embedded
+  `pdf.mjs` rewrites `textContent.styles[key].fontFamily` to the PDF's own embedded
   face as the chunks stream past, so pdf.js measures each run in the typeface the page
   was set in rather than in a generic. Without it, `--scale-x` corrects a run's total
   width and leaves every character position inside it wrong, which is a search
@@ -312,7 +317,7 @@ itself. That makes the Chromium floor a fact to check rather than a preference.
   - `textContent.styles` is keyed by `font.loadedName`, and `item.fontName` is that
     same key, so the mapping is direct rather than a lookup.
   - Embedded faces are registered as `new FontFace(font.loadedName, font.data, {})`,
-    awaited inside `page.render()`. `pdf.html` builds the text layer only after the
+    awaited inside `page.render()`. `pdf.mjs` builds the text layer only after the
     canvas render resolves, which is what makes the face present.
   - The name spaces are disjoint: embedded fonts are `g_d<n>_f<n>`, substituted system
     fonts `g_d<n>_s<n>`, failures `g_font_error`. That is what makes the

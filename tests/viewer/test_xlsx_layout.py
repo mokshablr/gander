@@ -491,6 +491,20 @@ def test_a_merged_cell_tapped_is_selected_whole(viewer, page):
     assert page.evaluate(BAR).startswith("E14:G15")
 
 
+def test_the_arrow_keys_move_the_selection_and_escape_puts_it_down(viewer, page):
+    """For a phone with a keyboard. Row 4 and column B are hidden, so the keys step over them."""
+    opened(viewer, page)
+    tap(page, "C3")
+    page.wait_for_function(BAR)
+    page.keyboard.press("ArrowDown")
+    page.wait_for_function("() => (document.getElementById('cellbar').innerText || '').indexOf('C5') === 0")
+    page.keyboard.press("ArrowLeft")
+    page.wait_for_function("() => (document.getElementById('cellbar').innerText || '').indexOf('A5') === 0")
+    assert page.evaluate("() => vwCellAt('A5').classList.contains('vw-sel')")
+    page.keyboard.press("Escape")
+    page.wait_for_function("() => document.getElementById('cellbar').hidden")
+
+
 # Where a tap on a cell lands on text that runs on over it from another cell, and that cell
 RUN_ON = """(a) => {
   const td = vwCellAt(a);

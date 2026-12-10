@@ -413,15 +413,9 @@ var vwFind = (function () {
     }
   }
 
-  window.addEventListener("message", function (e) {
-    /* The only message these pages take is the one handing over the port. */
-    if (!e.ports || !e.ports.length || port) return;
-    port = e.ports[0];
-    port.onmessage = function (m) {
-      /* An error would reach window.onerror, which puts the error card over a document that is fine */
-      try { onCommand(String(m.data || "")); } catch (err) { report(); }
-    };
-    port.start();
+  vwOnCommand(onCommand, report);
+  vwOnAppPort(function () {
+    port = vwAppPort;
     try { if (window.vwPortReady) window.vwPortReady(); } catch (err) { /* the port still works */ }
   });
 

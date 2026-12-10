@@ -852,7 +852,11 @@ function docStyle(doc, istd) {
   if (!style || istd > 4095) {
     out = { pap: docNewPap(), chp: docNewChp(), heading: 0 };
   } else {
-    var base = style.base != null && style.base !== istd ? docStyle(doc, style.base) : { pap: docNewPap(), chp: docNewChp(), heading: 0 };
+    // A style whose bases lead back to it takes nothing from the one that closes the ring
+    var reading = styles.reading || (styles.reading = {});
+    reading[istd] = true;
+    var base = style.base != null && !reading[style.base] ? docStyle(doc, style.base) : { pap: docNewPap(), chp: docNewChp(), heading: 0 };
+    reading[istd] = false;
     out = { pap: docCopy(base.pap), chp: docCopy(base.chp), heading: style.heading || 0 };
     // The stylesheet's own default font, when the style names none of its own
     if (out.chp.ftc === 0 && doc.defaultFtc) out.chp.ftc = doc.defaultFtc;
@@ -958,6 +962,9 @@ function docLists(doc) {
 
   var lfoEntry = doc.at.lfo;
   if (!lfoEntry || lfoEntry.lcb < 4 || lfoEntry.fc + lfoEntry.lcb > b.length) return lists;
+  // Each override names its list by id: the last list with that id, looked up once
+  var byId = {};
+  for (i = 0; i < lists.lst.length; i++) byId[lists.lst[i].id] = lists.lst[i];
   var lfoCount = docU32(b, lfoEntry.fc);
   at = lfoEntry.fc + 4;
   for (i = 0; i < lfoCount && at + 16 <= b.length; i++) {
@@ -980,7 +987,7 @@ function docLists(doc) {
       }
       lfo.levels[ilvl] = over;
     }
-    for (var k = 0; k < lists.lst.length; k++) if (lists.lst[k].id === lfo.id) lfo.lst = lists.lst[k];
+    if (byId.hasOwnProperty(lfo.id)) lfo.lst = byId[lfo.id];
   }
   return lists;
 }

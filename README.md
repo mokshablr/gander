@@ -72,8 +72,8 @@ It cannot phone home because it does not even hold the INTERNET permission.
 | Books | EPUB `.epub`, without DRM | Gander's own reader, offline in a sandboxed WebView |
 | Spreadsheets | `.xlsx` `.xls` `.xlsm` `.xlsb` `.xltx` `.csv` `.ods` | SheetJS, offline |
 | Slides | PowerPoint `.pptx` `.ppsx` `.pptm` `.potx` | PPTXjs, offline |
-| Photos | JPG, PNG, WebP, HEIC/HEIF | Tiled deep-zoom image view, EXIF aware |
-| | GIF (animated), animated WebP and PNG, SVG, AVIF, ICO, BMP | WebView |
+| Photos | JPG, PNG, WebP, HEIC/HEIF, BMP | Tiled deep-zoom image view, EXIF aware |
+| | GIF (animated), animated WebP and PNG, SVG, AVIF, ICO | WebView |
 | Video | MP4, M4V, MOV, MKV, WebM, 3GP, AVI, FLV, MPEG-TS | Media3 ExoPlayer |
 | Audio | MP3, M4A, AAC, FLAC, WAV, OGG, Opus, AMR | Media3 ExoPlayer |
 | Markdown | `.md` rendered as formatted HTML, formulas included | marked + DOMPurify + KaTeX, offline |
@@ -183,8 +183,8 @@ bundled JS libraries load from app assets, the document streams from the content
 URI, and anything else gets an empty 404. No network stack is ever touched, and the app does
 not declare the INTERNET permission, so there is nothing to audit or trust.
 
-Folder browsing uses `ACTION_OPEN_DOCUMENT_TREE` grants. Note that Android itself
-refuses to grant the Downloads root to any app; grant Documents, DCIM or a
+Folder browsing uses `ACTION_OPEN_DOCUMENT_TREE` grants. Note that from Android 11,
+Android itself refuses to grant the Downloads root to any app; grant Documents, DCIM or a
 subfolder of Downloads instead.
 
 ## Build from source
@@ -262,5 +262,5 @@ report is worth more.
 
 [MIT](LICENSE), Copyright (c) 2026 [Arjun Maniyani](https://arjun.maniyani.com/).
 Vendored viewer libraries keep their own licenses, listed above; all are
-MIT/Apache/BSD and compatible. The full text of every one of them ships inside
+permissive (MIT, Apache, BSD, MPL, and OFL-1.1 for the KaTeX fonts). The full text of every one of them ships inside
 the app, in `app/src/main/assets/licences.md`, reachable from About.

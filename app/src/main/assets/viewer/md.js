@@ -8,7 +8,8 @@ if (!vwWebViewTooOld("Markdown files")) {
       marked.use(vwMath.extension);
       var html = marked.parse(txt, { gfm: true, breaks: false });
       var content = document.getElementById("content");
-      content.innerHTML = DOMPurify.sanitize(html);
+      DOMPurify.addHook("uponSanitizeAttribute", notAHook);
+      content.innerHTML = DOMPurify.sanitize(html, PURIFY);
       pointPicturesBeside(content);
       markToDos(content);
       // Code reads left to right in a document of any language, unless the code
@@ -23,6 +24,15 @@ if (!vwWebViewTooOld("Markdown files")) {
       });
     })
     .catch(function (e) { vwOpenFailed("Could not render this Markdown file", String(e)); });
+}
+
+/* The file's HTML shares the page with Gander's card and title bar, so it may not bring a
+   stylesheet. Nor may it name an element as one of Gander's own hooks, such as vwFindParts:
+   the browser answers that name with the element wherever the page has set none. Other ids
+   stay, since a link to a place in the file goes by them. */
+var PURIFY = { FORBID_TAGS: ["style"] };
+function notAHook(node, data) {
+  if ((data.attrName === "id" || data.attrName === "name") && /^vw/i.test(data.attrValue)) data.keepAttr = false;
 }
 
 /* GitHub shows one of a light and a dark logo, by these endings; md.html hides the other. The

@@ -98,40 +98,16 @@ function fixSymbolChars(root) {
 }
 
 /*
- * Scale the pages so the widest of them fills the screen, for the zoom in the stylesheet.
+ * Scales the pages so the widest fills the screen, for the zoom in the stylesheet. The widest
+ * rather than the first, so a document mixing portrait and landscape keeps every page whole and
+ * in proportion: its portrait pages go from 80.2% of the screen to 76.1%, and its landscape page
+ * from 103.7%, needing a sideways drag, to 98.5%. A document of one orientation goes from 83% to
+ * 98%.
  *
- * The widest and not the first: a document can mix portrait and landscape sections, and
- * sizing off page one would push a landscape page past the layout width, widen the
- * viewport for the whole document, and shrink every portrait page to pay for it. Taking
- * the widest means nothing overflows and the pages keep their real proportions to each
- * other, which is the point of drawing them as paper at all.
- *
- * That is a trade, and only for a document that mixes the two. Measured on such a one:
- * its portrait pages go from 80.2% of the screen to 76.1%, while its landscape page goes
- * from 103.7%, which is to say wider than the screen and needing a sideways drag to read,
- * to 98.5% and whole. A document of one orientation, which is nearly all of them, only
- * gains: 83% to 98%.
- *
- * The ratio is reset to 1 before measuring rather than divided out of the last one,
- * because a zoomed element reports its zoomed width and two roundings of that would
- * drift. Writing the property forces the recalculation that the read below needs.
- *
- * That reset is doing a second job, and it is the reason not to optimise it away. Whether
- * getBoundingClientRect reports a zoomed element's box with the zoom in it changed when
- * zoom was standardised, around Chromium 128: WebView 152 includes it and WebView 103,
- * checked on an emulator, does not. Measuring at 1 means this never has to know which,
- * because at 1 the two agree. The rendering is right on both; it is only the reading back
- * that differs, which is worth knowing before believing a rect on an older engine.
- *
- * A page already wider than the screen, which a landscape one is, comes out under 1 and
- * is shrunk to fit. That is the same size it reaches today by overflowing and making the
- * WebView zoom out to fit it, and it costs the document nothing, but it keeps the layout
- * viewport at 980 where the overflow route moves it.
- *
- * Not re-run on rotation, where vwFitHeight is. The width this divides by is the WebView's
- * own layout width, which is 980 in both orientations because there is no viewport meta
- * for the turn to reinterpret, so the ratio a rotation would arrive at is the one already
- * set. Checked on the phone: 1.181 in portrait and in landscape.
+ * The zoom is reset to 1 before measuring, because two roundings of a zoomed width would drift,
+ * and because engines disagree on whether getBoundingClientRect includes zoom (WebView 152 does,
+ * 103 does not) but agree at 1. Not re-run on rotation: with no viewport meta the layout width
+ * is 980 CSS px either way.
  */
 function fitPageWidth() {
   var wrap = document.querySelector(".docx-wrapper");

@@ -422,12 +422,9 @@
     });
   }
 
-  window.addEventListener("message", function (e) {
-    /* The only message this page gets is the one handing it the port. Anything else isn't ours. */
-    if (!e.ports || !e.ports.length || port) return;
-    port = e.ports[0];
-    port.onmessage = function (m) { onCommand(String(m.data || "")); };
-    port.start();
+  vwOnCommand(onCommand);
+  vwOnAppPort(function () {
+    port = vwAppPort;
     reportPage();
   });
 

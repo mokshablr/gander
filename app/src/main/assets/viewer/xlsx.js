@@ -8,22 +8,11 @@
  */
 
 /*
- * Issue #37. Given bytes, SheetJS reads a text file as Latin-1 unless it starts with a UTF-8
- * byte order mark, and a CSV saved as UTF-8 seldom has one, so Флаг came out as Ð¤Ð»Ð°Ð³. A file
- * that is valid UTF-8 goes in already decoded. Anything else goes in as bytes, as it always did:
- * every binary workbook, a UTF-16 file, which SheetJS knows by its mark, and a Latin-1 one.
- *
- * Strict, and both halves of that matter. Decoded leniently, a Latin-1 file reaches SheetJS with
- * its accents turned to U+FFFD, and an .xlsx reaches it as text, which it never finished reading.
- * SheetJS's own codepage: 65001 was no better: it read "Café,Zürich" as "Caf鬚𲩣h".
- *
- * dense has SheetJS keep a sheet's cells in an array for each row rather than in one object keyed
- * by address. Read in a fresh page in Chromium 151 on a Mac, a workbook of 100,000 rows by ten
- * columns took 1.6 to 1.9 s this way and 2.1 to 2.8 s the other; at 10,000 rows the two were level.
- *
- * SheetJS keeps the file's parts (bookFiles), for xlsx-styles.js to read the cells' looks from, their
- * number formats among them. SheetJS can keep each cell's own (cellNF), which cost 26 MB on a sheet of
- * a million cells; a format is the same for every cell of a look.
+ * SheetJS reads text as Latin-1 unless it starts with a UTF-8 byte order mark, so a file that is
+ * valid UTF-8 goes in decoded (issue #37) and anything else goes in as bytes. dense keeps each
+ * row's cells in an array, faster past 10,000 rows; bookFiles keeps the parts xlsx-styles.js
+ * reads the looks from; nodim ignores the size a file declares, which a crafted one can make
+ * the largest Excel allows, and measures the cells there are.
  */
 function readWorkbook(bytes) {
   var text = null;
@@ -33,29 +22,22 @@ function readWorkbook(bytes) {
     // Not UTF-8
   }
   return text === null
-    ? XLSX.read(bytes, { type: "array", cellDates: true, dense: true, bookFiles: true })
-    : XLSX.read(text, { type: "string", cellDates: true, dense: true });
+    ? XLSX.read(bytes, { type: "array", cellDates: true, dense: true, bookFiles: true, nodim: true })
+    : XLSX.read(text, { type: "string", cellDates: true, dense: true, nodim: true });
 }
 
 /*
- * A large sheet is drawn a piece at a time.
- *
- * Drawn whole, a sheet is one table, and the WebView lays out every cell of it before it shows
- * any. In Chromium 151 on a Mac a sheet of 100,000 rows by ten columns took 17 s to appear, and a
- * minute with the processor slowed four times, about a mid-range phone, with the page frozen all
- * the while. Nor can rows go into that one table a few at a time: each addition has the whole
- * table laid out again, which took seconds once it was 20,000 rows long.
- *
- * So a sheet's rows are cut into pieces of about PIECE_CELLS cells. The first is drawn at once.
- * Each of the others stands as an empty block of its height until the reader scrolls to within a
- * screen of it, so the page is as long as the sheet from the start. Every column is as wide as the
- * file makes it, so the pieces line up by themselves. A merged range is never cut.
+ * A large sheet is drawn a piece of about PIECE_CELLS cells at a time, since one table of
+ * 100,000 rows took 17 s to appear. Pieces past the first stand as empty blocks of their height
+ * until they come within a screen. A piece grows to hold a merged range begun in it, up to
+ * PIECE_ROWS_MERGED rows; a taller one goes on in the next piece, its text in its first part.
  */
 var PIECE_CELLS = 5000;
 
 /* Rows in a piece, whatever the width of the sheet */
 var PIECE_ROWS_MIN = 20;
 var PIECE_ROWS_MAX = 500;
+var PIECE_ROWS_MERGED = 4 * PIECE_ROWS_MAX;
 
 /* The column letters' row, in px, and the row numbers' column at its narrowest and per digit */
 var HEAD_HEIGHT = 20;
@@ -95,19 +77,9 @@ var MERGE_REACH = 200;
 var FIT_CELLS = 20000;
 
 /*
- * The zoom, in times Excel's 100%, where a px of the sheet is a dp on the phone. A sheet opens at
- * that, times the phone's own text size, which is about Excel's on a phone; it used to open fitted
- * to 980 px, the WebView's default width, at about 0.42, where 11 point text came out under 6 dp
- * and could not be read without zooming.
- *
- * The page zooms itself rather than letting the WebView zoom it. A pinch in the WebView magnifies
- * the screen, and a row or column held on screen with position: sticky is held to the part of the
- * page the screen showed before the pinch, which moves out of sight as the reader scrolls. Zoomed
- * here, by CSS zoom, the sheet is laid out again at the new size, and the headings, frozen panes,
- * tabs and the cell's bar stay where they belong at every size. While the fingers move the sheet is
- * scaled as a picture, which is cheap, and laid out at the end; content-visibility keeps that to
- * the pieces on screen: measured on a Mac with the processor slowed four times, 0.2 s for a sheet
- * of 8,000 rows, against 5 to 6 s with every piece laid out.
+ * The zoom, in times Excel's 100%, opening at the phone's text size. The page zooms itself with
+ * CSS zoom, because a WebView pinch leaves sticky rows and columns behind as the reader scrolls.
+ * While the fingers move, the sheet is scaled as a picture and laid out at the end.
  */
 var ZOOM_LEAST = 0.25;
 var ZOOM_MOST = 4;
@@ -411,15 +383,16 @@ Sheet.prototype.cut = function () {
   var pieces = [];
   for (var i = 0; i < n;) {
     var end = Math.min(i + step, n) - 1;
-    // Stretched to the foot of every merge begun in it
+    var most = Math.min(i + PIECE_ROWS_MERGED, n) - 1;
+    // Stretched to the foot of every merge in it, as far as most
     for (var grew = true; grew;) {
       grew = false;
       for (var k = i; k <= end; k++) {
         var list = this.rowMerges[body[k]];
         if (!list) continue;
         for (var q = 0; q < list.length; q++) {
-          if (list[q].e.r > body[end] && end < n - 1) {
-            end = Math.min(firstAtLeast(body, list[q].e.r + 1), n) - 1;
+          if (list[q].e.r > body[end] && end < most) {
+            end = Math.min(firstAtLeast(body, list[q].e.r + 1) - 1, most);
             grew = true;
           }
         }
@@ -768,12 +741,37 @@ Sheet.prototype.contentHtml = function (d, wrap) {
   var cell = d.cell;
   if (!cell || !d.text) return "";
   var rich = !d.cut && cell.h && cell.h.length <= CELL_MOST_CHARS * 2 && /<span|<b>|<i>|<u>|<s>/.test(cell.h);
-  var html = rich ? String(cell.h) : escapeHtml(d.text);
+  var html = rich ? richHtml(String(cell.h)) : escapeHtml(d.text);
   html = wrap ? html.replace(/\n/g, "<br>") : html.replace(/<br\s*\/?>/gi, " ").replace(/\s*\n\s*/g, " ");
   var target = cell.l && cell.l.Target;
   if (target && String(target).charAt(0) !== "#") html = '<a href="' + escapeHtml(target) + '">' + html + "</a>";
   return html;
 };
+
+/* SheetJS's HTML for formatted runs, rebuilt from the tags it writes. It writes a run's text
+   unescaped and its size into a style attribute as the file gives it, so the HTML is read in an
+   inert template and only these tags, an underline and a size that is a number come out. */
+var RICH_TAGS = { SPAN: 1, B: 1, I: 1, U: 1, S: 1, SUP: 1, SUB: 1 };
+function richHtml(h) {
+  var box = document.createElement("template");
+  box.innerHTML = h;
+  return (function rebuild(node) {
+    var html = "";
+    for (var c = node.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType !== 1) html += c.nodeType === 3 ? escapeHtml(c.data) : "";
+      else if (c.tagName === "BR") html += "<br>";
+      else if (!RICH_TAGS[c.tagName]) html += escapeHtml(c.textContent);
+      else {
+        var tag = c.tagName.toLowerCase(), style = "", css = c.getAttribute("style") || "";
+        var size = /(?:^|;)\s*font-size:\s*(\d+(?:\.\d+)?)pt\s*;/.exec(css);
+        if (size && +size[1] > 0 && +size[1] <= 409) style += "font-size:" + +size[1] + "pt;";
+        if (/(?:^|;)\s*text-decoration:\s*underline\s*;/.test(css)) style += "text-decoration:underline;";
+        html += "<" + tag + (style ? ' style="' + style + '"' : "") + ">" + rebuild(c) + "</" + tag + ">";
+      }
+    }
+    return html;
+  })(box.content);
+}
 
 /* A cell's text in a box as wide as the cells it runs over, cut off at their edges */
 Sheet.prototype.spillHtml = function (d, content) {
@@ -944,7 +942,8 @@ Sheet.prototype.artBlock = function () {
       el.appendChild(name);
       el.appendChild(why);
     }
-    el.style.insetInlineStart = left + "px";
+    // Not inset-inline-start, which Chromium has only from 87, and the sheet has no floor
+    el.style[self.style.rtl ? "right" : "left"] = left + "px";
     el.style.top = top + "px";
     el.style.width = width + "px";
     el.style.height = height + "px";
@@ -965,66 +964,6 @@ Sheet.prototype.mergeAt = function (r, c) {
   if (!list) return null;
   for (var q = 0; q < list.length; q++) if (c >= list[q].s.c && c <= list[q].e.c) return list[q];
   return null;
-};
-
-/* What a table gives a cell under [base], its own look, which wins wherever it gives anything */
-VwLooks.prototype.under = function (base, table) {
-  var key = base + "|" + table.key;
-  this.unders = this.unders || {};
-  if (this.unders[key] !== undefined) return this.unders[key];
-  var own = this.list[base] || {}, look = {};
-  for (var field in own) if (own.hasOwnProperty(field)) look[field] = own[field];
-  ["fill", "ink"].forEach(function (field) { if (!own[field] && table[field]) look[field] = table[field]; });
-  ["b", "i"].forEach(function (field) { if (!own[field] && table[field]) look[field] = true; });
-  var mine = own.borders || {}, theirs = table.borders;
-  look.borders = { l: mine.l || theirs.l, r: mine.r || theirs.r, t: mine.t || theirs.t, b: mine.b || theirs.b };
-  return (this.unders[key] = this.add(look));
-};
-
-/* [base] with what conditional formatting gives a cell over it, as a look of its own */
-VwLooks.prototype.mix = function (base, ruled) {
-  var key = base + "|" + [ruled.fill, ruled.ink, ruled.b, ruled.i, ruled.u, ruled.s].join(",");
-  this.mixes = this.mixes || {};
-  if (this.mixes[key] !== undefined) return this.mixes[key];
-  var look = {}, own = this.list[base] || {};
-  for (var field in own) if (own.hasOwnProperty(field)) look[field] = own[field];
-  ["fill", "ink", "b", "i", "u", "s"].forEach(function (field) {
-    if (ruled[field] !== undefined && ruled[field] !== null) look[field] = ruled[field];
-  });
-  return (this.mixes[key] = this.add(look));
-};
-
-/*
- * A data bar of a colour, as a class: the bar fading from it, as Excel's do, as long as the cell's
- * --vw-bar says, by day and turned over at night.
- */
-VwLooks.prototype.barClass = function (hex) {
-  this.bars = this.bars || {};
-  if (!this.bars[hex]) {
-    var name = this.bars[hex] = "vw-b" + hex;
-    var rule = function (from) {
-      return "background-image: linear-gradient(90deg, #" + from + ", #" + vwBlend(from, "FFFFFF", 0.8) + "); " +
-        "background-size: var(--vw-bar) calc(100% - 4px); background-repeat: no-repeat; background-position: 1px center";
-    };
-    var night = vwSheetNight(hex);
-    this.rules.push("#grid td." + name + " { " + rule(hex) + " }\nhtml.vw-night #grid td." +
-      name + " { background-image: linear-gradient(90deg, #" + night + ", #" + vwBlend(night, VW_SHEET_NIGHT_GROUND, 0.8) + ") }");
-  }
-  return this.bars[hex];
-};
-
-/*
- * A colour a number format gives its value, as a class: the colour by day, and turned over at night.
- * Doubled, so that it wins over the colour of the cell's font, as it does in Excel.
- */
-VwLooks.prototype.inkClass = function (hex) {
-  this.inks = this.inks || {};
-  if (!this.inks[hex]) {
-    var name = this.inks[hex] = "vw-k" + hex;
-    this.rules.push("#grid td." + name + "." + name + " { color: #" + hex + " }\n" +
-      "html.vw-night #grid td." + name + "." + name + " { color: #" + vwSheetNight(hex) + " }");
-  }
-  return this.inks[hex];
 };
 
 /*
@@ -1087,7 +1026,6 @@ vwFetchDoc("buffer")
     var zoom = phone;
 
     var current = null;
-    var selected = null;
 
     function setZoom(z) {
       zoom = Math.min(ZOOM_MOST, Math.max(ZOOM_LEAST, z));
@@ -1217,7 +1155,8 @@ vwFetchDoc("buffer")
         if (watcher) watcher.unobserve(piece.stand);
         grid.replaceChild(block, piece.stand);
         watchLevel(block);
-        if (selected && selected.sheet === sheet) mark(true);
+        var picked = cells.selected();
+        if (picked && picked.sheet === sheet) cells.mark(true);
       }
       return block;
     }
@@ -1256,8 +1195,9 @@ vwFetchDoc("buffer")
 
     function show(sheet) {
       if (current === sheet) return;
-      clearSelection();
+      cells.clearSelection();
       current = sheet;
+      cells.showing(sheet);
       shows++;
       sheet.lay(room());
       if (watcher) watcher.disconnect();
@@ -1321,423 +1261,31 @@ vwFetchDoc("buffer")
     // A CSV has the one sheet, named after nothing in the file
     tabs.hidden = csv && shown.length < 2;
     setZoom(zoom);
+    /* The cell tapped, and the bar that shows it: see xlsx-cells.js */
+    var cells = vwSheetCells(grid, bar, {
+      zoom: function () { return zoom; },
+      probe: probe,
+      bottomRoom: bottomRoom,
+      place: place,
+      zoomedAt: function () { return zoomer.zoomedAt(); }
+    });
+
     show(opening);
 
     /* ---------------------------------------------------------------------------------------
-     * A cell tapped, and the bar that shows it
+     * Zoom: see ZOOM_LEAST, and xlsx-zoom.js
      * ------------------------------------------------------------------------------------- */
 
-    /*
-     * The cell a tapped element is in, as the sheet's row and column, or null. Given [x], where on
-     * the screen the tap was: text that runs on over the empty cells beside its own is drawn inside
-     * its own cell's td, and the cell under the finger is the one meant, as in Excel.
-     */
-    function cellOf(target, x) {
-      var td = target && target.closest ? target.closest("td") : null;
-      if (!td || !grid.contains(td)) return null;
-      if (x !== undefined && target.closest(".vw-sp")) td = cellAcross(td.parentNode, x) || td;
-      var tr = td.parentNode, table = tr.parentNode.closest ? tr.parentNode.closest("table") : null;
-      var block = table && table.parentNode;
-      if (!block || !current) return null;
-      var r = +tr.getAttribute("data-r");
-      var left = table.classList.contains("vw-tl");
-      var rows = block.vwPiece !== undefined ? current.pieces[block.vwPiece].rows : current.heads;
-      var index = td.cellIndex - (left && current.showHeads ? 1 : 0);
-      var c = current.columnAt(r, left ? current.lefts : current.rights, rows, index);
-      if (c < 0) return null;
-      var merge = current.mergeAt(r, c);
-      return merge ? { r: merge.top, c: merge.left, merge: merge } : { r: r, c: c, merge: null };
-    }
-    /* The td of row [tr] at [x] across the screen, or null */
-    function cellAcross(tr, x) {
-      // A box inside CSS zoom reads in the zoom's own px before Chromium 128, and in the page's since: see seen()
-      var at = x * (probe.getBoundingClientRect().height / 100 || 1) / zoom;
-      for (var i = 0; i < tr.cells.length; i++) {
-        var box = tr.cells[i].getBoundingClientRect();
-        if (tr.cells[i].tagName === "TD" && at >= box.left && at < box.right) return tr.cells[i];
-      }
-      return null;
-    }
-    window.vwCellOf = function (td) {
-      var at = cellOf(td);
-      return at ? columnName(at.c) + (at.r + 1) : null;
-    };
-
-    /* The block on the page holding row [r], the head or a piece, with that block's rows; or null */
-    function blockOf(r) {
-      if (current.head && current.heads.indexOf(r) >= 0) return [current.head, current.heads];
-      var i = firstAtLeast(current.body, r);
-      if (current.body[i] !== r) return null;
-      for (var k = 0; k < current.pieces.length; k++) {
-        var p = current.pieces[k];
-        if (i >= p.from && i <= p.to) return p.block && p.block.parentNode === grid ? [p.block, p.rows] : null;
-      }
-      return null;
-    }
-
-    /* The td drawing a cell of the sheet on the page, or null where its piece is not drawn */
-    function tdOf(r, c) {
-      var found = blockOf(r);
-      if (!found) return null;
-      var left = current.lefts.indexOf(c) >= 0;
-      var table = left ? found[0].vwLeft : found[0].vwRight;
-      var tr = table && table.querySelector('tr[data-r="' + r + '"]');
-      if (!tr) return null;
-      var cells = current.cellsOf(r, left ? current.lefts : current.rights, found[1]);
-      for (var k = 0; k < cells.length; k++) {
-        if (cells[k][0] === c) return tr.cells[k + (left && current.showHeads ? 1 : 0)] || null;
-      }
-      return null;
-    }
-    window.vwCellAt = function (address) {
-      var a = XLSX.utils.decode_cell(address);
-      return tdOf(a.r, a.c);
-    };
-
-    /* The selected cell's outline, and its letters and number lit, on the page as it is now */
-    var marked = [];
-
-    function mark(on) {
-      for (var i = 0; i < marked.length; i++) marked[i].classList.remove("vw-sel", "vw-lit");
-      marked = [];
-      if (!on || !selected) return;
-      var td = tdOf(selected.r, selected.c);
-      if (td) marked.push(td);
-      var lastC = selected.merge ? selected.merge.e.c : selected.c;
-      var lastR = selected.merge ? selected.merge.e.r : selected.r;
-      if (current.head) {
-        var letters = current.head.querySelectorAll(".vw-ch");
-        for (var k = 0; k < letters.length; k++) {
-          var c = XLSX.utils.decode_col(letters[k].getAttribute("data-n"));
-          if (c >= selected.c && c <= lastC) marked.push(letters[k]);
-        }
-      }
-      for (var r = selected.r; r <= lastR && r <= current.lastRow; r++) {
-        var th = rowHeadOf(r);
-        if (th) marked.push(th);
-      }
-      for (var j = 0; j < marked.length; j++) marked[j].classList.add(j === 0 && td ? "vw-sel" : "vw-lit");
-    }
-
-    /* The row number beside row [r], where it is drawn */
-    function rowHeadOf(r) {
-      var found = blockOf(r);
-      var table = found && found[0].vwLeft;
-      var tr = table && table.querySelector('tr[data-r="' + r + '"]');
-      return tr && tr.cells[0] && tr.cells[0].classList.contains("vw-rh") ? tr.cells[0] : null;
-    }
-
-    function select(at) {
-      if (selected) mark(false);
-      selected = { sheet: current, r: at.r, c: at.c, merge: at.merge };
-      mark(true);
-      fillBar();
-      vwFind.post("cover 1");
-    }
-
-    function clearSelection() {
-      if (!selected) return;
-      mark(false);
-      selected = null;
-      bar.hidden = true;
-      bottomRoom();
-      vwFind.post("cover 0");
-    }
-
-    /* Back while a cell is selected puts the selection down first, as the app asks: see PortMessage.Covered */
-    window.vwPageCommand = function (msg) {
-      if (msg === "x") clearSelection();
-      else vwSheetCommand(msg);
-    };
-
-    var addressEl = bar.querySelector(".vw-cb-address");
-    var valueEl = bar.querySelector(".vw-cb-value");
-    var moreEl = bar.querySelector(".vw-cb-more");
-
-    function line(cls, label, text) {
-      var div = document.createElement("div");
-      div.className = cls;
-      if (label) {
-        var b = document.createElement("span");
-        b.className = "vw-cb-label";
-        b.textContent = label;
-        div.appendChild(b);
-      }
-      div.appendChild(document.createTextNode(text));
-      return div;
-    }
-
-    /* Where a selection's value is: a merge's first cell, which may be in a hidden row or column */
-    function home(at) {
-      return at.merge ? { r: at.merge.s.r, c: at.merge.s.c } : at;
-    }
-
-    function fillBar() {
-      var sheet = current, at = selected, first = home(at);
-      var cell = sheet.cell(first.r, first.c);
-      var address = columnName(first.c) + (first.r + 1);
-      if (at.merge) address += ":" + columnName(at.merge.e.c) + (at.merge.e.r + 1);
-      addressEl.textContent = address;
-      var text = sheet.text(cell);
-      valueEl.textContent = text;
-      valueEl.classList.toggle("vw-cb-none", !text);
-      if (!text) valueEl.textContent = "Empty";
-      moreEl.textContent = "";
-      if (cell && cell.f) moreEl.appendChild(line("vw-cb-formula", "", "=" + cell.f));
-      else if (cell && (cell.t === "n" || cell.t === "d") && cell.v !== undefined) {
-        // What the number is, where its format shows less of it, as Excel's formula bar does
-        var raw = cell.t === "d" && cell.v instanceof Date ? dateValue(cell.v) : String(cell.v);
-        if (raw !== text) moreEl.appendChild(line("vw-cb-raw", "", raw));
-      }
-      if (cell && cell.l && cell.l.Target) moreEl.appendChild(line("vw-cb-link", "Link ", String(cell.l.Target)));
-      if (cell && cell.c) {
-        cell.c.forEach(function (note) {
-          var who = note.a && note.a !== "sheetjsghost" ? note.a + ": " : "";
-          moreEl.appendChild(line("vw-cb-note", note.T ? "Comment " : "Note ", who + (note.t || "")));
-        });
-      }
-      bar.hidden = false;
-      bottomRoom();
-    }
-
-    bar.querySelector(".vw-cb-close").onclick = clearSelection;
-    bar.querySelector(".vw-cb-copy").onclick = function () {
-      if (!selected) return;
-      var text = current.text(current.cell(home(selected).r, home(selected).c));
-      var area = document.createElement("textarea");
-      area.value = text;
-      area.setAttribute("readonly", "");
-      area.className = "vw-copy";
-      document.body.appendChild(area);
-      area.select();
-      var ok = false;
-      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-      document.body.removeChild(area);
-      if (!ok && navigator.clipboard) navigator.clipboard.writeText(text).catch(function () {});
-      var button = this;
-      button.classList.add("vw-done");
-      setTimeout(function () { button.classList.remove("vw-done"); }, 1200);
-    };
-
-    /*
-     * Where across the screen a click's finger was, or undefined. A click no finger made, as
-     * TalkBack's double tap or another accessibility click makes, carries 0 or the middle of what it
-     * clicked, so only a click just after a pointer let go at about its place has a place to trust.
-     */
-    var lastUp = null;
-    document.addEventListener("pointerup", function (e) {
-      lastUp = { x: e.clientX, y: e.clientY, t: Date.now() };
-    }, true);
-    function fingerX(e) {
-      var near = lastUp && Date.now() - lastUp.t < CLICK_AFTER_UP_MS &&
-        Math.abs(e.clientX - lastUp.x) + Math.abs(e.clientY - lastUp.y) < CLICK_AFTER_UP_SLOP;
-      return near ? e.clientX : undefined;
-    }
-
-    grid.addEventListener("click", function (e) {
-      // A tap on a cell's link picks the cell, whose bar then shows the link's address
-      var link = e.target.closest && e.target.closest("a");
-      if (link) e.preventDefault();
-      // The second tap of a double tap, which zoomed: see putBack
-      if (Date.now() - zoomedAt < DOUBLE_TAP_GAP_MS) return;
-      var at = cellOf(e.target, fingerX(e));
-      if (!at) return;
-      if (selected && selected.r === at.r && selected.c === at.c) return;
-      select(at);
+    var zoomer = vwSheetZoomer(sheetDiv, {
+      zoom: function () { return zoom; },
+      setZoom: setZoom,
+      phone: phone,
+      rtl: function () { return !!(current && current.style.rtl); },
+      fullWidth: function () { return current ? current.fullWidth : 0; },
+      selected: cells.selected,
+      putBack: cells.putBack
     });
-
-    /* Keys, for a phone with a keyboard: the arrows move the selection, Escape puts it down */
-    document.addEventListener("keydown", function (e) {
-      if (!selected || e.altKey || e.ctrlKey || e.metaKey) return;
-      if (e.key === "Escape") { clearSelection(); return; }
-      var step = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
-      if (!step) return;
-      if (current.style.rtl) step[1] = -step[1];
-      var r = selected.r, c = selected.c;
-      if (step[0]) {
-        var ri = firstAtLeast(current.rows, (step[0] > 0 && selected.merge ? selected.merge.e.r : r)) + step[0];
-        if (ri < 0 || ri >= current.rows.length) return;
-        r = current.rows[ri];
-      } else {
-        var ci = firstAtLeast(current.cols, (step[1] > 0 && selected.merge ? selected.merge.e.c : c)) + step[1];
-        if (ci < 0 || ci >= current.cols.length) return;
-        c = current.cols[ci];
-      }
-      e.preventDefault();
-      var merge = current.mergeAt(r, c);
-      var at = merge ? { r: merge.top, c: merge.left, merge: merge } : { r: r, c: c, merge: null };
-      var body = current.body, i = firstAtLeast(body, at.r);
-      for (var k = 0; k < current.pieces.length; k++) {
-        if (i >= current.pieces[k].from && i <= current.pieces[k].to) place(k);
-      }
-      select(at);
-      var td = tdOf(at.r, at.c);
-      if (td) td.scrollIntoView({ block: "nearest", inline: "nearest" });
-    });
-
-    /* ---------------------------------------------------------------------------------------
-     * Zoom: see ZOOM_LEAST
-     * ------------------------------------------------------------------------------------- */
-
-    /* The sheet's own px under a point on the screen, at the zoom it is drawn at */
-    function under(x, y) {
-      var box = sheetDiv.getBoundingClientRect(), left = gridLeft(box);
-      return { x: (x - left) / zoom, y: (y - box.top) / zoom, box: box };
-    }
-
-    /* Where the grid starts across the screen: a sheet right to left is set at the page's right, so a
-       grid narrower than the screen, zoomed out, starts past the sheet's left edge */
-    function gridLeft(box) {
-      return box.left + (current && current.style.rtl ? Math.max(0, box.width - current.fullWidth * zoom) : 0);
-    }
-
-    /* The sheet laid out at [z], with the place [at] (from under()) where the finger is, at [x, y] */
-    function settle(z, at, x, y) {
-      sheetDiv.style.transform = "";
-      sheetDiv.style.transformOrigin = "";
-      sheetDiv.classList.remove("vw-moving");
-      setZoom(z);
-      var box = sheetDiv.getBoundingClientRect();
-      window.scrollBy(gridLeft(box) + at.x * zoom - x, box.top + at.y * zoom - y);
-    }
-
-    var gesture = null;
-
-    function distance(a, b) {
-      return Math.sqrt((a.clientX - b.clientX) * (a.clientX - b.clientX) + (a.clientY - b.clientY) * (a.clientY - b.clientY));
-    }
-
-    function startPinch(e) {
-      finishAnimation();
-      var a = e.touches[0], b = e.touches[1];
-      var x = (a.clientX + b.clientX) / 2, y = (a.clientY + b.clientY) / 2;
-      var at = under(x, y);
-      gesture = {
-        apart: Math.max(1, distance(a, b)), from: zoom, to: zoom, at: at, x0: x, y0: y, x: x, y: y,
-        sx: window.scrollX, sy: window.scrollY
-      };
-      sheetDiv.style.transformOrigin = (x - at.box.left) + "px " + (y - at.box.top) + "px";
-      sheetDiv.classList.add("vw-moving");
-    }
-
-    function movePinch(e) {
-      var a = e.touches[0], b = e.touches[1], g = gesture;
-      g.x = (a.clientX + b.clientX) / 2;
-      g.y = (a.clientY + b.clientY) / 2;
-      g.to = Math.min(ZOOM_MOST, Math.max(ZOOM_LEAST, g.from * distance(a, b) / g.apart));
-      // The WebView may pan the page with the fingers as well, which the picture must not count twice
-      var tx = g.x - g.x0 + window.scrollX - g.sx, ty = g.y - g.y0 + window.scrollY - g.sy;
-      sheetDiv.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + g.to / g.from + ")";
-    }
-
-    function endPinch() {
-      var g = gesture;
-      gesture = null;
-      settle(g.to, g.at, g.x, g.y);
-    }
-
-    var tap = null, lastTap = null, zoomedAt = 0;
-
-    /*
-     * A double tap is for zooming, so the cell its first tap selected goes back to what was selected
-     * before. The first tap selects at once rather than waiting to see whether a second follows,
-     * which would make every tap slow.
-     */
-    function putBack(was) {
-      if (!was || was.sheet !== current) clearSelection();
-      else if (!selected || selected.r !== was.r || selected.c !== was.c) select(was);
-    }
-
-    document.addEventListener("touchstart", function (e) {
-      if (e.touches.length === 2) {
-        tap = lastTap = null;
-        startPinch(e);
-      } else if (e.touches.length === 1 && !gesture && sheetDiv.contains(e.target)) {
-        finishAnimation();
-        tap = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
-      } else {
-        // Only taps on the sheet make a double tap: two on a tab or on Copy are two taps there
-        tap = lastTap = null;
-      }
-    }, { passive: true });
-
-    document.addEventListener("touchmove", function (e) {
-      if (gesture && e.touches.length === 2) movePinch(e);
-      else if (tap && e.touches.length === 1 &&
-        Math.abs(e.touches[0].clientX - tap.x) + Math.abs(e.touches[0].clientY - tap.y) > TAP_SLOP) tap = null;
-    }, { passive: true });
-
-    function touchEnded(e) {
-      if (gesture && e.touches.length < 2) {
-        endPinch();
-        return;
-      }
-      if (!tap || e.touches.length) return;
-      var now = Date.now();
-      if (now - tap.t > DOUBLE_TAP_GAP_MS) { tap = null; return; }
-      if (lastTap && now - lastTap.t < DOUBLE_TAP_GAP_MS &&
-        Math.abs(tap.x - lastTap.x) + Math.abs(tap.y - lastTap.y) < DOUBLE_TAP_SLOP) {
-        putBack(lastTap.was);
-        lastTap = null;
-        zoomedAt = now;
-        doubleTap(tap.x, tap.y);
-      } else {
-        // What was selected before this tap's click, which comes after its touchend
-        lastTap = { x: tap.x, y: tap.y, t: now, was: selected };
-      }
-      tap = null;
-    }
-    document.addEventListener("touchend", touchEnded, { passive: true });
-    document.addEventListener("touchcancel", function (e) {
-      tap = lastTap = null;
-      if (gesture && e.touches.length < 2) endPinch();
-    }, { passive: true });
-
-    // Only a finger's double tap zooms: a mouse's double click selects a word, as anywhere else
-    var animation = null;
-
-    function finishAnimation() {
-      if (!animation) return;
-      var a = animation;
-      animation = null;
-      cancelAnimationFrame(a.frame);
-      settle(a.to, a.at, a.x, a.y);
-    }
-
-    /* Zooms to [z] about the screen's point [x, y], over [ms] */
-    function zoomTo(z, x, y, ms) {
-      finishAnimation();
-      z = Math.min(ZOOM_MOST, Math.max(ZOOM_LEAST, z));
-      var at = under(x, y);
-      if (!ms) { settle(z, at, x, y); return; }
-      sheetDiv.style.transformOrigin = (x - at.box.left) + "px " + (y - at.box.top) + "px";
-      sheetDiv.classList.add("vw-moving");
-      var from = zoom, start = null;
-      animation = { to: z, at: at, x: x, y: y, frame: 0 };
-      function step(t) {
-        if (!animation) return;
-        if (start === null) start = t;
-        var f = Math.min(1, (t - start) / ms);
-        // Decelerating, and by ratio, so it grows at an even rate rather than fastest at the start
-        var eased = 1 - (1 - f) * (1 - f);
-        sheetDiv.style.transform = "scale(" + Math.pow(z / from, eased) + ")";
-        if (f >= 1) { finishAnimation(); return; }
-        animation.frame = requestAnimationFrame(step);
-      }
-      animation.frame = requestAnimationFrame(step);
-    }
-
-    /* In from the sheet's own size or near it, and back to it from further in, as a PDF's double tap goes */
-    function doubleTap(x, y) {
-      zoomTo(zoom < phone * Math.SQRT2 ? phone * DOUBLE_TAP_ZOOM : phone, x, y, DOUBLE_TAP_MS);
-    }
-
-    /* Ctrl and the wheel, or a trackpad's pinch, which Chromium sends as the same */
-    document.addEventListener("wheel", function (e) {
-      if (!e.ctrlKey) return;
-      e.preventDefault();
-      zoomTo(zoom * Math.exp(-e.deltaY / 300), e.clientX, e.clientY, 0);
-    }, { passive: false });
+    var under = zoomer.under, zoomTo = zoomer.zoomTo;
 
     /* For the tests, and for a device test, which can only say what the page says */
     window.vwSheetZoom = function (z, x, y) {

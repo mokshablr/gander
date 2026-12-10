@@ -76,19 +76,50 @@ function vwOpenFailed(title, detail) {
 }
 
 /*
- * The app's end of the channel, as every page that is given one gets it: in the one message the
- * page is sent, which is the one carrying the port. The pages that search take it as well, from
- * the same message; this is what a card can say over it whatever the page.
+ * The app's end of the channel, for every page that is given one. Kotlin hands it over in one
+ * message, named vw-search-port, which carries the port, and no other message is taken. A page
+ * hears the app's commands through vwOnCommand and answers with vwTellApp.
  */
 var vwAppPort = null;
 var vwAppPortWaiters = [];
+var vwCommandHandler = null;
+var vwCommandFailed = null;
+var vwCommandsEarly = [];
 window.addEventListener("message", function (e) {
-  if (!e.ports || !e.ports.length || vwAppPort) return;
+  if (e.data !== "vw-search-port" || !e.ports || !e.ports.length || vwAppPort) return;
   vwAppPort = e.ports[0];
+  vwAppPort.onmessage = function (m) { vwCommand(String(m.data || "")); };
   var waiting = vwAppPortWaiters;
   vwAppPortWaiters = [];
   waiting.forEach(function (then) { then(); });
 });
+
+/* One command from the app, to the page's handler, or kept for it until the page names one. */
+function vwCommand(msg) {
+  if (!vwCommandHandler) {
+    vwCommandsEarly.push(msg);
+    return;
+  }
+  // An error would reach window.onerror, which puts the error card over a document that is fine
+  try {
+    vwCommandHandler(msg);
+  } catch (err) {
+    console.error(err);
+    if (vwCommandFailed) vwCommandFailed();
+  }
+}
+
+/*
+ * Hands every command the app sends to [handler], the page's one, and calls [failed], where
+ * given, after a command that threw.
+ */
+function vwOnCommand(handler, failed) {
+  vwCommandHandler = handler;
+  vwCommandFailed = failed || null;
+  var early = vwCommandsEarly;
+  vwCommandsEarly = [];
+  early.forEach(vwCommand);
+}
 
 /* Runs [then] once the page has the app's channel, at once if it has it already. */
 function vwOnAppPort(then) {

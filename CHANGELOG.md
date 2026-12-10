@@ -41,6 +41,18 @@
   at the end of the line, so the slide read "Page  of 103".
 - In a spreadsheet, tapping an empty cell that the text of the cell beside it runs over selects
   the cell you tapped, as Excel does. It selected the cell the text belongs to instead.
+- A crafted spreadsheet, Markdown file or slide deck can no longer put its own markup or styles
+  over the viewer's page. A cell's formatted text keeps its bold, italics, underline, strike
+  through, superscript, subscript, line breaks and size, and nothing else.
+- A small crafted file can no longer hold a spreadsheet, a Word 97 document or a CAD drawing
+  still for seconds, and neither can a hatch in a drawing that repeats it thousands of times.
+- A spreadsheet with a merged cell tens of thousands of rows tall is no longer drawn all at once,
+  which could take ten seconds.
+- A folder Gander can't read says so, where it said there was nothing to show, and is read again
+  the next time you open it.
+- Save a copy no longer holds the viewer still while a cloud app works out how large the file is.
+- With Android System WebView older than 87, a spreadsheet's pictures, charts and text boxes sit
+  where the sheet puts them, rather than all at its left edge.
 
 ## 2.13 (2026-12-06)
 

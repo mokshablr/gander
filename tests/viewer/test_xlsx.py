@@ -2,10 +2,11 @@
 
 import base64
 import re
+import time
 
 import pytest
 
-from helpers import ROW_DRAWN, big_sheet, bring_row, wait_until_done
+from helpers import ROW_DRAWN, big_sheet, bring_row, small_xlsx, wait_until_done
 
 
 def wait_for_sheet(page, timeout=25000):
@@ -473,3 +474,96 @@ def test_a_workbook_whose_styles_cannot_be_read_is_drawn_plain_and_not_refused(v
     look = open_colours(viewer, page)
     assert "Yellow" in page.text_content("#sheet")
     assert look("A3")["fill"] == NONE
+
+
+def rich_cell(made, runs):
+    """A workbook whose one cell, A1, is a shared string of formatted runs."""
+    return made("rich.xlsx", small_xlsx('<row r="1"><c r="A1" t="s"><v>0</v></c></row>', [runs]))
+
+
+def test_formatted_runs_in_a_cell_keep_their_weight_slant_line_and_size(viewer, page, made):
+    viewer("xlsx.html", rich_cell(made, (
+        '<r><rPr><b/><sz val="20"/></rPr><t>Big</t></r>'
+        '<r><rPr><i/><u/></rPr><t xml:space="preserve"> and slanted</t></r>'
+    )))
+    wait_for_sheet(page)
+    cell = page.locator("#sheet td", has_text="Big").first
+    assert cell.locator("b").inner_text() == "Big"
+    assert cell.locator("i").inner_text().strip() == "and slanted"
+    assert "underline" in cell.locator("i").evaluate("e => getComputedStyle(e.closest('span')).textDecorationLine")
+    assert cell.locator("b").evaluate("e => getComputedStyle(e).fontSize") != cell.locator("i").evaluate(
+        "e => getComputedStyle(e).fontSize")
+
+
+def test_markup_in_a_cells_formatted_runs_stays_text(viewer, page, made):
+    """
+    SheetJS writes a formatted run's text into its HTML unescaped, and its size into a style
+    attribute, so a crafted cell could put its own markup and styles on the page.
+    """
+    viewer("xlsx.html", rich_cell(made, (
+        "<r><rPr><b/></rPr><t>&lt;style&gt;body{background:red}&lt;/style&gt;&lt;img src=\"x\"&gt;</t></r>"
+        '<r><rPr><sz val="11;position:fixed;inset:0&quot;"/></rPr><t>pinned</t></r>'
+    )))
+    wait_for_sheet(page)
+    page.wait_for_function("() => document.querySelector('#sheet').textContent.includes('pinned')")
+    assert page.evaluate("() => document.querySelectorAll('#sheet img, #sheet style').length") == 0
+    assert page.evaluate("() => getComputedStyle(document.body).backgroundColor") != "rgb(255, 0, 0)"
+    assert page.evaluate(
+        "() => [...document.querySelectorAll('#sheet *')].every(e => getComputedStyle(e).position !== 'fixed')")
+    assert "body{background:red}" in page.locator("#sheet").inner_text()
+
+
+
+def test_a_sheet_that_declares_itself_the_whole_grid_opens_at_once(viewer, page, made):
+    """
+    The sheet took its size from the <dimension> the file declares, not from its cells, so a
+    one-cell file that called itself a million rows by 16,384 columns took 9.5 s to draw on a
+    Mac, and 40 s with a colour scale over that range.
+    """
+    data = small_xlsx('<row r="1"><c r="A1"><v>7</v></c></row>', dimension="A1:XFD1048576")
+    started = time.monotonic()
+    viewer("xlsx.html", made("whole.xlsx", data))
+    wait_for_sheet(page)
+    wait_until_done(page)
+    took = time.monotonic() - started
+    assert took < 3, f"{took:.1f} s"
+    assert page.locator("#sheet td", has_text="7").count() >= 1
+
+
+def test_a_merge_down_a_long_column_leaves_the_sheet_in_pieces(viewer, page, made):
+    """
+    A piece was stretched to the foot of every merge begun in it, so one merge down 60,000 rows
+    made the sheet one piece: 9.8 s and 120,002 rows on the page on a Mac, against 0.2 s without it.
+    """
+    data = small_xlsx(
+        '<row r="1"><c r="A1"><v>1</v></c><c r="B1"><v>7</v></c></row>'
+        '<row r="60000"><c r="A60000"><v>2</v></c></row>',
+        after_data='<mergeCells count="1"><mergeCell ref="B1:B60000"/></mergeCells>',
+    )
+    started = time.monotonic()
+    viewer("xlsx.html", made("tall-merge.xlsx", data))
+    wait_for_sheet(page)
+    wait_until_done(page)
+    took = time.monotonic() - started
+    assert took < 3, f"{took:.1f} s"
+    # Pieces drawn, by their rows, and those standing in for pieces not drawn yet
+    drawn = page.evaluate("() => [...document.querySelectorAll('#grid > .vw-p')].map(p => p.querySelectorAll('tr').length)")
+    later = page.locator("#grid > .vw-later").count()
+    assert len(drawn) + later > 1 and max(drawn) < 10000, (drawn, later)
+    # The merge's value is drawn once, at its top
+    assert page.locator("#sheet td", has_text="7").count() == 1
+
+
+def test_a_colour_scale_too_large_for_the_rules_budget_is_left_off_before_it_is_read(viewer, page):
+    """A colour scale reads every cell it covers for its lowest and highest, which was done before the budget was checked."""
+    viewer("xlsx.html", "budget.xlsx")
+    wait_for_sheet(page)
+    took = page.evaluate(
+        "() => { const started = performance.now();"
+        "  const rule = { type: 'colorScale', ranges: [{ s: { r: 0, c: 0 }, e: { r: 1048575, c: 16383 } }],"
+        "    cfvos: [{ type: 'min' }, { type: 'max' }], colours: ['#f8696b', '#63be7b'] };"
+        "  const sheet = { style: { rules: [rule] }, lastRow: 1048575, lastCol: 16383, cell: () => ({ t: 'n', v: 1 }) };"
+        "  if (vwConditional(sheet) !== null) return -1;"
+        "  return performance.now() - started; }"
+    )
+    assert 0 <= took < 100, f"{took:.0f} ms"

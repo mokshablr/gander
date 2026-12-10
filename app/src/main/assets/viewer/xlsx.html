@@ -136,7 +136,8 @@
 
   /* Pictures, charts and text boxes over the cells: see artBlock() in xlsx.js. Touches pass through
      them to the cells, which stay the thing to tap. */
-  .vw-art { position: absolute; top: 0; inset-inline-start: 0; z-index: 1; pointer-events: none; }
+  .vw-art { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; }
+  [dir="rtl"] .vw-art { left: auto; right: 0; }
   .vw-art > * { position: absolute; box-sizing: border-box; }
   .vw-art-text {
     padding: 4px 6px;
@@ -330,6 +331,8 @@
 <script src="xlsx-tables.js"></script>
 <script src="xlsx-styles.js"></script>
 <script src="xlsx-rules.js"></script>
+<script src="xlsx-zoom.js"></script>
+<script src="xlsx-cells.js"></script>
 <script src="xlsx.js"></script>
 </body>
 </html>

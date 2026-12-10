@@ -42,14 +42,8 @@ internal class SaveCopy(private val activity: Activity) {
         val main = Handler(Looper.getMainLooper())
         val bar = activity.findViewById<LinearProgressIndicator>(R.id.saveProgress)
 
-        // Asked once, up front: a provider that cannot say how long the file is
-        // gets a spinner rather than a bar that would have to invent a position.
-        val total = documentLength(activity, src)
-        bar.isIndeterminate = total <= 0L
-        if (total > 0L) {
-            bar.max = 100
-            bar.progress = 0
-        }
+        // A spinner until the file's length is known
+        bar.isIndeterminate = true
         bar.visibility = View.VISIBLE
         saving = true
 
@@ -58,6 +52,19 @@ internal class SaveCopy(private val activity: Activity) {
         // for the life of the process once per save
         val worker = Executors.newSingleThreadExecutor()
         worker.execute {
+            // Asked once, up front, and here: a provider may have to fetch or unpack the file to
+            // answer. One that can't say keeps the spinner rather than a bar that would have to
+            // invent a position.
+            val total = documentLength(app, src)
+            if (total > 0L) {
+                main.post {
+                    if (!activity.isDestroyed) {
+                        bar.max = 100
+                        bar.progress = 0
+                        bar.isIndeterminate = false
+                    }
+                }
+            }
             var shown = -1
             val result = writeCopy(activity.contentResolver, src, dest) { copied ->
                 if (total > 0L) {

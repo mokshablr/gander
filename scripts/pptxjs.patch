@@ -1,5 +1,5 @@
 diff --git a/app/src/main/assets/viewer/lib/pptx/pptxjs.js b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-index e17e480..23bc3e7 100644
+index e17e480..1fc6281 100644
 --- a/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 +++ b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 @@ -781,6 +781,11 @@
@@ -133,7 +133,18 @@ index e17e480..23bc3e7 100644
          function genDiagram(node, warpObj, source, sType) {
              //console.log(warpObj)
              //readXmlFile(zip, sldFileName)
-@@ -13782,7 +13862,15 @@
+@@ -10896,7 +10976,9 @@
+                 typeface = getTextByPathList(fontSchemeNode, [fontGrup, "a:latin", "attrs", "typeface"]);
+             }
+ 
+-            return (typeface === undefined) ? "inherit" : typeface;
++            // Gander: the name goes into a quoted style attribute, so it keeps only letters,
++            // digits, spaces, dots and dashes, or a deck could add markup and styles of its own
++            return (typeface === undefined) ? "inherit" : String(typeface).replace(/[^\w .\-\u0080-\uffff]/g, "");
+         }
+ 
+         function getFontColorPr(node, pNode, lstStyle, pFontStyle, lvl, idx, type, warpObj) {
+@@ -13782,7 +13864,15 @@
  
          function processMsgQueue(queue) {
              for (var i = 0; i < queue.length; i++) {
@@ -149,7 +160,7 @@ index e17e480..23bc3e7 100644
              }
          }
  
-@@ -13809,10 +13897,26 @@
+@@ -13809,10 +13899,26 @@
                      break;
                  case "pieChart":
                  case "pie3DChart":
@@ -176,7 +187,7 @@ index e17e480..23bc3e7 100644
                      break;
                  case "areaChart":
                      data = chartData;
-@@ -14019,40 +14123,16 @@
+@@ -14019,40 +14125,16 @@
              }
              return aNum;
          }

@@ -49,10 +49,8 @@ if (vwPdfBlocked && vwParams.get("simple") === "1") {
       button.disabled = true;
       send();
     });
-    window.addEventListener("message", function (e) {
-      // The only message the page gets is the one handing it the port
-      if (!e.ports || !e.ports.length || port) return;
-      port = e.ports[0];
+    vwOnAppPort(function () {
+      port = vwAppPort;
       send();
     });
   })();

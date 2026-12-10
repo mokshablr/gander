@@ -364,6 +364,32 @@ class MainActivityTest {
         assertThat(started.getStringExtra(ViewerActivity.EXTRA_FOLDER)).isEqualTo("sub")
     }
 
+    /** A folder whose provider can't say what is in it says so, rather than that it is empty, and is asked again. */
+    @Test
+    fun aFolderThatCannotBeReadSaysSoAndIsReadAgainNextTime() {
+        val docs = FakeDocumentsProvider.install()
+            .folder("root", "Documents", ChildDoc("sub", "Leases", MIME_DIR, 0, 0))
+            .folder("sub", "Leases", ChildDoc("sub/lease.pdf", "lease.pdf", "application/pdf", 1024, 0))
+        docs.unreadable += "sub"
+        context.contentResolver.takePersistableUriPermission(FakeDocumentsProvider.treeUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val controller = home()
+        controller.clickRow("Documents")
+        controller.clickRow("Leases")
+        val rv = controller.list()
+        assertThat(rv.adapter!!.itemCount).isEqualTo(1)
+        val holder = rv.adapter!!.createViewHolder(rv, rv.adapter!!.getItemViewType(0))
+        rv.adapter!!.bindViewHolder(holder, 0)
+        assertThat(holder.itemView.findViewById<TextView>(R.id.hintText)?.text?.toString())
+            .isEqualTo(context.getString(R.string.folder_unreadable))
+
+        // A letter typed narrows what was read without reading the folder again, unless it wasn't read
+        controller.search("l")
+        docs.unreadable.clear()
+        controller.searchBox().setText("lease")
+        shadowOf(context.mainLooper).idle()
+        assertThat(controller.rowTitles()).containsExactly("lease.pdf")
+    }
+
     /** Clicks the first row whose title is [title]. */
     private fun ActivityController<MainActivity>.clickRow(title: String) {
         val rv = list()

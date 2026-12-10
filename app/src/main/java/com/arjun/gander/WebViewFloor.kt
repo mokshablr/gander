@@ -88,7 +88,9 @@ internal fun minChromiumMajor(kind: FileKind): Int? = when (kind) {
     // epub.js is written the same way and parses from 51 as well. The newest thing it calls
     // is a shadow tree, from 53. html.js is written the same way and calls nothing newer.
     // drawing.js and drawing-dxf.js parse from 51 too; the newest they call is pointer events,
-    // from 55, as model.js does.
+    // from 55, as model.js does. xlsx.js checks for what it calls that is newer, ResizeObserver,
+    // IntersectionObserver and the Highlight API, and places with left and right, not the
+    // logical properties of 87.
     FileKind.HTML, FileKind.IMAGE, FileKind.IMAGE_WEB, FileKind.PLAYER, FileKind.XLSX, FileKind.PPTX,
     FileKind.PROSE, FileKind.TEXT, FileKind.MODEL, FileKind.DRAWING, FileKind.EPUB, FileKind.ARCHIVE,
     FileKind.UNSUPPORTED -> null

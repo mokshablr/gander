@@ -56,7 +56,13 @@ object DeviceFixtures {
             .setDataAndType(uriFor(name), target.contentResolver.getType(uriFor(name)))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
+    /**
+     * Removes the fixtures and forgets every place a document was left at. The tests share
+     * one process and its storage, and a document reopens where it was left, so a test that
+     * moves a fixture would otherwise decide where the next test to open it starts.
+     */
     fun clear() {
         dir().deleteRecursively()
+        File(target.noBackupFilesDir, Positions.FILE_NAME).delete()
     }
 }

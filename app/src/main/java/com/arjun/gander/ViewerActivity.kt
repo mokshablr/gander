@@ -141,6 +141,19 @@ open class ViewerActivity : AppCompatActivity() {
 
     private var webView: ScrollProbeWebView? = null
 
+    /** The scroll thumb beside every WebView page but a picture's. See [FastScroll]. */
+    private val fastScroll by lazy {
+        FastScroll(
+            this, { webView },
+            grabbed = { documentChrome?.grabbed() },
+            released = { event ->
+                documentChrome?.touched(event)
+                restartPageIndicatorIdle()
+            },
+            dragReadout = ::showDragReadout,
+        )
+    }
+
     /**
      * Whether the page on show searches its own text over the channel, see [searchesInPage],
      * rather than being searched by Chromium's own find. Decided once the WebView exists.
@@ -873,8 +886,7 @@ open class ViewerActivity : AppCompatActivity() {
         pageAt = 0
         pageTotal = 0
         pageFader.hideNow()
-        fastScrollEnabled = false
-        hideFastScrollNow()
+        fastScroll.turnOff()
     }
 
     /**
@@ -1073,7 +1085,7 @@ open class ViewerActivity : AppCompatActivity() {
         // all belong to the drag. The number is set where it changes, not here: this
         // runs once a frame for the length of a fling, and the text is the same on all
         // but the few frames that cross a page boundary.
-        if (dragging) return
+        if (fastScroll.dragging) return
         pageFader.show()
         restartPageIndicatorIdle()
     }
@@ -1273,275 +1285,6 @@ open class ViewerActivity : AppCompatActivity() {
 
     private fun touchExplorationOn(): Boolean =
         accessibility?.isTouchExplorationEnabled == true
-
-    /**
-     * A WebView that will say how far down it is.
-     *
-     * The three measurements are protected on View, and widening them is the only reason
-     * this class exists. Reading the scroll here rather than asking the page is what lets
-     * one thumb serve every viewer, including the six that have no channel back to the
-     * app at all. It is also why the thumb is a native view and not drawn in the page:
-     * pdf.html has no viewport meta and is zoomed to fit from a fixed 980 CSS px layout,
-     * so a position: fixed scrubber would be pinned to a viewport the reader is not
-     * looking at and would slide off screen the moment they pinched in.
-     */
-    private class ScrollProbeWebView(context: Context) : WebView(context), ZoomSurface {
-        fun verticalOffset(): Int = computeVerticalScrollOffset()
-        fun verticalRange(): Int = computeVerticalScrollRange()
-        fun verticalExtent(): Int = computeVerticalScrollExtent()
-
-        // What a double tap reads; zoomBy and scrollTo are the WebView's own. See DoubleTapZoom.
-        override fun viewWidth(): Int = width
-        override fun viewHeight(): Int = height
-        override fun scrolledX(): Int = scrollX
-        override fun scrolledY(): Int = scrollY
-        override fun rangeX(): Int = computeHorizontalScrollRange()
-        override fun rangeY(): Int = computeVerticalScrollRange()
-    }
-
-    private val fastScrollTrack: View by lazy { findViewById(R.id.fastScrollTrack) }
-    private val fastScrollThumb: View by lazy { findViewById(R.id.fastScrollThumb) }
-
-    /**
-     * The track goes up and down with the thumb, so the strip stops standing between a
-     * reader and the document the moment there is nothing to grab. The exclusion rect is
-     * refreshed once it has settled, because where the thumb ends up is what the back
-     * gesture has to be kept off.
-     */
-    private val thumbFader by lazy {
-        AutoHide(
-            view = fastScrollThumb,
-            hidden = View.INVISIBLE,
-            companion = fastScrollTrack,
-            canFade = { !dragging },
-            onSettled = { excludeThumbFromBackGesture() },
-        )
-    }
-
-    /** Whether there is enough document to be worth scrubbing. Sticky; see syncFastScroll. */
-    private var thumbShown = false
-
-    /**
-     * Whether this document gets a thumb at all.
-     *
-     * The scroll listener runs for every WebView, so the one format setUpFastScroll turns
-     * down has to be turned down here too, or its scrolls would put a thumb up anyway.
-     */
-    private var fastScrollEnabled = false
-
-    /** The rect last handed to the window manager; see excludeThumbFromBackGesture. */
-    private var excludedRect: Rect? = null
-
-    private var dragging = false
-    private var grabOffset = 0f
-    private var pendingScrollY = 0
-    private var scrollQueued = false
-
-    /**
-     * Wires the thumb to a WebView, for every format but one.
-     *
-     * A photo is the document this is wrong for. Fitted to the screen it cannot scroll at
-     * all, so the gate in syncFastScroll would keep the thumb away by itself; pinched to
-     * three times it can, because the scroll range grows with the zoom while the screen
-     * does not, and the gate then opens and puts a vertical scrubber over an image
-     * somebody is panning in two directions.
-     *
-     * Nothing else is excluded by kind, and UNSUPPORTED in particular must not be: its
-     * "View as text" button replaces the card with text.html inside this same WebView
-     * while the kind here stays UNSUPPORTED, and the file it does that for is exactly the
-     * multi-megabyte one worth scrubbing. Geometry already hides the thumb on the card,
-     * which is a screenful, and brings it back on the text, which is not.
-     */
-    @SuppressLint("ClickableViewAccessibility")
-    private fun setUpFastScroll(web: ScrollProbeWebView, kind: FileKind) {
-        fastScrollEnabled = false
-        hideFastScrollNow()
-        if (kind == FileKind.IMAGE_WEB) return
-        fastScrollEnabled = true
-        // Gander's thumb replaces the WebView's own bar rather than sitting beside it.
-        // This is the View's scrollbar and not a web one, so no stylesheet reaches it;
-        // it stays on for a photo, where the thumb deliberately does not appear and that
-        // bar is then the only position feedback there is.
-        web.isVerticalScrollBarEnabled = false
-        val track = fastScrollTrack
-        val thumb = fastScrollThumb
-
-        // Rotation does not rebuild this activity, so there is no onCreate to measure
-        // from again; a layout change is the only word we get that the screen turned.
-        web.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> syncFastScroll() }
-        // And the track's own, which starts lower when the title bar floats over the document
-        track.addOnLayoutChangeListener { _, _, t, _, b, _, oldT, _, oldB ->
-            if (b - t != oldB - oldT) syncFastScroll()
-        }
-
-        track.setOnTouchListener { _, event ->
-            val probe = webView
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    val top = thumb.translationY
-                    val slop = ViewConfiguration.get(this).scaledTouchSlop
-                    val onThumb = thumbShown &&
-                        event.y >= top - slop && event.y <= top + thumb.height + slop
-                    if (probe == null || !onThumb) {
-                        // Handed back, so the parent carries on down its child list to
-                        // the document. Without this the 48dp strip would swallow every
-                        // scroll made with a right thumb.
-                        false
-                    } else {
-                        dragging = true
-                        // A drag down the thumb is the reader scrolling, and moves the title bar
-                        documentChrome?.grabbed()
-                        grabOffset = event.y - top
-                        thumb.isPressed = true
-                        track.parent.requestDisallowInterceptTouchEvent(true)
-                        // Nothing else can stop a fling that is already running. This
-                        // overlay is a sibling of the WebView, so the touch never reaches
-                        // it and never aborts its scroller, and the fling would then
-                        // fight every scrollTo below.
-                        probe.flingScroll(0, 0)
-                        thumbFader.cancelIdle()
-                        dragTo(probe, event.y)
-                        true
-                    }
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    // The field, every time. onRenderProcessGone destroys the WebView and
-                    // nulls it, and a drag under way would otherwise still be talking to
-                    // one that has gone.
-                    if (dragging && probe != null) { dragTo(probe, event.y); true } else false
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (!dragging) false else {
-                        dragging = false
-                        documentChrome?.touched(event)
-                        thumb.isPressed = false
-                        // Where the finger left it is where the back gesture has to be
-                        // kept off; dragTo does not pay for this on every move.
-                        excludeThumbFromBackGesture()
-                        restartPageIndicatorIdle()
-                        thumbFader.restartIdle()
-                        true
-                    }
-                }
-                else -> false
-            }
-        }
-        syncFastScroll()
-    }
-
-    /** Where the thumb belongs, and whether it belongs on screen at all. */
-    private fun syncFastScroll() {
-        if (!fastScrollEnabled) return
-        val web = webView ?: return
-        val track = fastScrollTrack
-        val thumb = fastScrollThumb
-        val range = web.verticalRange()
-        val extent = web.verticalExtent()
-        if (extent <= 0) return
-
-        thumbShown = thumbShown(range, extent, thumbShown)
-        if (!thumbShown) {
-            hideFastScrollNow()
-            return
-        }
-
-        val trackHeight = track.height
-        if (trackHeight <= 0) return
-        // One height whatever the document's length or zoom, so the strip of edge the thumb
-        // keeps from the back gesture is always this small.
-        val height = resources.getDimensionPixelSize(R.dimen.fast_scroll_thumb_height)
-            .coerceAtMost(trackHeight)
-        if (thumb.layoutParams.height != height) {
-            thumb.layoutParams = thumb.layoutParams.also { it.height = height }
-        }
-        if (!dragging) {
-            thumb.translationY =
-                thumbOffset(trackHeight, height, web.verticalOffset(), range, extent)
-        }
-        showFastScroll()
-        excludeThumbFromBackGesture()
-    }
-
-    private fun dragTo(web: ScrollProbeWebView, y: Float) {
-        val track = fastScrollTrack
-        val thumb = fastScrollThumb
-        val travel = (track.height - thumb.height).toFloat()
-        if (travel <= 0f) return
-        val at = (y - grabOffset).coerceIn(0f, travel)
-        thumb.translationY = at
-        dragTarget(at, travel, web.verticalRange(), web.verticalExtent())?.let(::queueScroll)
-        showDragReadout(at / travel)
-    }
-
-    /**
-     * One scroll per frame however many touch events arrive in it. A drag can deliver
-     * events faster than the screen refreshes, and every scrollTo is a hop into the
-     * renderer process.
-     *
-     * The horizontal offset is carried through rather than zeroed. The pages with no viewport
-     * meta lay out at 980 CSS px, and a spreadsheet or a slide is routinely wider than the screen
-     * even unzoomed, so scrolling to x = 0 would snap the reader back to the left edge on every move.
-     */
-    private fun queueScroll(y: Int) {
-        pendingScrollY = y
-        if (scrollQueued) return
-        scrollQueued = true
-        fastScrollTrack.postOnAnimation {
-            scrollQueued = false
-            val web = webView ?: return@postOnAnimation
-            web.scrollTo(web.scrollX, pendingScrollY)
-        }
-    }
-
-    /** The readout during a drag, where it always is, at the foot of the screen, rather than beside the thumb. */
-    private fun showDragReadout(fraction: Float) {
-        if (search.isOpen) return
-        val pill = pageIndicator
-        if (pageTotal < 2) {
-            // Nothing else knows how far into a Word document or a five megabyte log the
-            // reader is, so the thumb says it rather than dragging blind.
-            val percent = (fraction * 100f).toInt().coerceIn(0, 100)
-            pill.contentDescription = getString(R.string.scroll_position_spoken, percent)
-            pill.text = getString(R.string.scroll_position, percent)
-        }
-        pageFader.pin()
-    }
-
-    private fun showFastScroll() {
-        thumbFader.show()
-        if (!dragging) thumbFader.restartIdle()
-    }
-
-    /** Off, and the drag off with it: for a document too short to be worth scrubbing. */
-    private fun hideFastScrollNow() {
-        dragging = false
-        fastScrollThumb.isPressed = false
-        thumbFader.hideNow()
-    }
-
-    /**
-     * Keeps the back gesture off the thumb.
-     *
-     * On gesture navigation the edge the thumb sits on is the back swipe, and without
-     * this the thumb is a control you cannot touch. A no-op below API 29, and one thumb
-     * is nowhere near the 200dp per edge the system allows.
-     */
-    private fun excludeThumbFromBackGesture() {
-        val track = fastScrollTrack
-        val thumb = fastScrollThumb
-        val want =
-            if (thumb.visibility != View.VISIBLE) null
-            else thumb.translationY.toInt().let { Rect(0, it, track.width, it + thumb.height) }
-        // Only when it has actually moved. This is reached from the scroll listener, so
-        // it runs once a frame for the length of every fling, and each call that gets
-        // through allocates a Rect and a list and then reports the change to the window
-        // manager across a binder. The thumb's travel truncates to the same integer for
-        // several frames at a time on a long document, and submitting a rect identical
-        // to the standing one buys nothing.
-        if (want == excludedRect) return
-        excludedRect = want
-        ViewCompat.setSystemGestureExclusionRects(track, want?.let { listOf(it) } ?: emptyList())
-    }
 
     /**
      * Hands the page its end of the channel, see [PageChannel], and sends down it what was
@@ -2027,7 +1770,7 @@ open class ViewerActivity : AppCompatActivity() {
         val floor = webViewFloorParamsFor(kind, web.settings.userAgentString)
         if (PageChannel.handedTo(kind, pageSearches) && floor.isEmpty()) {
             documentChrome = DocumentChrome(
-                this, nightChrome, ::touchExplorationOn, channel::tell, ::keepThumbBelowBar,
+                this, nightChrome, ::touchExplorationOn, channel::tell, fastScroll::keepBelowBar,
                 ::applySystemBarInsets, ::keepOverDocumentClear,
             ).apply { float() }
         }
@@ -2057,10 +1800,10 @@ open class ViewerActivity : AppCompatActivity() {
         // the port. See showPageIndicator for why the two are separate.
         web.setOnScrollChangeListener { _, _, y, _, oldY ->
             showPageIndicator()
-            syncFastScroll()
+            fastScroll.sync()
             documentChrome?.scrolled(y, oldY)
         }
-        setUpFastScroll(web, kind)
+        fastScroll.setUp(web, kind)
 
         container.addView(web, matchParent())
         if (kind == FileKind.PDF_SIMPLE) {
@@ -2202,8 +1945,7 @@ open class ViewerActivity : AppCompatActivity() {
         pageTotal = 0
         goToPageItem?.isVisible = false
         pageFader.hideNow()
-        fastScrollEnabled = false
-        hideFastScrollNow()
+        fastScroll.turnOff()
         // Night mode goes with the search item: the channel both of them speak over is
         // closed below, so leaving either on screen offers a control that does nothing, and
         // night mode would go on rewriting the stored preference at a port nothing hears.
@@ -2286,31 +2028,28 @@ open class ViewerActivity : AppCompatActivity() {
         ViewGroup.LayoutParams.MATCH_PARENT
     )
 
-    /** The scroll thumb runs below the [px] of title bar floating over the document, wherever the bar is. */
-    private fun keepThumbBelowBar(px: Int) {
-        for (view in listOf(fastScrollTrack, fastScrollThumb)) {
-            val params = view.layoutParams as ViewGroup.MarginLayoutParams
-            if (params.topMargin == px) continue
-            params.topMargin = px
-            view.layoutParams = params
+    /** The readout during a drag, where it always is, at the foot of the screen, rather than beside the thumb. */
+    private fun showDragReadout(fraction: Float) {
+        if (search.isOpen) return
+        val pill = pageIndicator
+        if (pageTotal < 2) {
+            // Nothing else knows how far into a Word document or a five megabyte log the
+            // reader is, so the thumb says it rather than dragging blind.
+            val percent = (fraction * 100f).toInt().coerceIn(0, 100)
+            pill.contentDescription = getString(R.string.scroll_position_spoken, percent)
+            pill.text = getString(R.string.scroll_position, percent)
         }
+        pageFader.pin()
     }
 
     /** The scroll thumb and the page readout [bottom] px up from the screen's foot and [end] px in from its end. */
     private fun keepOverDocumentClear(bottom: Int, end: Int) {
         placeReadout(readoutBase + bottom)
-        listOf(fastScrollTrack to 0, fastScrollThumb to thumbEndBase).forEach { (view, base) ->
-            val params = view.layoutParams as ViewGroup.MarginLayoutParams
-            if (params.bottomMargin == bottom && params.marginEnd == base + end) return@forEach
-            params.bottomMargin = bottom
-            params.marginEnd = base + end
-            view.layoutParams = params
-        }
+        fastScroll.keepClear(bottom, end)
     }
 
     // As the layout has them, before any room is kept for the phone's bars
     private val readoutBase by lazy { (pageIndicator.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin }
-    private val thumbEndBase by lazy { (fastScrollThumb.layoutParams as ViewGroup.MarginLayoutParams).marginEnd }
 
     /**
      * The tap highlight goes as the viewer leaves, for the reason MainActivity.onPause gives: a

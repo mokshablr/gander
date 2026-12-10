@@ -25,35 +25,13 @@
   body { background: #343029; }
 
   /*
-   * Where a deck sits when there is less of it than there is screen, which is what
-   * pdf.html does for a page. A slide is 16:9, so one of them is under a third of a
-   * phone screen tall: a one-slide deck stood at the top with seventy per cent of the
-   * display left as empty ground below it.
-   *
-   * pdf.html centres against min-height: 100vh, and copying that here would be wrong.
-   * A PDF page is width: 100%, so that file lays out at the WebView's own 980 CSS px
-   * and 100vh is the screen. A slide is not: pptxjs sizes it from the deck, and an
-   * ordinary widescreen deck is 1279 px, wider than 980. The document overflows,
-   * loadWithOverviewMode zooms further out to fit it, and the reader can now see more
-   * of the page than before, but the initial containing block does not move. Measured
-   * on the phone: 100vh stays at 1886 while the screen is showing 2467. Centre against
-   * it and a one-slide deck lands a quarter of a screen too high.
-   *
-   * window.innerHeight is the number that is right. It reports what the reader can
-   * see, it accounts for the zoom out, and unlike visualViewport.height it does not
-   * move when they pinch, so nothing shifts under a gesture. CSS cannot ask for it, so
-   * vwFitHeight() in app.js publishes it as --vw-fit; the reasoning is written out
-   * there. The 100vh fallback is what applies for the moment before that runs, and for
-   * a deck narrow enough that the two agree.
-   *
-   * As in pdf.html, min-height leaves the container free to grow, so a deck taller
-   * than the screen has no free space to distribute and lays out exactly as it did.
-   * Only a deck that already fits moves.
-   *
-   * height: auto on the wrapper is not tidying. pptxjs writes it an inline height of
-   * numOfSlides * slideHeight, which counts none of the 14px between slides, so the
-   * box it declares is up to thirty pixels shorter than the slides in it and centring
-   * that box would leave them low by half of that.
+   * Centres a deck shorter than the screen, as pdf.html does a page, but against --vw-fit
+   * rather than 100vh. A widescreen deck is wider than the 980 CSS px layout, so the WebView
+   * zooms out and 100vh stops matching what the reader sees (1886 against 2467 px on the
+   * phone). vwFitHeight() in app.js publishes window.innerHeight as --vw-fit, which follows
+   * that zoom but not a pinch. min-height leaves a taller deck as it was, and height: auto
+   * undoes PPTXjs's inline height, which leaves out the gaps between slides and would centre
+   * the deck low.
    */
   #result {
     box-sizing: border-box;

@@ -8,22 +8,11 @@
  */
 
 /*
- * Issue #37. Given bytes, SheetJS reads a text file as Latin-1 unless it starts with a UTF-8
- * byte order mark, and a CSV saved as UTF-8 seldom has one, so Флаг came out as Ð¤Ð»Ð°Ð³. A file
- * that is valid UTF-8 goes in already decoded. Anything else goes in as bytes, as it always did:
- * every binary workbook, a UTF-16 file, which SheetJS knows by its mark, and a Latin-1 one.
- *
- * Strict, and both halves of that matter. Decoded leniently, a Latin-1 file reaches SheetJS with
- * its accents turned to U+FFFD, and an .xlsx reaches it as text, which it never finished reading.
- * SheetJS's own codepage: 65001 was no better: it read "Café,Zürich" as "Caf鬚𲩣h".
- *
- * dense has SheetJS keep a sheet's cells in an array for each row rather than in one object keyed
- * by address. Read in a fresh page in Chromium 151 on a Mac, a workbook of 100,000 rows by ten
- * columns took 1.6 to 1.9 s this way and 2.1 to 2.8 s the other; at 10,000 rows the two were level.
- *
- * SheetJS keeps the file's parts (bookFiles), for xlsx-styles.js to read the cells' looks from, their
- * number formats among them. SheetJS can keep each cell's own (cellNF), which cost 26 MB on a sheet of
- * a million cells; a format is the same for every cell of a look.
+ * SheetJS reads text as Latin-1 unless it starts with a UTF-8 byte order mark, so a file that is
+ * valid UTF-8 goes in decoded (issue #37) and anything else goes in as bytes. dense keeps each
+ * row's cells in an array, faster past 10,000 rows; bookFiles keeps the parts xlsx-styles.js
+ * reads the looks from; nodim ignores the size a file declares, which a crafted one can make
+ * the largest Excel allows, and measures the cells there are.
  */
 function readWorkbook(bytes) {
   var text = null;
@@ -38,18 +27,9 @@ function readWorkbook(bytes) {
 }
 
 /*
- * A large sheet is drawn a piece at a time.
- *
- * Drawn whole, a sheet is one table, and the WebView lays out every cell of it before it shows
- * any. In Chromium 151 on a Mac a sheet of 100,000 rows by ten columns took 17 s to appear, and a
- * minute with the processor slowed four times, about a mid-range phone, with the page frozen all
- * the while. Nor can rows go into that one table a few at a time: each addition has the whole
- * table laid out again, which took seconds once it was 20,000 rows long.
- *
- * So a sheet's rows are cut into pieces of about PIECE_CELLS cells. The first is drawn at once.
- * Each of the others stands as an empty block of its height until the reader scrolls to within a
- * screen of it, so the page is as long as the sheet from the start. Every column is as wide as the
- * file makes it, so the pieces line up by themselves. A merged range is never cut.
+ * A large sheet is drawn a piece of about PIECE_CELLS cells at a time, since one table of
+ * 100,000 rows took 17 s to appear. Pieces past the first stand as empty blocks of their height
+ * until they come within a screen. A merged range is never cut.
  */
 var PIECE_CELLS = 5000;
 
@@ -95,19 +75,9 @@ var MERGE_REACH = 200;
 var FIT_CELLS = 20000;
 
 /*
- * The zoom, in times Excel's 100%, where a px of the sheet is a dp on the phone. A sheet opens at
- * that, times the phone's own text size, which is about Excel's on a phone; it used to open fitted
- * to 980 px, the WebView's default width, at about 0.42, where 11 point text came out under 6 dp
- * and could not be read without zooming.
- *
- * The page zooms itself rather than letting the WebView zoom it. A pinch in the WebView magnifies
- * the screen, and a row or column held on screen with position: sticky is held to the part of the
- * page the screen showed before the pinch, which moves out of sight as the reader scrolls. Zoomed
- * here, by CSS zoom, the sheet is laid out again at the new size, and the headings, frozen panes,
- * tabs and the cell's bar stay where they belong at every size. While the fingers move the sheet is
- * scaled as a picture, which is cheap, and laid out at the end; content-visibility keeps that to
- * the pieces on screen: measured on a Mac with the processor slowed four times, 0.2 s for a sheet
- * of 8,000 rows, against 5 to 6 s with every piece laid out.
+ * The zoom, in times Excel's 100%, opening at the phone's text size. The page zooms itself with
+ * CSS zoom, because a WebView pinch leaves sticky rows and columns behind as the reader scrolls.
+ * While the fingers move, the sheet is scaled as a picture and laid out at the end.
  */
 var ZOOM_LEAST = 0.25;
 var ZOOM_MOST = 4;

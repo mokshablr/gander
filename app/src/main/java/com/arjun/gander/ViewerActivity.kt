@@ -517,7 +517,10 @@ open class ViewerActivity : AppCompatActivity() {
         (worker as? java.util.concurrent.ExecutorService)?.shutdown()
     }
 
-    /** Night mode, share, print and "show in file manager" toolbar actions. */
+    /**
+     * The title bar's actions: Night mode, Go to page, Contents, Text size, Rotate, Print,
+     * Share, Save a copy, Show in file manager and Delete.
+     */
     private fun setUpActions(
         toolbar: MaterialToolbar,
         kind: FileKind,
@@ -1077,11 +1080,10 @@ open class ViewerActivity : AppCompatActivity() {
              * in Chrome, which reads 1 because Chrome has no such floor, and which
              * tracks a finger correctly.
              *
-             * PDF only, deliberately. The argument that a document's type sizes are the
-             * author's holds for the Word, slide and spreadsheet viewers too, and the
-             * floor is silently rewriting them there as well. But nothing has been
-             * measured going wrong in those, and the way to find out is to look rather
-             * than to change five viewers on the strength of one.
+             * Lowered only where something was measured going wrong: for a PDF, and below
+             * for a sheet and a book. The floor rewrites the Word and slide viewers' small
+             * type too, but nothing has been seen to go wrong there, and the way to find out
+             * is to look rather than to change them on the strength of one.
              *
              * A sheet as well, for its smallest type. It measures text on a canvas, which no
              * floor reaches, to tell what fits a cell, and 5 point text drawn at the floor's 8 px

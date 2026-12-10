@@ -17,16 +17,10 @@ var pages = document.getElementById("pages");
 var PAGE_WIDTH = pages.clientWidth || window.innerWidth;
 
 /*
- * What this file used to call DPR, kept only as the answer for when the platform will
- * not give a straight one.
- *
- * It was 2 because 2 bought pinch headroom: a page drawn at twice the layout width had
- * spare pixels for the compositor to magnify, which is what kept it sharp to about
- * 1.8x and is why one A4 page cost about 21 MB rather than 6. Tiles buy that headroom
- * now, and buy all of it rather than 1.8x of it. It is the last-resort scale, and the
- * ceiling nothing below is allowed to exceed, so that a measurement that comes out
- * wrong is this file's old behaviour rather than a new failure. A page bitmap on a
- * phone 980 px across or wider reaches it.
+ * The scale a page is drawn at when the platform will not give a straight answer, and the
+ * ceiling nothing below may exceed, so a measurement that comes out wrong costs no more than
+ * 2 does: about 21 MB an A4 page rather than 6. The headroom a pinch needs comes from tiles,
+ * not from this. A page bitmap on a phone 980 px across or wider reaches it.
  */
 var DPR_FALLBACK = Math.min(window.devicePixelRatio || 1, 2);
 
@@ -129,15 +123,14 @@ var MAX_IN_FLIGHT = 3;
  * How far either side of the screen pages are drawn, and how much further they are
  * kept, both counted in pages.
  *
- * These were percentages of the viewport, and a percentage is the wrong unit here.
+ * Not as a percentage of the viewport, which is the wrong unit here:
  * rootMargin resolves against the viewport, but a page's height is fixed by the
  * 980 CSS px layout and does not move, so the two units drift apart the moment the
  * phone is turned. Measured on a Nothing Phone 2: 200% was about seven pages in
  * portrait and about one and a third in landscape, where the viewport is a fifth as
  * tall and the page is exactly as tall as it ever was. At one and a third pages the
- * renderer cannot stay ahead of a scroll, and landscape brought back the blank pages
- * this whole change exists to remove. Verified before the fix: nine swipes in
- * landscape and the screen was a blank page.
+ * renderer cannot stay ahead of a scroll: nine swipes in landscape and the screen was a
+ * blank page.
  *
  * Counted in pages the two numbers mean the same thing on any screen and in either
  * orientation, which also means a reader who rotates mid-document keeps whatever
@@ -203,12 +196,11 @@ var finding = {
 /*
  * Give a placeholder the shape of the page it stands for.
  *
- * This is the whole of the bug this file used to have. A canvas with no width or
- * height attribute is 300x150, the HTML default, so every undrawn page was a small
- * white box. That was visible directly, as a column of little boxes whenever a reader
- * outran the renderer, and it caused everything else besides: at 158 px per page
- * including its margin, the look-ahead band below held about fifty placeholders where
- * it should hold three or four, and every one of them began rendering at once.
+ * A canvas with no width or height attribute is 300x150, the HTML default, so without
+ * this every undrawn page is a small white box: a column of little boxes whenever a
+ * reader outruns the renderer, and, at 158 px per page including its margin, about fifty
+ * placeholders in the look-ahead band below where it should hold three or four, every
+ * one of them rendering at once.
  *
  * The size goes on the style rather than on the canvas attributes deliberately.
  * Writing width and height allocates the backing store, which is the one thing worth
@@ -393,8 +385,7 @@ function pump() {
  *
  * The whole of it is one filtered pass over the finished page bitmap. Not a CSS filter
  * on the canvas element: that promotes every page to a compositor layer of its own and
- * is re-evaluated through every scroll and every pinch, which is the trade this file
- * spent 1.12 undoing. It would also catch the text layer, the selection, the find
+ * is re-evaluated through every scroll and every pinch. It would also catch the text layer, the selection, the find
  * marks, the page shadow and the password card, none of which is the document.
  *
  * pdf.js does exactly this for its own high-contrast mode: endDrawing() sets ctx.filter
@@ -404,37 +395,17 @@ function pump() {
 var inverted = !!window.vwNight;
 
 /*
- * Where the images on a page are, in the pixels of the canvas just drawn.
+ * Where the images on a page are, in the pixels of the canvas just drawn; looksLikePaper()
+ * decides which are pictures. Treating a large image as paper turns full-page photographs over,
+ * and leaving every image alone leaves white-backed logos glaring on a black page (KOReader's
+ * issue #4986), hence the measuring.
  *
- * Which of them are pictures, and so must be left alone, is a separate question and is
- * answered by looksLikePaper() below. Two rules were tried here first and both are worth
- * knowing about, because each fails on a document people actually read.
- *
- * Sizing it does not work. An image covering most of a page was taken to be the page and
- * turned over, on the reasoning that a scan is one full-page image. The first real file
- * it met was a full-page holiday photograph, which it turned inside out; a rectangle
- * cannot tell a scan from a photograph.
- *
- * Excluding every image does not work either, and fails more loudly. A figure exported
- * as a PNG, a logo on a letterhead and a chapter ornament all carry an opaque white
- * background, so leaving them alone puts a glaring white rectangle in the middle of a
- * black page - worse than doing nothing, on the commonest documents there are. KOReader
- * shipped exactly this rule and had it reported two months later as their issue #4986.
- *
- * pdf.js fills page.imageCoordinates when a render is asked for with recordImages, and
- * the shape of it is undocumented: six numbers per image, each a fraction of the canvas
- * that recorded them, giving three corners of the parallelogram the image was painted
- * into. The first corner is the one between the other two, so the fourth is B + C - A,
- * and the area is the cross product of the two edges leaving A. It is a parallelogram
- * rather than a rectangle so that a rotated or sheared placement is still exact.
- *
- * Fractions rather than pixels is what makes one recording serve every scale, which is
- * why a tile can use the numbers the full-page render produced. sx/ox and sy/oy carry
- * whatever linear map gets from those fractions to this canvas.
- *
- * Read the note in docs/VENDORED.md before touching any of this. Nothing here throws if
- * it is wrong; photographs quietly start turning over, or the clip lands somewhere else
- * on the page.
+ * pdf.js records the images in page.imageCoordinates when asked with recordImages, in an
+ * undocumented shape: six fractions per image giving three corners A, B and C of a
+ * parallelogram, the fourth being B + C - A, so a rotated or sheared image is still exact.
+ * Fractions let one recording serve every scale, so a tile reuses the full page's; sx/ox and
+ * sy/oy map them onto this canvas. Nothing here throws if pdf.js changes this, so read the note
+ * in docs/VENDORED.md first.
  */
 function imageQuads(page, sx, ox, sy, oy) {
   var raw = page && page.imageCoordinates;
@@ -479,40 +450,19 @@ function imageQuads(page, sx, ox, sy, oy) {
 }
 
 /*
- * Is this rectangle of the page paper, or is it a picture?
+ * Is this rectangle of the page paper, which night mode turns over, or a picture, which it
+ * leaves alone? Nothing in a PDF says, so it is judged by how it looks. Paper is both
+ * unsaturated and mostly white, which a scan, a chart and a letterhead are and no photograph
+ * is; saturation alone would turn every black and white photograph over.
  *
- * Paper wants turning over with the rest of the page; a picture wants leaving exactly as
- * it was printed. Nothing in the PDF says which one an image is - a scanned page, a
- * chart, a logo and a photograph are all just images - so the only thing left to ask is
- * what it looks like.
+ * Known miss: a pale object photographed on white, as in the NeRF paper's figures (about 0.06
+ * saturation and 80% white), reads as paper. A third statistic, the share neither near-black
+ * nor near-white, made it worse; the remedy if it matters is a switch per document, as
+ * KOReader has, not another statistic.
  *
- * Two measurements, and it takes both. Saturation catches a colour photograph, which is
- * full of colour where a document is not. But a black and white photograph has no
- * saturation either, so on its own that rule turns every one of them inside out; what
- * separates those is that a document is mostly blank paper and a photograph is not. So
- * an image counts as paper only when it is both unsaturated and largely white, which a
- * scan, a chart and a letterhead all are, and which no photograph is.
- *
- * Where this is known to be wrong, so the next person does not have to find it twice: a
- * photograph that carries its own white background and is not strongly coloured - a pale
- * object rendered or shot on white - reads as a document on both counts and is turned over.
- * Measured on the NeRF paper, whose figures are exactly that: those images run about 0.06
- * saturation and 80% white, which is a scanned page's signature. A third statistic was tried
- * to separate them, the fraction of the image that is neither near-black nor near-white, on
- * the reasoning that a document is bimodal and a photograph is not; it made things worse.
- * Those images measure 0.17 there against 0.31 for real documents, because being mostly blank
- * is the very thing they share. It is a limit of judging an image by its colours rather than
- * a threshold that wants tuning. The visible result is one kept photograph sitting on a white
- * rectangle beside an inverted one, and the answer if it ever matters is the switch KOReader
- * ships, not a cleverer measurement.
- *
- * The page is read back once, small, and every image is measured out of that one buffer.
- * Reading each image separately is the obvious way to write this and was how it was
- * written first: it costs a GPU to CPU round trip per image, which is nothing on a
- * desktop and 11 ms each on a phone, so a page carrying sixty small figures spent 684 ms
- * deciding what they were. One read of the whole page costs 1.9 ms on the same phone
- * whatever the page holds. Measured on a Nothing Phone AIN065; the desktop number for
- * the same work was 0.04 ms, which is why this has to be measured on a device.
+ * The page is read back once, small, and every image measured from that one buffer, because a
+ * read per image cost 11 ms each on a phone (684 ms for a page of sixty figures) against 1.9 ms
+ * for the whole page. A desktop takes 0.04 ms for either, so measure this on a device.
  */
 var PROBE_WIDTH = 256;
 /* Both thresholds measured on real files before being chosen. A page scanned from a book
@@ -722,9 +672,8 @@ function draw(slot) {
      * whatever the bitmaps behind it are. Hand the text layer a canvas viewport and
      * every word lands at a multiple of its offset, off the bottom of the page.
      *
-     * Keep all three apart. This note used to say that the blur fix in #20 would change
-     * the canvas scale and must not be allowed to collapse two of these into one. It
-     * did change the canvas scale, and that is still the way to break this.
+     * Keep all three apart. A change to the canvas scale, as the blur fix in #20 was, is
+     * the way to collapse two of them into one.
      */
     var cssScale = PAGE_WIDTH / unscaled.width;
     /* Times the shrink, so a page is drawn at the size it is shown and a column of small

@@ -21,6 +21,7 @@
     <string name="no_recents_hint">Files you open appear here for quick access.</string>
     <string name="no_folders_hint">Grant a folder to browse its files right here. Gander needs no storage permission to do it.</string>
     <string name="empty_folder">Nothing to show in this folder.</string>
+    <string name="folder_unreadable">Gander can\'t read this folder. It may have been moved or deleted, or be on storage that was taken out.</string>
     <!-- What the list of a .zip says in place of its contents. The second is a zip handed
          over as a stream rather than a file, which has to be read from the start and so
          cannot be looked inside; a saved copy is a file. -->

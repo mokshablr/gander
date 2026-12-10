@@ -884,8 +884,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun folderRows(crumb: Crumb, filters: Set<String>, named: String, reread: Boolean): Screen {
+        // A folder its provider can't read says so, and isn't kept, so the next look asks again
         val children = listed?.takeIf { !reread && it.first == crumb }?.second
-            ?: childrenOf(contentResolver, crumb.treeUri, crumb.docId).orEmpty().also { listed = crumb to it }
+            ?: childrenOf(contentResolver, crumb.treeUri, crumb.docId)?.also { listed = crumb to it }
+            ?: return Screen(listOf(Row.Hint(getString(R.string.folder_unreadable)))).also { listed = null }
 
         val sortOrder = Settings.sortOrder(this)
         val (allDirs, files) = orderChildren(children, sortOrder)

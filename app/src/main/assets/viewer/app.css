@@ -13,7 +13,7 @@
   --vw-ground: #ECE8DF;
   --vw-card: #ffffff;
   --vw-ink: #1E1B15;
-  --vw-accent: #af2d18;
+  --vw-accent: #1565C0;
   --vw-accent-ink: #ffffff;
   --vw-error-ink: #8c1d18;
   --vw-shadow: rgba(0, 0, 0, 0.15);
@@ -178,7 +178,7 @@ body {
 /*
  * An error is the same card as every other, with its title and a stripe down its side in the
  * error colour. It was a card filled red, which on a dark phone came out as a slab of dark red
- * that read as an alarm rather than as a file Gander could not show, and it looked like no other
+ * that read as an alarm rather than as a file Binder could not show, and it looked like no other
  * card in the app: the password prompt and the unknown-format card are both this plain card.
  */
 .vw-error {
@@ -211,7 +211,7 @@ body {
   border-radius: calc(6px * var(--vw-zoom));
   font: inherit;
   font-weight: 500;
-  background: #af2d18;
+  background: #1565C0;
   background: var(--vw-accent);
   color: #ffffff;
   color: var(--vw-accent-ink);
@@ -243,8 +243,8 @@ body {
     --vw-ground: #17130A;
     --vw-card: #2D2A23;
     --vw-ink: #E7E2D9;
-    --vw-accent: #FFB39E;
-    --vw-accent-ink: #650B00;
+    --vw-accent: #A8CAFF;
+    --vw-accent-ink: #003064;
     --vw-error-ink: #F2B8B5;
     --vw-shadow: rgba(0, 0, 0, 0.5);
   }

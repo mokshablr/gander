@@ -1,6 +1,6 @@
 Um app pequeno que abre praticamente qualquer arquivo, tudo no seu celular.
 
-O Gander é um visualizador offline de documentos para Android. Abra um PDF, um documento do Word, uma planilha ou uma foto e veja na hora, no próprio aparelho, sem conta, sem cadastro e sem passar pela nuvem.
+O Binder é um visualizador offline de documentos para Android. Abra um PDF, um documento do Word, uma planilha ou uma foto e veja na hora, no próprio aparelho, sem conta, sem cadastro e sem passar pela nuvem.
 
 Todos os formatos que você provavelmente vai receber:
 
@@ -19,13 +19,13 @@ Todos os formatos que você provavelmente vai receber:
 
 Privado por design, e você pode conferir
 
-O Gander não pede nenhuma permissão. Ele não tem a permissão INTERNET, então, pela forma como foi construído, não consegue enviar seus documentos para lugar nenhum. Não tem anúncios, rastreadores, métricas nem contas.
+O Binder não pede nenhuma permissão. Ele não tem a permissão INTERNET, então, pela forma como foi construído, não consegue enviar seus documentos para lugar nenhum. Não tem anúncios, rastreadores, métricas nem contas.
 
-Você não precisa acreditar na minha palavra. Veja as permissões do app nesta página: a lista está vazia. Leia a seção "Segurança dos dados". Ou leia o código. O Gander é de código aberto, sob a licença MIT, e todo o código está em https://github.com/mokshablr/gander
+Você não precisa acreditar na minha palavra. Veja as permissões do app nesta página: a lista está vazia. Leia a seção "Segurança dos dados". Ou leia o código. O Binder é de código aberto, sob a licença MIT, e todo o código está em https://github.com/shashwat42/Binder
 
 Como abrir seus arquivos
 
-O Gander abre o arquivo que você entrega a ele: pelo seletor de arquivos do sistema, pelo "Abrir com" do seu gerenciador de arquivos ou de outro app, ou por uma pasta que você autoriza uma única vez. Ele não vasculha o celular nem navega por ele por conta própria, e nunca pede permissão de armazenamento. Isso faz parte do design de privacidade, não é um recurso que está faltando. Os arquivos recentes voltam com miniaturas, e as pastas autorizadas ficam a um toque.
+O Binder abre o arquivo que você entrega a ele: pelo seletor de arquivos do sistema, pelo "Abrir com" do seu gerenciador de arquivos ou de outro app, ou por uma pasta que você autoriza uma única vez. Ele não vasculha o celular nem navega por ele por conta própria, e nunca pede permissão de armazenamento. Isso faz parte do design de privacidade, não é um recurso que está faltando. Os arquivos recentes voltam com miniaturas, e as pastas autorizadas ficam a um toque.
 
 Feito para ler no celular
 
@@ -41,16 +41,16 @@ Leve, com um só download para qualquer celular
 
 Cerca de 5 MB, uma única versão que funciona em qualquer processador, sem nenhuma biblioteca nativa, no Android 8.0 ou mais recente.
 
-O que o Gander não é, sem rodeios
+O que o Binder não é, sem rodeios
 
-- O Gander é um visualizador, não um editor
+- O Binder é um visualizador, não um editor
 - O formato binário antigo .ppt não é compatível. Os formatos .xls e .doc binários, sim
 - Apresentações complexas do PowerPoint aparecem de forma aproximada, e gráficos de planilhas não são exibidos
-- Ver PDFs com todos os recursos exige o Android System WebView 125 ou mais recente. Com uma versão mais antiga, a partir do Android 9, o Gander pode mostrar as páginas como imagens, sem busca nem seleção de texto
+- Ver PDFs com todos os recursos exige o Android System WebView 125 ou mais recente. Com uma versão mais antiga, a partir do Android 9, o Binder pode mostrar as páginas como imagens, sem busca nem seleção de texto
 - O app em si está em inglês
 
-Se você quer um visualizador offline de PDF e documentos que simplesmente mostre seus arquivos e não mexa em mais nada, esse é o Gander.
+Se você quer um visualizador offline de PDF e documentos que simplesmente mostre seus arquivos e não mexa em mais nada, esse é o Binder.
 
-Código aberto, licença MIT: https://github.com/mokshablr/gander
+Código aberto, licença MIT: https://github.com/shashwat42/Binder
 
-Esta página foi traduzida do inglês. Correções, problemas e sugestões: gander@arjun.maniyani.com ou https://github.com/mokshablr/gander/issues
+Esta página foi traduzida do inglês. Correções, problemas e sugestões: gander@arjun.maniyani.com ou https://github.com/shashwat42/Binder/issues

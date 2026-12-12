@@ -1,12 +1,18 @@
 # Open source licences
 
-Gander is free software. It also renders your documents with open source
+Binder is free software, independently maintained by shashwat42. It is based on
+Gander by Arjun Maniyani and contributors. The original goose artwork is retained
+and adapted under the MIT licence.
+
+Binder source: https://github.com/shashwat42/Binder
+
+Binder also renders your documents with open source
 JavaScript libraries that are bundled into the app rather than fetched, because
-Gander has no network access at all. Their licences ask that the notices travel
+Binder has no network access at all. Their licences ask that the notices travel
 with the software, so they are reproduced in full below and this page ships
 inside the APK.
 
-You are reading this in Gander's own Markdown viewer.
+You are reading this in Binder's own Markdown viewer.
 
 ## Gander
 

@@ -1,78 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-     Gander's Material 3 colour scheme.
-
-     The palette is not new. The site, the launcher icon and the social preview have
-     run one scheme for four documented rounds of iteration: warm paper, cool ink,
-     terracotta accent. The app was the only surface it never reached. themes.xml used
-     to set exactly one of Material's thirty-five colour roles, colorPrimary, so the
-     other thirty-four still resolved to Material's baseline, which is built on purple.
-     That is why the "Open a file" button was lavender on a faintly violet white while
-     the section headers above it were blue: two accent families on one screen, neither
-     of them the brand.
-
-     colorPrimary is #AF2D18 exactly, which is the red custom property in docs/index.html. Material wants
-     the light primary at tone 40, and tone 40 of this hue lands within 0.3 of L* of the
-     hex the site already ships, so the brand red was already sitting in the right slot
-     and nothing had to be compromised to adopt it.
-
-     Secondary is deliberately cool, from the site's navy ink, rather than another tone
-     of the terracotta: warm ground, cool ink, one warm accent is the whole idea.
-
-     Every foreground and background pair here clears WCAG AA, and most clear AAA;
-     the numbers are in the commit that introduced this file. Night values live in
-     values-night/colors.xml under the same names, so themes.xml maps each role once.
--->
 <resources>
-    <color name="gander_primary">#AF2D18</color>
-    <color name="gander_on_primary">#FFFFFF</color>
-    <color name="gander_primary_container">#FFD9CE</color>
-    <color name="gander_on_primary_container">#390D00</color>
-    <color name="gander_secondary">#4F6075</color>
-    <color name="gander_on_secondary">#FFFFFF</color>
-    <color name="gander_secondary_container">#D2E4FD</color>
-    <color name="gander_on_secondary_container">#091D2E</color>
-    <color name="gander_tertiary">#6A5D2F</color>
-    <color name="gander_on_tertiary">#FFFFFF</color>
-    <color name="gander_tertiary_container">#F4E0A9</color>
-    <color name="gander_on_tertiary_container">#221B00</color>
-    <color name="gander_error">#B3261E</color>
-    <color name="gander_on_error">#FFFFFF</color>
-    <color name="gander_error_container">#F9DEDC</color>
-    <color name="gander_on_error_container">#410E0B</color>
-    <color name="gander_surface">#FEF9F0</color>
-    <color name="gander_on_surface">#1E1B15</color>
-    <color name="gander_surface_variant">#ECE1CE</color>
-    <color name="gander_on_surface_variant">#4D4636</color>
-    <color name="gander_surface_container_lowest">#FFFFFF</color>
-    <color name="gander_surface_container_low">#F8F3EA</color>
-    <color name="gander_surface_container">#F2EDE4</color>
-    <color name="gander_surface_container_high">#ECE8DF</color>
-    <color name="gander_surface_container_highest">#E7E2D9</color>
-    <color name="gander_surface_dim">#DFDACF</color>
-    <color name="gander_surface_bright">#FEF9F0</color>
-    <color name="gander_outline">#7F7664</color>
-    <color name="gander_outline_variant">#CFC5B2</color>
-    <color name="gander_inverse_surface">#333027</color>
-    <color name="gander_inverse_on_surface">#F8F3EA</color>
-    <color name="gander_inverse_primary">#FFB39E</color>
-
-    <!-- Five night values under names of their own, so the viewer can reach them on a phone
-         set to light. PDF night mode dresses the viewer's menu in them whatever the phone is
-         set to (NightChrome.kt), and a theme overlay can only name a colour, never ask for its
-         night version. values-night takes these five roles from here, so each is written once. -->
-    <color name="gander_night_primary">#FFB39E</color>
-    <color name="gander_night_on_primary">#650B00</color>
-    <color name="gander_night_on_surface">#E7E2D9</color>
-    <color name="gander_night_on_surface_variant">#CFC5B2</color>
-    <color name="gander_night_surface_container">#221F19</color>
-
-    <!-- The ground behind a track. The same warm near-black the app uses at night, and
-         deliberately with no values-night twin: a screen holding nothing but cover art is
-         dark whatever the phone is set to, so this must not invert with the theme. -->
-    <color name="audio_backdrop">#FF17130A</color>
-
-    <!-- Unchanged: the icon and the app it opens are one family already, and
-         retouching it means regenerating two baked PNGs that are not in this repo. -->
-    <color name="ic_launcher_background">#F6F1E6</color>
+    <color name="binder_primary">#1565C0</color>
+    <color name="binder_on_primary">#FFFFFF</color>
+    <color name="binder_primary_container">#D6E7FF</color>
+    <color name="binder_on_primary_container">#001C3B</color>
+    <color name="binder_secondary">#526176</color>
+    <color name="binder_on_secondary">#FFFFFF</color>
+    <color name="binder_secondary_container">#D6E4F7</color>
+    <color name="binder_on_secondary_container">#102033</color>
+    <color name="binder_tertiary">#365E9D</color>
+    <color name="binder_on_tertiary">#FFFFFF</color>
+    <color name="binder_tertiary_container">#D6E3FF</color>
+    <color name="binder_on_tertiary_container">#001B3F</color>
+    <color name="binder_error">#B3261E</color>
+    <color name="binder_on_error">#FFFFFF</color>
+    <color name="binder_error_container">#F9DEDC</color>
+    <color name="binder_on_error_container">#410E0B</color>
+    <color name="binder_surface">#FAFCFF</color>
+    <color name="binder_on_surface">#18212C</color>
+    <color name="binder_surface_variant">#E0E7F0</color>
+    <color name="binder_on_surface_variant">#424B58</color>
+    <color name="binder_surface_container_lowest">#FFFFFF</color>
+    <color name="binder_surface_container_low">#F1F6FD</color>
+    <color name="binder_surface_container">#EAF1FA</color>
+    <color name="binder_surface_container_high">#E3EBF5</color>
+    <color name="binder_surface_container_highest">#DCE5F0</color>
+    <color name="binder_surface_dim">#D4DEE9</color>
+    <color name="binder_surface_bright">#FAFCFF</color>
+    <color name="binder_outline">#727D8B</color>
+    <color name="binder_outline_variant">#C2CCD9</color>
+    <color name="binder_inverse_surface">#2D3642</color>
+    <color name="binder_inverse_on_surface">#EEF4FC</color>
+    <color name="binder_inverse_primary">#A8CAFF</color>
+    <color name="binder_night_primary">#A8CAFF</color>
+    <color name="binder_night_on_primary">#003064</color>
+    <color name="binder_night_on_surface">#DFE7F1</color>
+    <color name="binder_night_on_surface_variant">#C2CCD9</color>
+    <color name="binder_night_surface_container">#1B2532</color>
+    <color name="audio_backdrop">#FF101923</color>
+    <color name="ic_launcher_background">#0861BD</color>
 </resources>

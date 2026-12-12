@@ -4,7 +4,7 @@
 
     <!-- No permissions at all: files arrive via SAF or Open-with grants, rendering is fully offline.
          Media3 contributes ACCESS_NETWORK_STATE for streaming bitrate choice, stripped below because
-         Gander only ever plays local files. The checkPermissions task fails the build on any others. -->
+         Binder only ever plays local files. The checkPermissions task fails the build on any others. -->
     <uses-permission
         android:name="android.permission.ACCESS_NETWORK_STATE"
         tools:node="remove" />
@@ -20,7 +20,7 @@
          phone has rules of its own: see data_extraction_rules.xml, and backup_rules.xml
          for the same answer on Android 11 and older. -->
     <application
-        android:name=".GanderApp"
+        android:name=".BinderApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -28,19 +28,19 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Gander"
+        android:theme="@style/Theme.Binder"
         tools:targetApi="31">
 
         <!-- The WebView provider uploads usage and diagnostic metrics for every app that
              embeds it, package name included, from its own process, which has the network
-             access Gander does not. Documented opt-out, taken. -->
+             access Binder does not. Documented opt-out, taken. -->
         <meta-data
             android:name="android.webkit.WebView.MetricsOptOut"
             android:value="true" />
 
         <!-- Safe Browsing checks URLs a WebView loads against Google's lists, and on a
              match asks Google about it from outside this app. The only URLs here are
-             Gander's own pages with the file's name in them, which no list is about. -->
+             Binder's own pages with the file's name in them, which no list is about. -->
         <meta-data
             android:name="android.webkit.WebView.EnableSafeBrowsing"
             android:value="false" />
@@ -79,9 +79,9 @@
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <!-- content only. A file:// path from another app would be read with Gander's
+                <!-- content only. A file:// path from another app would be read with Binder's
                      access rather than the sender's, and with no storage permission the only
-                     paths Gander can read are its own private ones. -->
+                     paths Binder can read are its own private ones. -->
                 <data android:scheme="content" />
                 <data android:mimeType="image/*" />
                 <data android:mimeType="video/*" />
@@ -141,7 +141,7 @@
                 <!-- A file an app knows only as binary. WhatsApp sends one whose type it has
                      no name for this way, a .stl among them, and shows it as BIN. Android
                      matches on the type alone, never the file's name, so this is the only way
-                     Gander is offered one. Once it is here it goes by its name: see FileKind. -->
+                     Binder is offered one. Once it is here it goes by its name: see FileKind. -->
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
             <intent-filter>
@@ -196,11 +196,11 @@
             </intent-filter>
         </activity>
 
-        <!-- The viewer again, under the name Gander's own screens open it by. Not exported, so
-             only Gander can start it, which is how the viewer tells a file Gander chose from
+        <!-- The viewer again, under the name Binder's own screens open it by. Not exported, so
+             only Binder can start it, which is how the viewer tells a file Binder chose from
              one another app handed it: see ViewerActivity.INTERNAL_VIEWER for why that
-             matters. A subclass rather than an alias, so a file opened inside Gander stays in
-             Gander's card in the recent apps screen. -->
+             matters. A subclass rather than an alias, so a file opened inside Binder stays in
+             Binder's card in the recent apps screen. -->
         <activity
             android:name=".InternalViewer"
             android:exported="false"
@@ -216,9 +216,9 @@
             android:grantUriPermissions="true" />
 
         <!-- Draws PDFs where pdf.js can't run: see PdfRenderService. An isolated process has a
-             uid of its own with no storage, no network and no way into Gander's files, so
+             uid of its own with no storage, no network and no way into Binder's files, so
              PDFium reading a hostile file reaches only the descriptor it was handed. Not
-             exported, so nothing but Gander can bind it. -->
+             exported, so nothing but Binder can bind it. -->
         <service
             android:name=".PdfRenderService"
             android:isolatedProcess="true"

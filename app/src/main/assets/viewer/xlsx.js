@@ -895,7 +895,7 @@ Sheet.prototype.yOf = function (r) {
 
 /*
  * The sheet's pictures, charts and text boxes, over its cells where the workbook anchors them, or
- * null for a sheet with none. A picture is drawn, and a text box's text; a chart, which Gander does
+ * null for a sheet with none. A picture is drawn, and a text box's text; a chart, which Binder does
  * not draw, is a box where it would be, with its title, so that nobody reads a sheet without
  * knowing a chart was on it. Above the cells, and under the letters and frozen rows, which it
  * scrolls under as they do.
@@ -938,7 +938,7 @@ Sheet.prototype.artBlock = function () {
       var name = document.createElement("b");
       name.textContent = item.kind === "chart" ? (item.title || "Chart") : "Picture";
       var why = document.createElement("span");
-      why.textContent = item.kind === "chart" ? "A chart Gander can't draw yet" : "A picture in a format Gander can't show";
+      why.textContent = item.kind === "chart" ? "A chart Binder can't draw yet" : "A picture in a format Binder can't show";
       el.appendChild(name);
       el.appendChild(why);
     }

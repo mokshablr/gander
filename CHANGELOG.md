@@ -1,5 +1,15 @@
 # Changelog
 
+Binder is an independent fork of [Gander](https://github.com/mokshablr/gander).
+Versioned entries below predate the fork unless explicitly labelled Binder.
+
+## Unreleased — Binder
+
+- Establish Binder identity (`io.github.shashwat42.binder`), maintained by shashwat42.
+- Adapt the original goose into a blue-and-white spiral-binder icon.
+- Separate package names, signing configuration, links, and CI artifact names from upstream.
+
+
 ## Unreleased
 
 - **CAD drawings open**: a `.dxf`, the file CAD programs, laser cutters and CNC machines

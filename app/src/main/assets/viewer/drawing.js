@@ -1,7 +1,7 @@
 "use strict";
 
 /*
- * drawing.html: a 2D drawing, a DXF, drawn on a canvas by a page of Gander's own.
+ * drawing.html: a 2D drawing, a DXF, drawn on a canvas by a page of Binder's own.
  *
  * drawing-dxf.js reads the file into a sketch: lines by colour and pattern, areas to fill, words
  * and points. This page turns that into paths once, centred on the drawing so that a canvas's
@@ -131,7 +131,7 @@ function vwDrawStart() {
       } catch (e) {
         if (e && e.tooMany) {
           throw vwDxfProblem("This drawing is too large to show",
-            "It has more lines and curves than Gander can draw on a phone with this much memory.");
+            "It has more lines and curves than Binder can draw on a phone with this much memory.");
         }
         throw e;
       }
@@ -150,7 +150,7 @@ function vwDrawStart() {
     });
 }
 
-/* The card for a drawing with nothing in it Gander can draw, naming what is in it. */
+/* The card for a drawing with nothing in it Binder can draw, naming what is in it. */
 function vwDrawNothing(sketch) {
   var kinds = Object.keys(sketch.skipped);
   var NAMES = {
@@ -163,7 +163,7 @@ function vwDrawNothing(sketch) {
   }
   var named = kinds.map(function (k) { return NAMES[k] || k.toLowerCase(); });
   return vwDxfProblem("Nothing in this drawing can be shown",
-    "It holds only " + named.join(", ") + ", which Gander doesn't draw.");
+    "It holds only " + named.join(", ") + ", which Binder doesn't draw.");
 }
 
 /* Fewer digits the larger the number, as the STL viewer's size line has them. */

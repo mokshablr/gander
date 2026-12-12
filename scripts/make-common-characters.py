@@ -27,7 +27,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "app/src/main/java/com/arjun/gander/CommonCharacters.kt"
+OUT = Path(__file__).resolve().parent.parent / "app/src/main/java/io/github/shashwat42/binder/CommonCharacters.kt"
 ROOTS = ["/System/Library", "/Applications"]
 LANGUAGES = {
     "KOREAN": (("ko",), lambda c: 0xAC00 <= ord(c) <= 0xD7A3, 500),
@@ -100,7 +100,7 @@ def main() -> int:
     def wrapped(text, width=40):
         return "\n".join(f'        "{text[i:i + width]}" +' for i in range(0, len(text), width))[:-2]
 
-    OUT.write_text(f'''package com.arjun.gander
+    OUT.write_text(f'''package io.github.shashwat42.binder
 
 /**
  * The Hangul syllables and hanzi that Korean and Chinese are mostly written in, commonest

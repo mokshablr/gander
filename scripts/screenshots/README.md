@@ -94,7 +94,7 @@ python3 scripts/screenshots/open_file.py Documents "Tenancy Agreement"
 scripts/render-screenshot-captions.sh v1.9
 ```
 
-Override with `GANDER_SHOT_VERSION` (default `v1.9`) and `GANDER_SHOT_STORAGE`
+Override with `BINDER_SHOT_VERSION` (default `v1.9`) and `BINDER_SHOT_STORAGE`
 (the picker's label for device storage, default the emulator's product name).
 
 The app must be installed as the **debug** build. Seeding a realistic recents

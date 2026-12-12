@@ -25,7 +25,7 @@
 body { background: #ffffff; background: var(--epub-paper); }
 
 /*
- * What Gander says on this page is set in the phone's own sans-serif, asked for by that word
+ * What Binder says on this page is set in the phone's own sans-serif, asked for by that word
  * alone. A book's fonts are named in this page's head, where a name counts for the whole
  * page, so one that called a font of its own Roboto would have the address of a link drawn
  * in letters of its choosing. No font a page brings can be had by the word sans-serif.
@@ -33,7 +33,7 @@ body { background: #ffffff; background: var(--epub-paper); }
 body { font-family: sans-serif; }
 
 /*
- * What Gander says on this page stays the size the phone asks for, however large the reader
+ * What Binder says on this page stays the size the phone asks for, however large the reader
  * has set the book's type. That size is the WebView's own zoom, which reaches every letter
  * on the page, a button's as much as a chapter's: at 250% the strip's words would be taller
  * than a line of the book. So each size below is multiplied by --epub-own, which epub.js
@@ -80,7 +80,7 @@ body { font-family: sans-serif; }
   font-size: 15px;
   font-size: calc(15px * var(--epub-own, 1));
   font-weight: 500;
-  color: #af2d18;
+  color: #1565C0;
   color: var(--vw-accent);
 }
 

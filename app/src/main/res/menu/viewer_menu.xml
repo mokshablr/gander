@@ -44,7 +44,7 @@
         android:visible="false"
         app:showAsAction="never" />
     <!-- The files either side of this one in its folder, for a document opened from a folder
-         added in Gander, in the order the folder is listed in; greyed at either end. A video or a
+         added in Binder, in the order the folder is listed in; greyed at either end. A video or a
          track has the player's own buttons for this instead. Issue #87. -->
     <item
         android:id="@+id/action_next_file"
@@ -69,7 +69,7 @@
         android:title="@string/select_photo"
         android:visible="false"
         app:showAsAction="ifRoom" />
-    <!-- A photo in a folder added in Gander, from Android 11, where Android moves it to its trash
+    <!-- A photo in a folder added in Binder, from Android 11, where Android moves it to its trash
          after its own prompt. The bin is the one the home screen's swipe uncovers, tinted here as
          the share icon is. Issue #75. -->
     <item

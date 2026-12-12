@@ -1,61 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-     Night values for the roles in values/colors.xml.
-
-     The palette is not new. The site, the launcher icon and the social preview have
-     run one scheme for four documented rounds of iteration: warm paper, cool ink,
-     terracotta accent. The app was the only surface it never reached. themes.xml used
-     to set exactly one of Material's thirty-five colour roles, colorPrimary, so the
-     other thirty-four still resolved to Material's baseline, which is built on purple.
-     That is why the "Open a file" button was lavender on a faintly violet white while
-     the section headers above it were blue: two accent families on one screen, neither
-     of them the brand.
-
-     colorPrimary is #AF2D18 exactly, which is the red custom property in docs/index.html. Material wants
-     the light primary at tone 40, and tone 40 of this hue lands within 0.3 of L* of the
-     hex the site already ships, so the brand red was already sitting in the right slot
-     and nothing had to be compromised to adopt it.
-
-     Secondary is deliberately cool, from the site's navy ink, rather than another tone
-     of the terracotta: warm ground, cool ink, one warm accent is the whole idea.
-
-     Every foreground and background pair here clears WCAG AA, and most clear AAA;
-     the numbers are in the commit that introduced this file. Night values live in
-     values-night/colors.xml under the same names, so themes.xml maps each role once.
--->
 <resources>
-    <!-- Five of these are aliases of gander_night_* in values/colors.xml, which is where
-         their values are written: the viewer needs them by name on a phone set to light. -->
-    <color name="gander_primary">@color/gander_night_primary</color>
-    <color name="gander_on_primary">@color/gander_night_on_primary</color>
-    <color name="gander_primary_container">#910A00</color>
-    <color name="gander_on_primary_container">#FFD9CE</color>
-    <color name="gander_secondary">#B7C8E0</color>
-    <color name="gander_on_secondary">#21374B</color>
-    <color name="gander_secondary_container">#37485C</color>
-    <color name="gander_on_secondary_container">#D2E4FD</color>
-    <color name="gander_tertiary">#D7C68F</color>
-    <color name="gander_on_tertiary">#3A3100</color>
-    <color name="gander_tertiary_container">#514619</color>
-    <color name="gander_on_tertiary_container">#F4E0A9</color>
-    <color name="gander_error">#F2B8B5</color>
-    <color name="gander_on_error">#601410</color>
-    <color name="gander_error_container">#8C1D18</color>
-    <color name="gander_on_error_container">#F9DEDC</color>
-    <color name="gander_surface">#17130A</color>
-    <color name="gander_on_surface">@color/gander_night_on_surface</color>
-    <color name="gander_surface_variant">#4D4636</color>
-    <color name="gander_on_surface_variant">@color/gander_night_on_surface_variant</color>
-    <color name="gander_surface_container_lowest">#120E02</color>
-    <color name="gander_surface_container_low">#1E1B15</color>
-    <color name="gander_surface_container">@color/gander_night_surface_container</color>
-    <color name="gander_surface_container_high">#2D2A23</color>
-    <color name="gander_surface_container_highest">#38342D</color>
-    <color name="gander_surface_dim">#17130A</color>
-    <color name="gander_surface_bright">#3D392F</color>
-    <color name="gander_outline">#99907D</color>
-    <color name="gander_outline_variant">#4D4636</color>
-    <color name="gander_inverse_surface">#E7E2D9</color>
-    <color name="gander_inverse_on_surface">#1E1B15</color>
-    <color name="gander_inverse_primary">#AF2D18</color>
+    <color name="binder_primary">@color/binder_night_primary</color>
+    <color name="binder_on_primary">@color/binder_night_on_primary</color>
+    <color name="binder_primary_container">#00478E</color>
+    <color name="binder_on_primary_container">#D6E7FF</color>
+    <color name="binder_secondary">#BAC8DC</color>
+    <color name="binder_on_secondary">#253245</color>
+    <color name="binder_secondary_container">#3B495D</color>
+    <color name="binder_on_secondary_container">#D6E4F7</color>
+    <color name="binder_tertiary">#ACC8FF</color>
+    <color name="binder_on_tertiary">#063063</color>
+    <color name="binder_tertiary_container">#20477D</color>
+    <color name="binder_on_tertiary_container">#D6E3FF</color>
+    <color name="binder_error">#F2B8B5</color>
+    <color name="binder_on_error">#601410</color>
+    <color name="binder_error_container">#8C1D18</color>
+    <color name="binder_on_error_container">#F9DEDC</color>
+    <color name="binder_surface">#101923</color>
+    <color name="binder_on_surface">@color/binder_night_on_surface</color>
+    <color name="binder_surface_variant">#424B58</color>
+    <color name="binder_on_surface_variant">@color/binder_night_on_surface_variant</color>
+    <color name="binder_surface_container_lowest">#0A121C</color>
+    <color name="binder_surface_container_low">#161F2A</color>
+    <color name="binder_surface_container">@color/binder_night_surface_container</color>
+    <color name="binder_surface_container_high">#26303E</color>
+    <color name="binder_surface_container_highest">#313B49</color>
+    <color name="binder_surface_dim">#101923</color>
+    <color name="binder_surface_bright">#364150</color>
+    <color name="binder_outline">#8C97A6</color>
+    <color name="binder_outline_variant">#424B58</color>
+    <color name="binder_inverse_surface">#DFE7F1</color>
+    <color name="binder_inverse_on_surface">#25303C</color>
+    <color name="binder_inverse_primary">#1565C0</color>
 </resources>

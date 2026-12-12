@@ -12,56 +12,56 @@
          windowBackground is here as well as colorBackground so the warm ground reaches
          behind the list rather than showing through as the platform default.
     -->
-    <style name="Theme.Gander" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/gander_primary</item>
-        <item name="colorOnPrimary">@color/gander_on_primary</item>
-        <item name="colorPrimaryContainer">@color/gander_primary_container</item>
-        <item name="colorOnPrimaryContainer">@color/gander_on_primary_container</item>
-        <item name="colorSecondary">@color/gander_secondary</item>
-        <item name="colorOnSecondary">@color/gander_on_secondary</item>
-        <item name="colorSecondaryContainer">@color/gander_secondary_container</item>
-        <item name="colorOnSecondaryContainer">@color/gander_on_secondary_container</item>
-        <item name="colorTertiary">@color/gander_tertiary</item>
-        <item name="colorOnTertiary">@color/gander_on_tertiary</item>
-        <item name="colorTertiaryContainer">@color/gander_tertiary_container</item>
-        <item name="colorOnTertiaryContainer">@color/gander_on_tertiary_container</item>
-        <item name="colorError">@color/gander_error</item>
-        <item name="colorOnError">@color/gander_on_error</item>
-        <item name="colorErrorContainer">@color/gander_error_container</item>
-        <item name="colorOnErrorContainer">@color/gander_on_error_container</item>
-        <item name="colorSurface">@color/gander_surface</item>
-        <item name="colorOnSurface">@color/gander_on_surface</item>
-        <item name="colorOnBackground">@color/gander_on_surface</item>
-        <item name="colorSurfaceVariant">@color/gander_surface_variant</item>
-        <item name="colorOnSurfaceVariant">@color/gander_on_surface_variant</item>
-        <item name="colorSurfaceContainerLowest">@color/gander_surface_container_lowest</item>
-        <item name="colorSurfaceContainerLow">@color/gander_surface_container_low</item>
-        <item name="colorSurfaceContainer">@color/gander_surface_container</item>
-        <item name="colorSurfaceContainerHigh">@color/gander_surface_container_high</item>
-        <item name="colorSurfaceContainerHighest">@color/gander_surface_container_highest</item>
-        <item name="colorSurfaceDim">@color/gander_surface_dim</item>
-        <item name="colorSurfaceBright">@color/gander_surface_bright</item>
-        <item name="colorOutline">@color/gander_outline</item>
-        <item name="colorOutlineVariant">@color/gander_outline_variant</item>
-        <item name="colorSurfaceInverse">@color/gander_inverse_surface</item>
-        <item name="colorOnSurfaceInverse">@color/gander_inverse_on_surface</item>
-        <item name="colorPrimaryInverse">@color/gander_inverse_primary</item>
+    <style name="Theme.Binder" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/binder_primary</item>
+        <item name="colorOnPrimary">@color/binder_on_primary</item>
+        <item name="colorPrimaryContainer">@color/binder_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/binder_on_primary_container</item>
+        <item name="colorSecondary">@color/binder_secondary</item>
+        <item name="colorOnSecondary">@color/binder_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/binder_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/binder_on_secondary_container</item>
+        <item name="colorTertiary">@color/binder_tertiary</item>
+        <item name="colorOnTertiary">@color/binder_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/binder_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/binder_on_tertiary_container</item>
+        <item name="colorError">@color/binder_error</item>
+        <item name="colorOnError">@color/binder_on_error</item>
+        <item name="colorErrorContainer">@color/binder_error_container</item>
+        <item name="colorOnErrorContainer">@color/binder_on_error_container</item>
+        <item name="colorSurface">@color/binder_surface</item>
+        <item name="colorOnSurface">@color/binder_on_surface</item>
+        <item name="colorOnBackground">@color/binder_on_surface</item>
+        <item name="colorSurfaceVariant">@color/binder_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/binder_on_surface_variant</item>
+        <item name="colorSurfaceContainerLowest">@color/binder_surface_container_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/binder_surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/binder_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/binder_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/binder_surface_container_highest</item>
+        <item name="colorSurfaceDim">@color/binder_surface_dim</item>
+        <item name="colorSurfaceBright">@color/binder_surface_bright</item>
+        <item name="colorOutline">@color/binder_outline</item>
+        <item name="colorOutlineVariant">@color/binder_outline_variant</item>
+        <item name="colorSurfaceInverse">@color/binder_inverse_surface</item>
+        <item name="colorOnSurfaceInverse">@color/binder_inverse_on_surface</item>
+        <item name="colorPrimaryInverse">@color/binder_inverse_primary</item>
         <!-- Selection controls in the brand colour. Left alone, a single-choice dialog's radio
              buttons, Sort by's, took the blue-grey secondary while the Filter dialog's check
              boxes beside them took the brand colour, so two controls doing one job in one
              menu came in two colours. -->
         <item name="colorControlActivated">?attr/colorPrimary</item>
-        <item name="android:colorBackground">@color/gander_surface</item>
-        <item name="android:windowBackground">@color/gander_surface</item>
-        <item name="android:textColorHighlight">@color/gander_text_highlight</item>
-        <item name="android:windowLightStatusBar">@bool/gander_light_status_bar</item>
+        <item name="android:colorBackground">@color/binder_surface</item>
+        <item name="android:windowBackground">@color/binder_surface</item>
+        <item name="android:textColorHighlight">@color/binder_text_highlight</item>
+        <item name="android:windowLightStatusBar">@bool/binder_light_status_bar</item>
         <!-- The status bar itself, on Android 14 and older, where the app colours it. With
              nothing named here the platform used colorPrimaryDark, which Material 3 sets to
              colorPrimary: the brand red under the dark icons asked for above, and a pale pink
              under white ones at night. From Android 15 the app is drawn beneath the bar, which
              already shows the surface there, so this changes nothing on those phones. Seen in
              a screenshot on #30. -->
-        <item name="android:statusBarColor">@color/gander_surface</item>
+        <item name="android:statusBarColor">@color/binder_surface</item>
     </style>
 
     <!-- The viewer's overflow menu in the app's night colours, on a phone set to light.
@@ -71,16 +71,16 @@
          mode checkbox, and its text, which Material's light theme sets to a grey of its own
          rather than to a role: the light theme's inverse text is the grey its night theme uses,
          so that is what a phone set to dark shows. -->
-    <style name="ThemeOverlay.Gander.Menu.Night" parent="">
-        <item name="colorSurfaceContainer">@color/gander_night_surface_container</item>
-        <item name="colorOnSurface">@color/gander_night_on_surface</item>
-        <item name="colorOnSurfaceVariant">@color/gander_night_on_surface_variant</item>
-        <item name="colorPrimary">@color/gander_night_primary</item>
-        <item name="colorOnPrimary">@color/gander_night_on_primary</item>
+    <style name="ThemeOverlay.Binder.Menu.Night" parent="">
+        <item name="colorSurfaceContainer">@color/binder_night_surface_container</item>
+        <item name="colorOnSurface">@color/binder_night_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/binder_night_on_surface_variant</item>
+        <item name="colorPrimary">@color/binder_night_primary</item>
+        <item name="colorOnPrimary">@color/binder_night_on_primary</item>
         <item name="android:textColorPrimary">?android:attr/textColorPrimaryInverse</item>
     </style>
 
-    <style name="ShapeAppearance.Gander.Thumb" parent="">
+    <style name="ShapeAppearance.Binder.Thumb" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">12dp</item>
     </style>
@@ -88,7 +88,7 @@
     <!-- About dialog. Body text is inset to the dialog's own 24dp gutter; the
          tappable rows run full bleed so the ripple reaches both edges. Every
          style sets parent="" so the dotted names do not inherit each other. -->
-    <style name="Widget.Gander.About.Body" parent="">
+    <style name="Widget.Binder.About.Body" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginStart">24dp</item>
@@ -96,7 +96,7 @@
         <item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
     </style>
 
-    <style name="Widget.Gander.About.Divider" parent="">
+    <style name="Widget.Binder.About.Divider" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">1dp</item>
         <item name="android:layout_marginStart">24dp</item>
@@ -104,7 +104,7 @@
         <item name="android:background">?attr/colorOutlineVariant</item>
     </style>
 
-    <style name="Widget.Gander.About.Row" parent="">
+    <style name="Widget.Binder.About.Row" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:orientation">vertical</item>
@@ -117,14 +117,14 @@
         <item name="android:focusable">true</item>
     </style>
 
-    <style name="Widget.Gander.About.Row.Title" parent="">
+    <style name="Widget.Binder.About.Row.Title" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
         <item name="android:textColor">?attr/colorPrimary</item>
     </style>
 
-    <style name="Widget.Gander.About.Row.Subtitle" parent="">
+    <style name="Widget.Binder.About.Row.Subtitle" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textAppearance">?attr/textAppearanceBodySmall</item>

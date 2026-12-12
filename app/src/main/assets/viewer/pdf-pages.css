@@ -20,7 +20,7 @@
  *
  * Black paper because a page not drawn yet is this box and nothing else, and a white one is what
  * somebody reading in the dark turned this on to avoid. The line is the night theme's divider,
- * gander_outline_variant (L* 30.0), with the hue taken out, since a warm line on black would
+ * binder_outline_variant (L* 30.0), with the hue taken out, since a warm line on black would
  * bring back what #41 took away. About a dp thick, by --vw-zoom, and a box-shadow rather than a
  * border, which would change the box --pg-gap and PAGE_PITCH are counted against.
  */

@@ -6,6 +6,9 @@ local.properties
 *.iml
 captures/
 
+# Local agent instructions for Binder development
+/AGENTS.md
+
 # Byte cache from the screenshot generators in scripts/screenshots/
 __pycache__/
 *.pyc
@@ -38,3 +41,6 @@ scripts/screenshots/out/
 # compress between versions. Rebuild it with scripts/make-press-kit.sh before
 # uploading docs/press/ to cPanel.
 docs/press/assets/gander-press-kit.zip
+
+# Generated Binder press kit
+docs/press/assets/binder-press-kit.zip

@@ -2,7 +2,7 @@
 
 /*
  * The simple view: a PDF on a phone whose WebView pdf.js can't run on, each page a picture drawn
- * by Android's PdfRenderer in an isolated process and served by Gander under /render/. SimplePdf.kt
+ * by Android's PdfRenderer in an isolated process and served by Binder under /render/. SimplePdf.kt
  * is that half, and FileKind.PDF_SIMPLE says when a PDF comes here.
  *
  * ES5, as app.js is, since this page is for old engines. Measure it with scripts/js-floor.mjs
@@ -36,8 +36,8 @@
   var KEEP_PAGES = 5;
 
   /*
-   * How many pictures are asked for at once. Gander's renderer draws one page at a time, so a
-   * second only saves the wait between them. More would only queue in Gander, where a page asked
+   * How many pictures are asked for at once. Binder's renderer draws one page at a time, so a
+   * second only saves the wait between them. More would only queue in Binder, where a page asked
    * for can't be taken back: one the reader has flung past would still be drawn before the page
    * they stopped at.
    */
@@ -271,7 +271,7 @@
   /*
    * One page's picture. The old one stays until the new one has come, so turning night mode over
    * shows each page one way or the other and never blank. A picture that comes for a page no
-   * longer laid out is dropped, but only then: Gander draws what it is asked for whatever happens
+   * longer laid out is dropped, but only then: Binder draws what it is asked for whatever happens
    * to the asking, so the count of those in flight comes down when the picture does.
    */
   function request(s) {
@@ -376,7 +376,7 @@
   var jumps = 0;
 
   /*
-   * The sizes of pages a to b not yet known, asked of Gander for a jump. Never fails: a page it
+   * The sizes of pages a to b not yet known, asked of Binder for a jump. Never fails: a page it
    * can't size keeps the shape it has. Sizes that come for a jump a later one has overtaken are
    * dropped: that jump lays nothing out, so nothing would bring the spacers into line with them.
    */
@@ -456,7 +456,7 @@
     pump();
   }
 
-  /* What to say when Gander could not open the document, by the word it gives. */
+  /* What to say when Binder could not open the document, by the word it gives. */
   function failure(word) {
     switch (word) {
       case "password":
@@ -478,7 +478,7 @@
       case "unreadable":
         return [
           "This PDF could not be read",
-          "Gander could not read the file it was given. Opening it again usually settles this."
+          "Binder could not read the file it was given. Opening it again usually settles this."
         ];
       default:
         return ["Could not render this PDF", "Its renderer stopped."];

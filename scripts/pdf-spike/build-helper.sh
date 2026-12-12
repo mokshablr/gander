@@ -13,7 +13,7 @@ PDF="$1"
 OUT="$2"
 mkdir -p "$OUT/classes" "$OUT/assets" "$OUT/dex"
 cp "$PDF" "$OUT/assets/spike.pdf"
-"$JAVAC" --release 8 -nowarn -cp "$AJ" -d "$OUT/classes" "$HERE"/helper/src/com/arjun/gander/spikehelper/*.java
+"$JAVAC" --release 8 -nowarn -cp "$AJ" -d "$OUT/classes" "$HERE"/helper/src/io/github/shashwat42/binder/spikehelper/*.java
 "$BT/d8" --min-api 26 --lib "$AJ" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
 "$BT/aapt2" link -I "$AJ" --manifest "$HERE/helper/AndroidManifest.xml" -A "$OUT/assets" \
     --min-sdk-version 26 --target-sdk-version 34 -o "$OUT/unsigned.apk"

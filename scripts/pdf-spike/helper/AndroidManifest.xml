@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Another app, for the isolated renderer's spike: it hands Gander a PDF from its own private
+<!-- Another app, for the isolated renderer's spike: it hands Binder a PDF from its own private
      storage, the case where the descriptor PdfRenderService reads belongs to a stranger's data. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.arjun.gander.spikehelper">
+    package="io.github.shashwat42.binder.spikehelper">
 
-    <application android:label="Gander spike helper">
+    <application android:label="Binder spike helper">
         <activity
             android:name=".Go"
             android:exported="true"
@@ -12,7 +12,7 @@
 
         <provider
             android:name=".Files"
-            android:authorities="com.arjun.gander.spikehelper.files"
+            android:authorities="io.github.shashwat42.binder.spikehelper.files"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>

@@ -8,7 +8,7 @@ import ui
 # The picker's label for the device's own storage, which is what "Show roots"
 # lists. On an emulator it is the AVD product name; on a phone it is usually the
 # model. `adb shell getprop ro.product.name` is the value to try first.
-STORAGE = os.environ.get("GANDER_SHOT_STORAGE", "sdk_gphone64_arm64")
+STORAGE = os.environ.get("BINDER_SHOT_STORAGE", "sdk_gphone64_arm64")
 # Keeps matches out of the toolbar title and breadcrumb, which repeat the
 # folder name. The type-filter chips ("Images", "Audio", "Videos",
 # "Documents") are excluded by class instead: they are Buttons, and matching

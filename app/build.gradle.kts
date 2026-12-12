@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "com.arjun.gander"
+    namespace = "io.github.shashwat42.binder"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.arjun.gander"
+        applicationId = "io.github.shashwat42.binder"
         minSdk = 26
         targetSdk = 36
         versionCode = 47
@@ -24,23 +24,17 @@ android {
         testInstrumentationRunnerArguments["timeout_msec"] = "180000"
     }
 
-    // The release keystore is intentionally not in the repo. Contributors without
-    // it get an unsigned release build; debug builds always work.
-    //
-    // The password is read from GANDER_STORE_PASSWORD / GANDER_KEY_PASSWORD, which
-    // belong in ~/.gradle/gradle.properties rather than here, because this file is
-    // public and a password committed to it is a password published. The fallback
-    // is the throwaway one the README tells contributors to generate their own key
-    // with, so cloning and building keeps working with no configuration at all.
-    val releaseKeystore = rootProject.file("keystore/gander.jks")
+    // Binder uses its own local, untracked signing key. Without it, release builds are unsigned.
+    // Set BINDER_STORE_PASSWORD and optionally BINDER_KEY_PASSWORD in ~/.gradle/gradle.properties.
+    val releaseKeystore = rootProject.file("keystore/binder.jks")
     if (releaseKeystore.exists()) {
-        val storePass = (findProperty("GANDER_STORE_PASSWORD") as String?) ?: "gander-local"
-        val keyPass = (findProperty("GANDER_KEY_PASSWORD") as String?) ?: storePass
+        val storePass = providers.gradleProperty("BINDER_STORE_PASSWORD").get()
+        val keyPass = providers.gradleProperty("BINDER_KEY_PASSWORD").getOrElse(storePass)
         signingConfigs {
             create("release") {
                 storeFile = releaseKeystore
                 storePassword = storePass
-                keyAlias = "gander"
+                keyAlias = "binder"
                 keyPassword = keyPass
             }
         }
@@ -84,7 +78,7 @@ android {
     }
 
     buildFeatures {
-        // IPdfRenderer.aidl is how Gander talks to the isolated PDF renderer, and AGP 8
+        // IPdfRenderer.aidl is how Binder talks to the isolated PDF renderer, and AGP 8
         // builds no AIDL unless asked.
         aidl = true
     }
@@ -189,13 +183,13 @@ val permissionAllowlistSuffixes = setOf(
 // one without a word, as androidx.profileinstaller did.
 val exportedAllowlist = setOf(
     // The launcher's icon
-    "com.arjun.gander.MainActivity",
+    "io.github.shashwat42.binder.MainActivity",
     // Open with and Share from other apps, which take only a content URI: see INTERNAL_VIEWER
-    "com.arjun.gander.ViewerActivity",
+    "io.github.shashwat42.binder.ViewerActivity",
     // Only a sender holding android.permission.DUMP, the shell's, can reach it
     "androidx.profileinstaller.ProfileInstallReceiver",
     // Debug builds only, from src/debug: the PDF renderer's spike, which adb hands a document to
-    "com.arjun.gander.PdfSpikeActivity",
+    "io.github.shashwat42.binder.PdfSpikeActivity",
 )
 
 // The Kotlin style, as .editorconfig at the root sets it: ./gradlew ktlintCheck, or ktlintFormat
@@ -234,7 +228,7 @@ androidComponents.onVariants { variant ->
             if (unexpected.isNotEmpty()) {
                 throw GradleException(
                     buildString {
-                        appendLine("Gander ships with no permissions, but $suffix requests:")
+                        appendLine("Binder ships with no permissions, but $suffix requests:")
                         unexpected.forEach { appendLine("    $it") }
                         appendLine()
                         appendLine("A dependency added these. Either strip each one with")
@@ -310,4 +304,20 @@ dependencies {
     // Runs Google's accessibility checks on every Espresso action, which is
     // the same scan Play's pre-launch report applies to the native views
     androidTestImplementation("androidx.test.espresso:espresso-accessibility:3.7.0")
+}
+
+// Keep Android's normal output directories; add clearly named APK copies for distribution.
+tasks.register<Copy>("binderDebugApk") {
+    dependsOn("assembleDebug")
+    from(layout.buildDirectory.dir("outputs/apk/debug")) { include("*.apk") }
+    into(layout.buildDirectory.dir("outputs/binder/debug"))
+    rename { "Binder-${android.defaultConfig.versionName}-debug.apk" }
+}
+
+tasks.register<Copy>("binderReleaseApk") {
+    dependsOn("assembleRelease")
+    from(layout.buildDirectory.dir("outputs/apk/release")) { include("*.apk") }
+    into(layout.buildDirectory.dir("outputs/binder/release"))
+    val signed = rootProject.file("keystore/binder.jks").exists()
+    rename { "Binder-${android.defaultConfig.versionName}${if (signed) "" else "-unsigned"}.apk" }
 }

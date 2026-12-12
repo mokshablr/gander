@@ -4,7 +4,7 @@
 # subsampling-scale-image-view) each ship their own consumer rules inside the AAR,
 # which R8 merges in automatically.
 
-# Gander has no analytics and no crash reporting of its own, so a crash arrives as a
+# Binder has no analytics and no crash reporting of its own, so a crash arrives as a
 # stack trace pasted into a GitHub issue, or in Play's Android vitals for a Play
 # install. Obfuscated line-free frames would make either useless. Keeping these two
 # attributes costs a few kB and leaves every frame resolvable through the mapping

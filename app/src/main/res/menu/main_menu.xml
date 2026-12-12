@@ -42,11 +42,8 @@
         app:iconTint="?attr/colorOnSurface"
         app:showAsAction="ifRoom" />
 
-    <!-- Rate on a copy Google Play installed, the only install a rating can come from.
-         Any other copy gets Switch to Google Play here instead: a copy from GitHub is
-         signed with the same key as Play's, so its listing offers Update and moves it
-         over in place. Both open the listing; MainActivity.installedFromPlay picks the
-         title. -->
+    <!-- Rate appears only when Play installed this copy; sideloaded Binder does not
+         advertise an unpublished listing. -->
     <item
         android:id="@+id/action_play"
         android:title="@string/switch_to_play"
@@ -57,6 +54,6 @@
         app:showAsAction="never" />
     <item
         android:id="@+id/action_about"
-        android:title="@string/about_gander"
+        android:title="@string/about_binder"
         app:showAsAction="never" />
 </menu>

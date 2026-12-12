@@ -6,11 +6,11 @@
  *
  * DOMPurify, which the Markdown and book pages already carry, takes out script, event handlers,
  * frames and embedded objects. The page is drawn in a shadow tree, as a book's chapter is, so
- * that its stylesheets style it and nothing of Gander's around it: the card, the search
+ * that its stylesheets style it and nothing of Binder's around it: the card, the search
  * highlights and the room left for the title bar. The page's policy still refuses anything from
- * off the phone, and Gander has no internet permission besides, so a picture or a font the page
+ * off the phone, and Binder has no internet permission besides, so a picture or a font the page
  * names on a website is not drawn. One named by a path from the file's own folder is, when the
- * file was opened from a folder added in Gander, as a Markdown file's pictures are.
+ * file was opened from a folder added in Binder, as a Markdown file's pictures are.
  *
  * A link to a website, an email address or a phone number is kept, and a tap on it is offered
  * to the reader by the app, as in the other documents (#91). A link within the page scrolls to
@@ -19,7 +19,7 @@
 var vwHtml = (function () {
   /*
    * What DOMPurify takes out beyond its own list. Stylesheets are read before it runs and put in
-   * the shadow tree as they are; a linked one names a file Gander was not given. The rest would
+   * the shadow tree as they are; a linked one names a file Binder was not given. The rest would
    * load another page or a plugin, or change where addresses lead. Forms stay, to look as they
    * do, and send nothing: form-action is 'none'.
    */
@@ -36,7 +36,7 @@ var vwHtml = (function () {
   var OWN = ["class", "id", "dir", "lang", "style", "bgcolor", "text"];
 
   /*
-   * Under the page's stylesheets, which may overrule any of it. all: initial keeps Gander's own
+   * Under the page's stylesheets, which may overrule any of it. all: initial keeps Binder's own
    * font and colours from being inherited, so a page that sets none looks as it would in a
    * browser. The search highlights are here because a shadow tree does not see the page's.
    */
@@ -54,7 +54,7 @@ var vwHtml = (function () {
 
   /*
    * The encoding a page is read in: its byte order mark, else what its own meta element says,
-   * else the code page Gander guessed (TextEncoding.kt), else UTF-8.
+   * else the code page Binder guessed (TextEncoding.kt), else UTF-8.
    */
   function encodingOf(bytes, guessed) {
     if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) return "utf-8";
@@ -80,7 +80,7 @@ var vwHtml = (function () {
   function read() {
     return fetch(vwDocUrl() + "?encoding=guess").then(function (r) {
       if (!r.ok) throw new Error("Could not read the file (HTTP " + r.status + ")");
-      var guessed = r.headers.get("X-Gander-Encoding");
+      var guessed = r.headers.get("X-Binder-Encoding");
       return r.arrayBuffer().then(function (buf) { return vwShowBusy(buf, buf.byteLength); })
         .then(function (buf) {
           var bytes = new Uint8Array(buf);

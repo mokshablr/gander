@@ -2,7 +2,7 @@
 
 /*
  * prose.html: OpenDocument text, Rich Text and Word 97-2003, the word processor formats
- * Gander reads with readers of its own. Each reader is a file beside this one and
+ * Binder reads with readers of its own. Each reader is a file beside this one and
  * prose-draw.js is the half they share; this is only the choosing between them.
  *
  * The file's first bytes choose, and its name does not. These three are the formats
@@ -46,7 +46,7 @@ vwFetchDoc("buffer")
     var kind = vwProseSniff(new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 80)));
     if (!kind) {
       throw new Error("It does not begin the way an OpenDocument, Rich Text or Word " +
-        "97-2003 file does. If it was saved by an older Word, Word 2 say, Gander cannot " +
+        "97-2003 file does. If it was saved by an older Word, Word 2 say, Binder cannot " +
         "read it; re-saving it in any of those three formats will help.");
     }
     return VW_PROSE_READERS[kind](buffer, document.getElementById("container"));

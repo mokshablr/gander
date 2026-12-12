@@ -41,9 +41,9 @@ ui.sh = _sh_with_timeout
 # A phone's logcat can rotate within a minute, so the whole run is streamed to a file
 LOG = os.path.join(tempfile.mkdtemp(prefix="pdf-spike-", dir=os.environ.get("PDF_SPIKE_LOG_DIR")), "logcat.txt")
 
-PKG = "com.arjun.gander.debug"
-SPIKE = f"{PKG}/com.arjun.gander.PdfSpikeActivity"
-HELPER = "com.arjun.gander.spikehelper"
+PKG = "io.github.shashwat42.binder.debug"
+SPIKE = f"{PKG}/io.github.shashwat42.binder.PdfSpikeActivity"
+HELPER = "io.github.shashwat42.binder.spikehelper"
 NAME = "gander-test-spike.pdf"
 DOWNLOAD = "/sdcard/Download"
 
@@ -88,7 +88,7 @@ def media_id(collection, name):
 def start_spike(extra):
     # -S starts each case from a stopped app, with a renderer process of its own. Without it a
     # second start of the same document only brings the first one's task forward.
-    return sh(f"am start -S -W -a com.arjun.gander.PDF_SPIKE {extra} -n {SPIKE}")
+    return sh(f"am start -S -W -a io.github.shashwat42.binder.PDF_SPIKE {extra} -n {SPIKE}")
 
 
 def install(apk):

@@ -164,7 +164,7 @@ function vwRuleText(v) {
   return String(v);
 }
 
-/* A formula, or a part of one, Gander does not work out: its rule is left off, not taken for an error */
+/* A formula, or a part of one, Binder does not work out: its rule is left off, not taken for an error */
 function VwUnknown(what) { this.what = what; }
 
 /* An error an argument gave, carried out of its function as the function's value, as Excel carries one */
@@ -356,7 +356,7 @@ function vwEachCell(ranges, sheet, fn) {
 /*
  * For a rule, a test of a cell: true where its look applies, an object of what it gives where it
  * gives the cell something of its own, a colour or a bar, and false where it does not apply. Null
- * for a rule Gander does not draw. The test's size is the parts of formula it works out a cell.
+ * for a rule Binder does not draw. The test's size is the parts of formula it works out a cell.
  */
 function vwRuleTest(rule, sheet) {
   var test = vwRuleTestOf(rule, sheet);

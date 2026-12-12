@@ -2,7 +2,7 @@
  * Two things PPTXjs takes for granted that the format does not promise, either of which
  * puts the error card up in place of every slide. Both are put right here, in the package
  * as PPTXjs opens it and before it reads a part, so the library keeps to upstream's code
- * but for Gander's few changes (docs/VENDORED.md). Upstream has not moved since 2022 and has
+ * but for Binder's few changes (docs/VENDORED.md). Upstream has not moved since 2022 and has
  * both open, as issues 42 and 32.
  *
  * docProps/app.xml is optional, and Google Slides leaves it out. PPTXjs reads it without
@@ -514,7 +514,7 @@ function bulletsHang(root) {
 }
 
 /*
- * What Gander cannot draw is marked where it would be, by a box that says what is missing,
+ * What Binder cannot draw is marked where it would be, by a box that says what is missing,
  * as a picture in a .doc or .odt is (prose-draw.js). Left blank, a slide reads as though
  * the deck had nothing there. Three kinds, which between them mark 23 of the 97 that open of
  * the 108 decks this was tried on, Apache POI's 100 test decks among them:

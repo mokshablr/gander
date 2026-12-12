@@ -25,8 +25,8 @@ import ui  # noqa: E402
 
 LOG = os.path.join(tempfile.mkdtemp(prefix="pdf-faults-", dir=os.environ.get("PDF_SPIKE_LOG_DIR")), "logcat.txt")
 
-PKG = "com.arjun.gander.debug"
-SPIKE = f"{PKG}/com.arjun.gander.PdfSpikeActivity"
+PKG = "io.github.shashwat42.binder.debug"
+SPIKE = f"{PKG}/io.github.shashwat42.binder.PdfSpikeActivity"
 NAME = "gander-test-faults.pdf"
 DOWNLOAD = "/sdcard/Download"
 CASES = "plain,crash-open,crash-draw,segv-open,segv-draw,hang-open,hang-draw,slow-draw,frozen,reclaimed"
@@ -71,7 +71,7 @@ def first(lines, prefix):
 
 def processes():
     """Gander's own processes and its isolated ones, by pid. An isolated one can be named after
-    its service, as com.arjun.gander.debug:com.arjun.gander.PdfRenderService."""
+    its service, as io.github.shashwat42.binder.debug:io.github.shashwat42.binder.PdfRenderService."""
     own, isolated = [], []
     for line in sh("ps -A -o PID,USER,NAME").splitlines()[1:]:
         parts = line.split()
@@ -99,7 +99,7 @@ def media_id(name):
 def start(file_id, fault):
     extra = f"--es fault {fault}" if fault else ""
     # -S, so that each case has a renderer process of its own
-    return sh(f"am start -S -W -a com.arjun.gander.PDF_SPIKE -d content://media/external/file/{file_id} "
+    return sh(f"am start -S -W -a io.github.shashwat42.binder.PDF_SPIKE -d content://media/external/file/{file_id} "
               f"-t application/pdf --grant-read-uri-permission {extra} -n {SPIKE}")
 
 

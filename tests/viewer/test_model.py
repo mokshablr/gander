@@ -469,7 +469,7 @@ def test_a_binary_model_too_large_for_the_phone_is_refused_by_its_count(viewer, 
     open_model(viewer, page, "bracket.stl")
     title, detail = error(page)
     assert title == "This model is too large to show"
-    assert detail == ("Gander draws up to 10 triangles on a phone with this much memory, "
+    assert detail == ("Binder draws up to 10 triangles on a phone with this much memory, "
                       "and this model has 20.")
 
 

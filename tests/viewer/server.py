@@ -269,7 +269,7 @@ class ViewerServer:
                     if state.ranged:
                         headers["Accept-Ranges"] = "bytes"
                     if state.encoding and self.record["query"].get("encoding") == "guess":
-                        headers["X-Gander-Encoding"] = state.encoding
+                        headers["X-Binder-Encoding"] = state.encoding
                     return self._send(200, data, headers)
 
                 start, end = span

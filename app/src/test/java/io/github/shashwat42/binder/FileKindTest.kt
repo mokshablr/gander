@@ -1,5 +1,6 @@
 package io.github.shashwat42.binder
 
+import com.google.common.truth.Truth.assertThat
 import io.github.shashwat42.binder.FileKind.ARCHIVE
 import io.github.shashwat42.binder.FileKind.DOCX
 import io.github.shashwat42.binder.FileKind.DRAWING
@@ -17,7 +18,6 @@ import io.github.shashwat42.binder.FileKind.PROSE
 import io.github.shashwat42.binder.FileKind.TEXT
 import io.github.shashwat42.binder.FileKind.UNSUPPORTED
 import io.github.shashwat42.binder.FileKind.XLSX
-import com.google.common.truth.Truth.assertThat
 import java.io.File
 import org.junit.Test
 

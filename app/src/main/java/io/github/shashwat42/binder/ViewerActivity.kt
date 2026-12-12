@@ -59,8 +59,8 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import io.github.shashwat42.binder.FileKind.Companion.detect
 import com.google.android.material.appbar.MaterialToolbar
+import io.github.shashwat42.binder.FileKind.Companion.detect
 import java.io.File
 import java.io.InputStream
 import java.util.concurrent.Executors

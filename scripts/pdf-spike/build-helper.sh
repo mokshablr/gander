@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the isolated renderer spike's helper app, another app whose provider hands Gander a
+# Builds the isolated renderer spike's helper app, another app whose provider hands Binder a
 # PDF out of its own private storage. No Gradle: javac, d8, aapt2 and the debug key.
 #
 #   scripts/pdf-spike/build-helper.sh <a.pdf> <empty out dir>

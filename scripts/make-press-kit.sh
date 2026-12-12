@@ -21,6 +21,9 @@ OUT="$ASSETS/binder-press-kit.zip"
 FILES=(
   README.txt
   binder-icon-512.png
+  binder-logo-transparent.png
+  binder-lockup.png
+  binder-lockup-inverse.png
   binder-wordmark.svg
   binder-wordmark-inverse.svg
   binder-wordmark-1200.png

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tiny adb/uiautomator driver used to pose Gander for screenshots."""
+"""Tiny adb/uiautomator driver used to pose Binder for screenshots."""
 import os
 import re
 import shutil

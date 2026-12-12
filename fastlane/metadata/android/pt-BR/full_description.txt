@@ -53,4 +53,4 @@ Se você quer um visualizador offline de PDF e documentos que simplesmente mostr
 
 Código aberto, licença MIT: https://github.com/shashwat42/Binder
 
-Esta página foi traduzida do inglês. Correções, problemas e sugestões: gander@arjun.maniyani.com ou https://github.com/shashwat42/Binder/issues
+Esta página foi traduzida do inglês. Correções, problemas e sugestões: https://github.com/shashwat42/Binder/issues

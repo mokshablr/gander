@@ -225,15 +225,10 @@ width, silently. No script does this today; the two sets are separate runs.
 
 ## Things that will bite you
 
-**Shoot with the debug resource overlay removed.** `app/src/debug/res/` replaces the
-launcher icon with a wireframe grid and the app name with "Gander debug", and
-`scripts/screenshots/README.md` tells you to install the debug build without
-mentioning it. Move that directory aside, `assembleDebug`, install, capture, move it
-back — and use **absolute paths** in the restore, because the capture step `cd`s into
-`scripts/screenshots` and a relative `mv` in an EXIT trap fails silently there.
-
-Only screens showing the icon or app name are affected: welcome, home, and the About
-dialog's toolbar. Document viewers show a filename and are fine.
+**Use release branding for published captures.** Binder debug shares the current
+launcher icon with release and keeps the label "Binder debug". The historical
+wireframe artwork override has been removed. Do not move the debug resources aside;
+capture a release build for published screenshots, or account for the debug label.
 
 **Recents can be populated through the SAF picker**, so `run-as` — the whole reason
 the tooling README says to use the debug build — is not actually needed for a reshoot.

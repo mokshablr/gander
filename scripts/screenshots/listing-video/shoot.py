@@ -95,8 +95,8 @@ def check() -> int:
     dbg = adb("shell", "pm", "list", "packages", f"{PKG}.debug")
     print(f"release     {'installed' if PKG in installed.replace(PKG+'.debug','') else 'NOT INSTALLED'}")
     if dbg:
-        print("            ** a .debug build is also installed. Never shoot on it: it "
-              "carries a\n            wireframe icon and the name 'Gander debug'. **")
+        print("            ** a .debug build is also installed. Use the release package for "
+              "marketing captures; the debug app is named 'Binder debug'. **")
 
     seat_ok = w >= layers.DEV_W and h >= layers.DEV_H
     print(f"seat        {layers.DEV_W}x{layers.DEV_H}; capture is "

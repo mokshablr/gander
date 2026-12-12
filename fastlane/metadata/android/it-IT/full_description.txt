@@ -53,4 +53,4 @@ Se vuoi un visualizzatore offline di PDF e documenti che mostri semplicemente i 
 
 Open source, licenza MIT: https://github.com/shashwat42/Binder
 
-Questa pagina è tradotta dall'inglese. Correzioni, problemi e richieste di funzionalità: gander@arjun.maniyani.com oppure https://github.com/shashwat42/Binder/issues
+Questa pagina è tradotta dall'inglese. Correzioni, problemi e richieste di funzionalità: https://github.com/shashwat42/Binder/issues

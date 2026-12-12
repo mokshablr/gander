@@ -53,4 +53,4 @@ Si vous voulez une visionneuse hors ligne de PDF et de documents qui affiche sim
 
 Open source, sous licence MIT : https://github.com/shashwat42/Binder
 
-Cette page est traduite de l'anglais. Corrections, problèmes et suggestions : gander@arjun.maniyani.com ou https://github.com/shashwat42/Binder/issues
+Cette page est traduite de l'anglais. Corrections, problèmes et suggestions : https://github.com/shashwat42/Binder/issues

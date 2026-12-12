@@ -20,7 +20,7 @@ lock, trailing sizes and ZIP64, and whatever 7-Zip and Info-ZIP write, if instal
              checks would stop a damaged stream early and hide the decoder behind them
   names      names and passwords made up as bytes and read under every code page
 
-ZipFuzz.kt, compiled with the unit tests, reads each case as Gander would. Read and refused are
+ZipFuzz.kt, compiled with the unit tests, reads each case as Binder would. Read and refused are
 the two acceptable answers. Escaped (anything thrown but an IOException), invariant (a path,
 size or read the app is promised never to see), memory, a hang past --timeout and a crash are
 bugs, and the case that found one is kept under <work>/fuzz/found/ to replay.

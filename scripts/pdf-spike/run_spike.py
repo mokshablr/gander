@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs the isolated PDF renderer spike on one device and prints what came back.
 
-Every route a descriptor reaches Gander by, each handed on to PdfRenderService: MediaStore
+Every route a descriptor reaches Binder by, each handed on to PdfRenderService: MediaStore
 (and its Downloads collection from API 29), another app's provider (the helper app), the file
 picker's Downloads, and a folder picked as a tree. ANDROID_SERIAL picks the device.
 

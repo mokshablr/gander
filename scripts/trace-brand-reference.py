@@ -11,6 +11,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 BRAND = ROOT / 'docs/branding'
 SOURCE = BRAND / 'binder-reference.png'
+OUTPUT = BRAND / 'legacy-reference'
 
 
 def components(mask, width, height, minimum=6, interior=False):
@@ -131,7 +132,8 @@ def export(name,box,kind):
         data=trace(mask)
         if data:out.append(f'<path fill="{fills[key]}" fill-rule="evenodd" d="{data}"/>')
     svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"><title>Binder {kind}</title>'+''.join(out)+'</svg>\n'
-    (BRAND/f'{name}.svg').write_text(svg)
+    OUTPUT.mkdir(exist_ok=True)
+    (OUTPUT/f'{name}.svg').write_text(svg)
     print(f'{name}.svg: {width} × {height}')
 
 

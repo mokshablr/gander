@@ -52,18 +52,18 @@ The minified files are unmodified upstream distribution artifacts.
 
 ## Dual-licensed components
 
-Three of the libraries above are offered under a choice of licences. Gander
+Three of the libraries above are offered under a choice of licences. Binder
 takes the permissive option in each case, and this is the record of that
 election:
 
 - **JSZip 3.10.1** and **JSZip 2.4.0** are offered under the MIT licence or
-  GPL-3.0. Gander elects **MIT**.
+  GPL-3.0. Binder elects **MIT**.
 - **DOMPurify 3.4.17** is offered under the Apache License 2.0 or the Mozilla
-  Public License 2.0. Gander elects **Apache-2.0**.
+  Public License 2.0. Binder elects **Apache-2.0**.
 
 ## The MIT Licence
 
-Applies to Gander itself and to the following bundled libraries:
+Applies to Binder, its original project Gander, and the following bundled libraries:
 
 - marked 18.1.1, Copyright (c) 2018+ MarkedJS, and Copyright (c) 2011-2018 Christopher Jeffrey
 - KaTeX 0.19.1, Copyright (c) 2013-2020 Khan Academy and other contributors
@@ -97,7 +97,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 Applies to the following bundled library:
 
 - The JPEG 2000 decoder in `viewer/lib/wasm/openjpeg.wasm`, which pdf.js compiles
-  from OpenJPEG and Gander bundles so that PDFs using JPEG 2000 images render,
+  from OpenJPEG and Binder bundles so that PDFs using JPEG 2000 images render,
   Copyright (c) 2002-2014 Universite catholique de Louvain (UCL), Belgium;
   Copyright (c) 2002-2014 Professor Benoit Macq; Copyright (c) 2003-2014 Antonin
   Descampe; Copyright (c) 2003-2009 Francois-Olivier Devaux; Copyright (c) 2005
@@ -140,10 +140,10 @@ Applies to the following bundled libraries:
 - Markdown, which marked's licence carries the notice of, Copyright (c) 2004 John Gruber. All
   rights reserved.
 - The Adobe CMap resources in `viewer/lib/cmaps/`, which pdf.js redistributes
-  and Gander bundles for CJK text, Copyright 1990-2009 Adobe Systems
+  and Binder bundles for CJK text, Copyright 1990-2009 Adobe Systems
   Incorporated. All rights reserved.
 - The JBIG2 image decoder in `viewer/lib/wasm/jbig2.wasm`, which pdf.js compiles
-  from PDFium and Gander bundles for scanned documents, Copyright 2014 The PDFium
+  from PDFium and Binder bundles for scanned documents, Copyright 2014 The PDFium
   Authors. Its Apache-2.0 portion is reproduced below.
 
 Redistribution and use in source and binary forms, with or without modification,

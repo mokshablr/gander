@@ -7,9 +7,10 @@ maintained by [shashwat42](https://github.com/shashwat42) and based on
 [Gander](https://github.com/mokshablr/gander) by Arjun Maniyani and contributors.
 It opens documents locally, without internet access, ads, analytics, or broad storage permissions.
 
-Binder is under development. The existing version numbers and historical release notes
-are inherited from Gander; they do not indicate a published Binder release.
-There is no Binder Google Play listing or published signing fingerprint configured yet.
+Binder 1.0.0 is prepared as the first independent release (Android version code 48).
+Historical Gander release notes are retained separately below Binder's notes in the changelog.
+There is no Binder Google Play listing configured. See the repository's Releases page for
+published APKs; preparing this source does not publish a release.
 
 ## What it opens
 
@@ -48,12 +49,18 @@ The named copies are written to `app/build/outputs/binder/debug/` and
 `app/build/outputs/binder/release/`. Release output is labelled `-unsigned` without a key.
 Debug APKs use Android's debug signing and must not be distributed as production releases.
 
-For independent release signing, create and securely back up your own key at
-`keystore/binder.jks`, alias `binder`. Put `BINDER_STORE_PASSWORD` and optionally
-`BINDER_KEY_PASSWORD` in your user-level `~/.gradle/gradle.properties`, never in this repo.
-The key password defaults to the supplied store password. No signing key is included or generated.
-A Binder release cannot update an installed Gander APK; future Binder updates need the same
-application ID and signing key, plus an increased version code.
+For signed release builds, keep the keystore and private signing properties outside
+this repository and run:
+
+```sh
+python3 scripts/build-signed-release.py ../Keys/Binder/signing.properties
+```
+
+The helper validates the keystore and passes signing properties through the build process's
+environment, without placing passwords on the command line or copying keys into the repo.
+No signing credentials are included. The standard Gradle tasks still build unsigned APKs
+when no key is configured. See [the release guide](docs/RELEASING.md) for setup,
+verification, first-release steps, and the files to back up.
 
 ## Development and checks
 
@@ -75,7 +82,7 @@ on `v*` tags, and manually. Signing and GitHub Release publishing are manual for
 
 The logo keeps the original Gander goose, adapted inside a spiral binder.
 The blue-and-white launcher, themed and notification icons, wordmark, and store icon are
-built by `scripts/make-brand-assets.py` using Python, PyGObject/librsvg, and pycairo.
+built by `scripts/make-brand-assets.py` from the approved PNG using Pillow, PyGObject/librsvg, and pycairo.
 [Brand assets](docs/branding/README.md). Historical Gander screenshots, promo material, and
 fixture content are retained as upstream reference material, not represented as new Binder captures.
 

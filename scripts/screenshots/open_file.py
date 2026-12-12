@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Open a file in Gander through the SAF picker, so it lands in Recents."""
+"""Open a file in Binder through the SAF picker, so it lands in Recents."""
 import os
 import sys
 import time
@@ -61,7 +61,7 @@ def open_file(folder, filename, wait_after=6.0):
     # Long names are ellipsised, so match on a prefix. Restrict to the label
     # TextView: every row also carries a "Preview the file X" button whose
     # content-desc matches the same prefix, and tapping that hands the file to
-    # the system resolver instead of back to Gander.
+    # the system resolver instead of back to Binder.
     probe = filename.rsplit(".", 1)[0][:14]
     for scrolls in range(6):
         if ui.tap_text(probe, wait=3.0, min_y=LIST_TOP, cls="TextView", tries=1):

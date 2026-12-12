@@ -4,7 +4,7 @@
 Each case opens one PDF through the spike with a fault for FaultyPdfRenderService: a renderer
 that is killed, crashes as native code does (segv) or hangs while opening or drawing, or draws
 slowly. A segv case also fails if Android puts up a crash dialog for it. Two cases need su, so they run
-only where the shell has it, as on a google_apis emulator: "frozen" stops Gander and the
+only where the shell has it, as on a google_apis emulator: "frozen" stops Binder and the
 renderer partway through a slow page, as Android's freezer does in the background, and
 "reclaimed" kills an idle renderer as Android does for memory. Only those kills go through su:
 started by root, the spike would get no read grant for its document. ANDROID_SERIAL picks the
@@ -70,7 +70,7 @@ def first(lines, prefix):
 
 
 def processes():
-    """Gander's own processes and its isolated ones, by pid. An isolated one can be named after
+    """Binder's own processes and its isolated ones, by pid. An isolated one can be named after
     its service, as io.github.shashwat42.binder.debug:io.github.shashwat42.binder.PdfRenderService."""
     own, isolated = [], []
     for line in sh("ps -A -o PID,USER,NAME").splitlines()[1:]:
@@ -173,7 +173,7 @@ def main():
             gone = first(lines, "GONE") or ""
             alive = leftover()
             result = first(spike_lines()[seen:], "RESULT") or ""
-            # Gander carried on, which its RESULT line shows, with no dialog over it
+            # Binder carried on, which its RESULT line shows, with no dialog over it
             dialog = crash_dialog() if case.startswith("segv-") else None
             report(case, "crashed=true" in gone and not alive and not dialog and
                    (bool(result) or case.startswith("crash-")),

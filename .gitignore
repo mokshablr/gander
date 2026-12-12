@@ -44,3 +44,8 @@ docs/press/assets/gander-press-kit.zip
 
 # Generated Binder press kit
 docs/press/assets/binder-press-kit.zip
+
+# Private signing material, including accidental copies into the checkout
+*.p12
+*.jks
+/signing.properties

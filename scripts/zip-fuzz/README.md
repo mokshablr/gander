@@ -2,7 +2,7 @@
 
 `fuzz.py` does for `ZipReader`, `Deflate64`, `ZipEncryption` and `ZipNames` what
 `scripts/prose-corpus/fuzz.py` does for the prose readers: it breaks archives, and makes
-some up, and reads each one the way Gander would, with a timeout. The reading is done by
+some up, and reads each one the way Binder would, with a timeout. The reading is done by
 `app/src/test/.../ZipFuzz.kt`, compiled with the unit tests so it can see what `internal`
 hides; `classpath.gradle` hands `fuzz.py` the classpath to start it on. Needs the Python the
 fixtures use, with `cryptography` for the AES seeds. 7-Zip (`7zz`) and Info-ZIP's `zip` add

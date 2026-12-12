@@ -53,4 +53,4 @@ Binderは、渡されたファイルを開きます。システムのファイ�
 
 オープンソース、MITライセンス：https://github.com/shashwat42/Binder
 
-このページは英語から翻訳したものです。翻訳の誤りのご指摘、不具合の報告、機能の要望はこちらへ：gander@arjun.maniyani.com または https://github.com/shashwat42/Binder/issues
+このページは英語から翻訳したものです。翻訳の誤りのご指摘、不具合の報告、機能の要望はこちらへ：https://github.com/shashwat42/Binder/issues

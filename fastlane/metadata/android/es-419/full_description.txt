@@ -53,4 +53,4 @@ Si quieres un visor sin conexión de PDF y documentos que simplemente muestre tu
 
 Código abierto, licencia MIT: https://github.com/shashwat42/Binder
 
-Esta página está traducida del inglés. Correcciones, errores y sugerencias: gander@arjun.maniyani.com o https://github.com/shashwat42/Binder/issues
+Esta página está traducida del inglés. Correcciones, errores y sugerencias: https://github.com/shashwat42/Binder/issues

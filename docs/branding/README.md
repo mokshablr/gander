@@ -1,28 +1,34 @@
 # Binder identity
 
-- App name: Binder.
-- Maintainer: shashwat42.
+- App name: Binder; maintainer: shashwat42.
 - Application ID and namespace: `io.github.shashwat42.binder`.
-- Colors: blue `#0861BD`, white, pale blue `#D6E7FF`, navy goose `#1C2939`.
-- Mark: the original left-facing Gander goose inside a spiral-bound file.
+- Colors: blue `#0861BD`, white, pale blue, and a navy goose.
+- Current artwork: `binder-master.png`, approved after assembling the binder back,
+  goose, front cover, and binding as separate PNG components.
 
-`binder-concept.png` is the approved direction mockup, created with the built-in image
-creation tool. Prompt: preserve the original dark goose, white cheek and eye; place it
-inside a white spiral binder with blue accents; show launcher, themed icon and Binder wordmark.
-The shipping graphics are editable SVG paths traced directly from the approved reference,
-with attribution retained. No raster image is embedded in the SVGs. `binder-icon.svg` and `binder-themed.svg` preview them.
-Android's themed icon uses alpha only and takes its actual colors from the launcher.
+The goose peeks above the smaller back cover with the revised longer neck, whose base disappears behind the front,
+and four connected spiral rings bind the covers. All variations keep the same four
+rings and the same proportions. This supersedes the initial three-ring variants and
+the earlier floating-neck design.
 
-Run `/usr/bin/python3 scripts/make-brand-assets.py` with PyGObject (librsvg 2) and pycairo
-to regenerate Android vectors, wordmark, and PNG/SVG exports. The rounded wordmark is traced from the reference; no font is added to the app. Generated paths
-are checked in, so app builds do not require these design tools.
+The color artwork is used directly, not redrawn as vector paths. Android uses padded
+PNG foreground/monochrome resources and a cropped alpha-only notification icon.
+The themed mask preserves the goose, outlines, badge and two lines; Android chooses
+its actual colors from the user's wallpaper. The displayed themed PNG is a preview.
+The original Gander goose attribution and MIT notices remain preserved.
 
-Legacy screenshots and media elsewhere in `docs/` and `fastlane/` show upstream Gander.
-They must be recaptured from Binder before store submission or a public marketing launch.
+Run `/usr/bin/python3 scripts/make-brand-assets.py` with Pillow, PyGObject/librsvg and
+pycairo to regenerate Android resources, launcher/mask previews, color/inverse lockups,
+store icon and press assets. Rendering tools are needed only for regeneration, not
+for an Android build. The master color PNG is never modified by the exporter.
 
-The approved reference is `binder-reference.png`. To deliberately retrace it, run
-`python scripts/trace-brand-reference.py` (Pillow required), then export with the command
-above. `binder-launcher.svg`, `binder-themed.svg`, `binder-lockup.svg`, and
-`binder-wordmark.svg` preserve the variants shown on that sheet. Review renders before
-accepting a retrace: raster antialiasing and gradients cannot be represented pixel-for-pixel
-by a small set of editable vector shapes.
+The `.svg` icon/lockup files are compatibility wrappers referring to neighboring PNGs;
+they are not standalone vector artwork. The standalone wordmark lettering retains its
+existing vector outlines and is unchanged. Keep wrapper files beside their PNGs, or
+use the PNGs directly. `binder-review.png` shows the current variations.
+
+`binder-reference.png`, `binder-concept.png` and `components/` record design history.
+The old `trace-brand-reference.py` is only for the historical reference board and
+writes to `legacy-reference/`, preventing accidental replacement of approved assets.
+Legacy Gander screenshots elsewhere in the repository are not current Binder captures.
+Recapture them before store submission or marketing publication.

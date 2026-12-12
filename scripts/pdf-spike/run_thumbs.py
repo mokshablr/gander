@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Watches Gander draw a folder's PDF thumbnails through PdfThumbService, on one device.
+"""Watches Binder draw a folder's PDF thumbnails through PdfThumbService, on one device.
 
-Opens a folder granted to Gander debug with its thumbnail cache emptied, and reports the
+Opens a folder granted to Binder debug with its thumbnail cache emptied, and reports the
 renderer's process (its name, when it started and when it ended), the rows that got a picture
 and any crash or ANR. The thumbnails left in the cache are copied out, so that a run on another
 build can be compared with them pixel for pixel. --grant adds the folder through the tree picker
@@ -41,7 +41,7 @@ def say(text):
 
 
 def isolated():
-    """Gander's isolated processes running now, pid to name."""
+    """Binder's isolated processes running now, pid to name."""
     found = {}
     for line in sh("ps -A -o PID,USER,NAME").splitlines()[1:]:
         parts = line.split()
@@ -51,7 +51,7 @@ def isolated():
 
 
 class Watch(threading.Thread):
-    """Notes each isolated process of Gander's as it comes and goes, four times a second."""
+    """Notes each isolated process of Binder's as it comes and goes, four times a second."""
 
     def __init__(self):
         super().__init__(daemon=True)
@@ -176,7 +176,7 @@ def run(a, sdk, log):
     listed = rows() or []
     if not any(title == a.folder for title, _ in listed):
         if not a.grant:
-            say(f"{a.folder} is not among Gander's folders: {[t for t, _ in listed]}; rerun with --grant")
+            say(f"{a.folder} is not among Binder's folders: {[t for t, _ in listed]}; rerun with --grant")
             stream.terminate()
             return
         why = grant(a.folder, a.storage, sdk)

@@ -221,12 +221,12 @@ class ArchiveDeviceTest {
         val shared = ArchiveProvider.uriFor(target, outer, inner)
         val text = target.contentResolver.acquireContentProviderClient(shared)!!.use { client ->
             val provider = client.localContentProvider as ArchiveProvider
-            val gander = Binder.clearCallingIdentity()
+            val callingIdentity = Binder.clearCallingIdentity()
             try {
                 Binder.restoreCallingIdentity(((Process.myUid() + 1).toLong() shl 32) or Process.myPid().toLong())
                 provider.openAssetFile(shared, "r").createInputStream().use { String(it.readBytes()) }
             } finally {
-                Binder.restoreCallingIdentity(gander)
+                Binder.restoreCallingIdentity(callingIdentity)
             }
         }
         assertThat(text).contains("A file inside a zip inside a zip")

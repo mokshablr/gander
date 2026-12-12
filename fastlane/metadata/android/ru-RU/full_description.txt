@@ -53,4 +53,4 @@ Binder открывает тот файл, который вы ему перед
 
 Открытый исходный код, лицензия MIT: https://github.com/shashwat42/Binder
 
-Эта страница переведена с английского. Об ошибках и пожеланиях пишите: gander@arjun.maniyani.com или https://github.com/shashwat42/Binder/issues
+Эта страница переведена с английского. Об ошибках и пожеланиях пишите: https://github.com/shashwat42/Binder/issues

@@ -1,16 +1,17 @@
 # Changelog
 
 Binder is an independent fork of [Gander](https://github.com/mokshablr/gander).
-Versioned entries below predate the fork unless explicitly labelled Binder.
+Binder's independent releases begin at 1.0.0. Older entries and the upstream
+unreleased section are retained as historical reference.
 
-## Unreleased — Binder
+## 1.0.0 (2026-12-12)
 
 - Establish Binder identity (`io.github.shashwat42.binder`), maintained by shashwat42.
 - Adapt the original goose into a blue-and-white spiral-binder icon.
 - Separate package names, signing configuration, links, and CI artifact names from upstream.
 
 
-## Unreleased
+## Upstream unreleased (historical reference)
 
 - **CAD drawings open**: a `.dxf`, the file CAD programs, laser cutters and CNC machines
   exchange, opens as the drawing, fitted to the screen, in its own colours, with its text,

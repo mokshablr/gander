@@ -1,5 +1,11 @@
 # Screenshot tooling
 
+The marketing compositions and films in this directory are retained upstream Gander
+reference material, including hardcoded names, original URLs, narration and historical
+release metrics. They are not current Binder promotional assets. Shared capture helpers
+now target Binder; rebuild all marketing copy and captures before publishing them.
+Debug uses the shared Binder launcher artwork; the old wireframe icon overlay was removed.
+
 Regenerates the Play Store and README screenshots: the sample documents, the
 device captures, and the captioned store images.
 

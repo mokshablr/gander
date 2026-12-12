@@ -12,7 +12,7 @@ labels: bug
 
 **Device and Android version:**
 
-**Gander version** (Releases tag or app version):
+**Binder version** (Releases tag or app version):
 
 **Sample file:** if you can, attach a file that reproduces the problem with
 anything private stripped out. Rendering bugs are usually impossible to fix

@@ -6,6 +6,11 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint")
 }
 
+// The path can point outside the checkout; CI without signing material remains unsigned.
+val binderReleaseKeystore = rootProject.file(
+    providers.gradleProperty("BINDER_KEYSTORE_PATH").getOrElse("keystore/binder.jks")
+)
+
 android {
     namespace = "io.github.shashwat42.binder"
     compileSdk = 36
@@ -14,8 +19,8 @@ android {
         applicationId = "io.github.shashwat42.binder"
         minSdk = 26
         targetSdk = 36
-        versionCode = 47
-        versionName = "2.13"
+        versionCode = 48
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // A device test that hangs blocks the whole nightly run behind it, and
@@ -24,15 +29,15 @@ android {
         testInstrumentationRunnerArguments["timeout_msec"] = "180000"
     }
 
-    // Binder uses its own local, untracked signing key. Without it, release builds are unsigned.
-    // Set BINDER_STORE_PASSWORD and optionally BINDER_KEY_PASSWORD in ~/.gradle/gradle.properties.
-    val releaseKeystore = rootProject.file("keystore/binder.jks")
-    if (releaseKeystore.exists()) {
+    // Signing properties are supplied privately by scripts/build-signed-release.py.
+    // Without a local key, CI and contributor release builds remain unsigned.
+    if (binderReleaseKeystore.exists()) {
         val storePass = providers.gradleProperty("BINDER_STORE_PASSWORD").get()
         val keyPass = providers.gradleProperty("BINDER_KEY_PASSWORD").getOrElse(storePass)
         signingConfigs {
             create("release") {
-                storeFile = releaseKeystore
+                storeFile = binderReleaseKeystore
+                storeType = providers.gradleProperty("BINDER_KEYSTORE_TYPE").getOrElse("JKS")
                 storePassword = storePass
                 keyAlias = "binder"
                 keyPassword = keyPass
@@ -318,6 +323,6 @@ tasks.register<Copy>("binderReleaseApk") {
     dependsOn("assembleRelease")
     from(layout.buildDirectory.dir("outputs/apk/release")) { include("*.apk") }
     into(layout.buildDirectory.dir("outputs/binder/release"))
-    val signed = rootProject.file("keystore/binder.jks").exists()
+    val signed = binderReleaseKeystore.exists()
     rename { "Binder-${android.defaultConfig.versionName}${if (signed) "" else "-unsigned"}.apk" }
 }

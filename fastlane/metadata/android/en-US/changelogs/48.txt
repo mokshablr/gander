@@ -1,0 +1,6 @@
+Binder 1.0.0 — first independent release.
+
+- Independent application identity, maintained by shashwat42.
+- Blue-and-white goose-in-a-spiral-binder branding.
+- Offline document, image, media, archive, model and drawing viewers inherited from Gander.
+- Original Gander and third-party attribution and licenses retained.

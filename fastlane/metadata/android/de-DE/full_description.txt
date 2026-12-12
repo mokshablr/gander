@@ -53,4 +53,4 @@ Wenn Sie einen Offline-Viewer für PDFs und Dokumente suchen, der einfach Ihre D
 
 Open Source, MIT-Lizenz: https://github.com/shashwat42/Binder
 
-Diese Seite ist aus dem Englischen übersetzt. Korrekturen, Fehlerberichte und Funktionswünsche: gander@arjun.maniyani.com oder https://github.com/shashwat42/Binder/issues
+Diese Seite ist aus dem Englischen übersetzt. Korrekturen, Fehlerberichte und Funktionswünsche: https://github.com/shashwat42/Binder/issues

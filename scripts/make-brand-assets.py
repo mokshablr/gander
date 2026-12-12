@@ -8,6 +8,7 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 import cairo
 import gi
+from vector_paths import compact_path, path_groups, simplify_path
 
 gi.require_version('Rsvg', '2.0')
 from gi.repository import Rsvg
@@ -42,7 +43,15 @@ def vector(svg, size=108, mono=False, wordmark=False):
     for p in root.findall(NS+'path'):
         if (mono or wordmark) and p.get('fill')!='#0861BD':continue
         color='#FFFFFF' if wordmark or mono else p.get('fill')
-        paths.append(f'        <path android:fillColor="{color}" android:fillType="evenOdd" android:pathData="{p.attrib["d"]}" />')
+        # Simplify only Android exports; the approved SVG source stays unchanged.
+        # Use a subpixel source-space tolerance, retaining all components and holes.
+        # Each disconnected filled element is exported separately for efficient parsing.
+        data = simplify_path(p.attrib['d'], error=.6)
+        for component in path_groups(data):
+            component = compact_path(component)
+            if len(component) > 3000:
+                raise ValueError("Android vector component exceeds the path complexity limit")
+            paths.append(f'        <path android:fillColor="{color}" android:fillType="evenOdd" android:pathData="{component}" />')
     body='\n'.join(paths)
     if group:body=f'    <group {group}>\n{body}\n    </group>'
     return f'''<?xml version="1.0" encoding="utf-8"?>

@@ -67,8 +67,9 @@ internal object PortCommand {
     fun closeOver() = "x"
 
     /**
-     * The reader has taken the scroll thumb, which moves the page from outside it, where the page
-     * would see no touch of its own. A place reopened at stops being held then. See spot.js.
+     * The reader has taken the scroll thumb, or searched with the WebView's own find, either of
+     * which moves the page from outside it, where the page would see no touch of its own. A place
+     * reopened at stops being held then. See spot.js.
      */
     fun moved() = "u"
 }

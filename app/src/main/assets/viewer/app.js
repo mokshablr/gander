@@ -96,8 +96,9 @@ window.addEventListener("message", function (e) {
 
 /* One command from the app, to the page's handler, or kept for it until the page names one. */
 function vwCommand(msg) {
-  // The reader moving the page from the app, by the scroll thumb ("u") or a search, is as much
-  // a touch as a finger on the page, so a place reopened at stops pulling the screen back to it
+  // The reader moving the page from the app, by the scroll thumb or native find ("u"), a search,
+  // Go to page or Contents, is as much a touch as a finger on the page, so a place reopened at
+  // stops pulling the screen back to it
   if (msg === "u" || /^[qnpge]/.test(msg)) {
     if (typeof vwSpot !== "undefined") vwSpot.touch();
     if (msg === "u") return;

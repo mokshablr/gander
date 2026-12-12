@@ -31,10 +31,20 @@ private interface Finder {
     fun clear()
 }
 
-private class NativeFinder(private val web: WebView) : Finder {
-    override fun query(q: String) = web.findAllAsync(q)
-    override fun next() { web.findNext(true) }
-    override fun prev() { web.findNext(false) }
+/** [moved] tells the page a hit is about to move it, as the page hears nothing of native find. */
+private class NativeFinder(private val web: WebView, private val moved: () -> Unit) : Finder {
+    override fun query(q: String) {
+        moved()
+        web.findAllAsync(q)
+    }
+    override fun next() {
+        moved()
+        web.findNext(true)
+    }
+    override fun prev() {
+        moved()
+        web.findNext(false)
+    }
     override fun clear() = web.clearMatches()
 }
 
@@ -155,7 +165,7 @@ internal class InPageSearch(
                 // Native find counts from zero and only means it once done.
                 if (done) show(active + 1, total, true)
             }
-            finder = NativeFinder(web)
+            finder = NativeFinder(web) { channel.tell(PortCommand.moved()) }
         }
 
         // Every call into the finder goes through here. NativeFinder holds the WebView

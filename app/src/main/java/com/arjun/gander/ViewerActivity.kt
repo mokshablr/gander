@@ -134,7 +134,10 @@ open class ViewerActivity : AppCompatActivity() {
     private val fastScroll: FastScroll by lazy {
         FastScroll(
             this, { webView },
-            grabbed = { documentChrome?.grabbed() },
+            grabbed = {
+                documentChrome?.grabbed()
+                channel.tell(PortCommand.moved())
+            },
             released = { event ->
                 documentChrome?.touched(event)
                 readout.restartIdle()

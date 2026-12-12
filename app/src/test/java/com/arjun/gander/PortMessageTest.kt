@@ -33,6 +33,7 @@ class PortMessageTest {
         assertThat(PortCommand.barGone("23.5")).isEqualTo("b23.5")
         assertThat(PortCommand.contentsEntry(12)).isEqualTo("e12")
         assertThat(PortCommand.closeOver()).isEqualTo("x")
+        assertThat(PortCommand.moved()).isEqualTo("u")
     }
 
     /**
@@ -54,9 +55,10 @@ class PortMessageTest {
             PortCommand.barGone("0"),
             PortCommand.contentsEntry(0),
             PortCommand.closeOver(),
+            PortCommand.moved(),
         ).map { it.take(1) }
         assertThat(verbs).containsNoDuplicates()
-        assertThat(verbs).containsExactly("q", "n", "p", "c", "g", "i", "t", "b", "e", "x")
+        assertThat(verbs).containsExactly("q", "n", "p", "c", "g", "i", "t", "b", "e", "x", "u")
     }
 
     /**

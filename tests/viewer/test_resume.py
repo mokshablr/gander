@@ -97,6 +97,33 @@ def test_a_document_read_to_its_foot_is_forgotten(viewer, page, port, made, docu
     assert settled_place(page, p) == "at 0 0"
 
 
+@pytest.mark.parametrize("told, held", [("u", False), ("qzqzqz", False), (None, True)],
+                         ids=["thumb", "search", "nothing"])
+def test_moving_the_page_from_the_app_lets_go_of_a_place_reopened_at(viewer, page, port, made, told, held):
+    """
+    The scroll thumb and a search move the page from outside it, with no touch on the page. Told
+    of either, the page stops holding a reopened place, so a picture coming in afterwards doesn't
+    pull the reader back up to it. Told nothing, it is still held there, as the pictures need.
+    """
+    html, path = md_doc(made)
+    p = opened(viewer, page, port, html, path)
+    scroll_to_middle(page)
+    part, past = settled_place(page, p).split()[1:]
+    p = opened(viewer, page, port, html, path, at=f"{part}.{past}")
+    assert settled_place(page, p) == f"at {part} {past}"
+
+    if told:
+        p.send(told)
+    page.evaluate("() => window.scrollTo(0, 0)")
+    page.evaluate("""() => {
+        const late = document.createElement("div");
+        late.style.height = "400px";
+        document.querySelector("#content").appendChild(late);
+    }""")
+    page.wait_for_timeout(600)
+    assert (page.evaluate("() => window.scrollY") > 0) == held
+
+
 def test_a_document_at_its_top_says_its_start(viewer, page, port, made):
     html, path = text_doc(made)
     p = opened(viewer, page, port, html, path)

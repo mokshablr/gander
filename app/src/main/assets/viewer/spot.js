@@ -303,6 +303,7 @@ var vwSpot = (function () {
     hold: hold,
     keep: keep,
     keepParts: keepParts,
+    touch: touch,
     touched: function () { return touched; }
   };
 })();

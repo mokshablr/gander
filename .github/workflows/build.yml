@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, development]
   pull_request:
 
 # Reading the repo is all either job does, so a compromised step can't write to it
@@ -44,7 +44,7 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: gander-viewer-screenshots
+          name: binder-viewer-screenshots
           path: tests/viewer/goldens/*.png
           retention-days: 7
 
@@ -84,30 +84,30 @@ jobs:
         run: ./gradlew lintDebug
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug
+        run: ./gradlew binderDebugApk
 
       # Also builds the release merged manifest, which is the one that actually
       # ships, so checkReleasePermissions guards it too. Unsigned without a keystore.
       - name: Build release APK
-        run: ./gradlew assembleRelease
+        run: ./gradlew binderReleaseApk
 
       # Printed into the log so a tester handed the artifact link can confirm the
       # file they unzipped is the one this run produced, rather than taking it on
       # trust. GitHub rewraps artifacts in its own zip, so the hash is of the APK
       # inside, not of the download.
       - name: Checksum the debug APK
-        run: shasum -a 256 app/build/outputs/apk/debug/*.apk
+        run: shasum -a 256 app/build/outputs/binder/debug/*.apk
 
       - uses: actions/upload-artifact@v7
         with:
-          name: gander-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: binder-debug-apk
+          path: app/build/outputs/binder/debug/*.apk
 
       # Only on failure, and only the reports: the HTML test report says which
       # assertion went and with what, which a log tail does not.
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: gander-reports
+          name: binder-reports
           path: app/build/reports/
           retention-days: 7

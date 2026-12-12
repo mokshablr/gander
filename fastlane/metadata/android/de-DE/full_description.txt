@@ -1,6 +1,6 @@
 Eine kleine App, die praktisch jede Datei öffnet, komplett auf Ihrem Smartphone.
 
-Gander ist ein Offline-Viewer für Dokumente auf Android. Öffnen Sie ein PDF, ein Word-Dokument, eine Tabelle oder ein Foto: Die Datei erscheint sofort, direkt auf dem Gerät, ohne Konto, ohne Registrierung und ohne Umweg über die Cloud.
+Binder ist ein Offline-Viewer für Dokumente auf Android. Öffnen Sie ein PDF, ein Word-Dokument, eine Tabelle oder ein Foto: Die Datei erscheint sofort, direkt auf dem Gerät, ohne Konto, ohne Registrierung und ohne Umweg über die Cloud.
 
 Alle Formate, die man Ihnen typischerweise schickt:
 
@@ -19,13 +19,13 @@ Alle Formate, die man Ihnen typischerweise schickt:
 
 Von Grund auf privat, und Sie können das prüfen
 
-Gander fordert überhaupt keine Berechtigungen an. Es hat keine INTERNET-Berechtigung und kann Ihre Dokumente deshalb technisch gar nicht versenden. Es gibt keine Werbung, keine Tracker, keine Nutzungsanalyse und keine Konten.
+Binder fordert überhaupt keine Berechtigungen an. Es hat keine INTERNET-Berechtigung und kann Ihre Dokumente deshalb technisch gar nicht versenden. Es gibt keine Werbung, keine Tracker, keine Nutzungsanalyse und keine Konten.
 
-Sie müssen mir nicht einfach glauben. Sehen Sie sich auf dieser Seite die Berechtigungen der App an: Die Liste ist leer. Lesen Sie den Abschnitt „Datensicherheit“. Oder lesen Sie den Code. Gander ist Open Source unter der MIT-Lizenz, und der gesamte Code liegt unter https://github.com/mokshablr/gander
+Sie müssen mir nicht einfach glauben. Sehen Sie sich auf dieser Seite die Berechtigungen der App an: Die Liste ist leer. Lesen Sie den Abschnitt „Datensicherheit“. Oder lesen Sie den Code. Binder ist Open Source unter der MIT-Lizenz, und der gesamte Code liegt unter https://github.com/shashwat42/Binder
 
-Wie Dateien zu Gander kommen
+Wie Dateien zu Binder kommen
 
-Gander öffnet die Datei, die Sie ihm geben: über die Dateiauswahl des Systems, über „Öffnen mit“ in Ihrem Dateimanager oder einer anderen App oder aus einem Ordner, für den Sie einmalig den Zugriff erlauben. Gander scannt Ihr Smartphone nicht, durchsucht es nicht auf eigene Faust und fragt nie nach der Speicherberechtigung. Das ist bewusster Datenschutz, keine fehlende Funktion. Zuletzt geöffnete Dateien erscheinen wieder mit Vorschaubildern, und Ordner mit erlaubtem Zugriff sind nur einen Fingertipp entfernt.
+Binder öffnet die Datei, die Sie ihm geben: über die Dateiauswahl des Systems, über „Öffnen mit“ in Ihrem Dateimanager oder einer anderen App oder aus einem Ordner, für den Sie einmalig den Zugriff erlauben. Binder scannt Ihr Smartphone nicht, durchsucht es nicht auf eigene Faust und fragt nie nach der Speicherberechtigung. Das ist bewusster Datenschutz, keine fehlende Funktion. Zuletzt geöffnete Dateien erscheinen wieder mit Vorschaubildern, und Ordner mit erlaubtem Zugriff sind nur einen Fingertipp entfernt.
 
 Gemacht zum Lesen auf dem Smartphone
 
@@ -41,16 +41,16 @@ Klein und ein Download für alle Smartphones
 
 Rund 5 MB, ein einziges Paket, das auf jedem Prozessor läuft, ganz ohne native Bibliotheken, ab Android 8.0.
 
-Ganz ehrlich: Was Gander nicht ist
+Ganz ehrlich: Was Binder nicht ist
 
-- Gander ist ein Viewer, kein Editor
+- Binder ist ein Viewer, kein Editor
 - Alte binäre .ppt-Dateien werden nicht unterstützt. Binäre .xls- und .doc-Dateien schon
 - Komplexe PowerPoint-Präsentationen werden nur annähernd dargestellt, und Diagramme in Tabellenkalkulationen werden nicht angezeigt
-- Für alle PDF-Funktionen ist Android System WebView 125 oder neuer nötig. Mit einer älteren Version kann Gander ab Android 9 die Seiten als Bilder anzeigen, ohne Suche und Textauswahl
+- Für alle PDF-Funktionen ist Android System WebView 125 oder neuer nötig. Mit einer älteren Version kann Binder ab Android 9 die Seiten als Bilder anzeigen, ohne Suche und Textauswahl
 - Die App selbst ist auf Englisch
 
-Wenn Sie einen Offline-Viewer für PDFs und Dokumente suchen, der einfach Ihre Dateien anzeigt und die Finger von allem anderen lässt, dann ist das Gander.
+Wenn Sie einen Offline-Viewer für PDFs und Dokumente suchen, der einfach Ihre Dateien anzeigt und die Finger von allem anderen lässt, dann ist das Binder.
 
-Open Source, MIT-Lizenz: https://github.com/mokshablr/gander
+Open Source, MIT-Lizenz: https://github.com/shashwat42/Binder
 
-Diese Seite ist aus dem Englischen übersetzt. Korrekturen, Fehlerberichte und Funktionswünsche: gander@arjun.maniyani.com oder https://github.com/mokshablr/gander/issues
+Diese Seite ist aus dem Englischen übersetzt. Korrekturen, Fehlerberichte und Funktionswünsche: gander@arjun.maniyani.com oder https://github.com/shashwat42/Binder/issues

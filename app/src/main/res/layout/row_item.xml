@@ -35,7 +35,7 @@
             android:layout_height="match_parent"
             android:scaleType="centerCrop"
             android:visibility="gone"
-            app:shapeAppearanceOverlay="@style/ShapeAppearance.Gander.Thumb"
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.Binder.Thumb"
             xmlns:app="http://schemas.android.com/apk/res-auto" />
     </FrameLayout>
 
@@ -47,7 +47,7 @@
         android:importantForAccessibility="no"
         android:orientation="vertical">
 
-        <com.arjun.gander.TwoLineName
+        <io.github.shashwat42.binder.TwoLineName
             android:id="@+id/title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

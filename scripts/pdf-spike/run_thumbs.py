@@ -26,9 +26,9 @@ import run_spike  # noqa: E402  (its tree picker, and ui with a deadline on each
 
 ui = run_spike.ui
 
-PKG = "com.arjun.gander.debug"
-MAIN = f"{PKG}/com.arjun.gander.MainActivity"
-THUMBS = f"{PKG}:com.arjun.gander.PdfThumbService"
+PKG = "io.github.shashwat42.binder.debug"
+MAIN = f"{PKG}/io.github.shashwat42.binder.MainActivity"
+THUMBS = f"{PKG}:io.github.shashwat42.binder.PdfThumbService"
 IDLE_S = 10  # PdfThumbs.IDLE_MS
 
 

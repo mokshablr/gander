@@ -1,6 +1,6 @@
 One small app that opens practically any file, entirely on your phone.
 
-Gander is an offline document viewer for Android. Open a PDF, a Word document, a spreadsheet or a photo and it renders straight away, on the device, with no account, no sign-up and no cloud round trip.
+Binder is an offline document viewer for Android. Open a PDF, a Word document, a spreadsheet or a photo and it renders straight away, on the device, with no account, no sign-up and no cloud round trip.
 
 Every format you are likely to be sent:
 
@@ -19,13 +19,13 @@ Every format you are likely to be sent:
 
 Private by construction, and you can check it
 
-Gander requests no permissions at all. It does not hold the INTERNET permission, so it is structurally unable to send your documents anywhere. There are no ads, no trackers, no analytics and no accounts.
+Binder requests no permissions at all. It does not hold the INTERNET permission, so it is structurally unable to send your documents anywhere. There are no ads, no trackers, no analytics and no accounts.
 
-You do not have to take my word for any of that. Open App permissions on this page and there is nothing listed. Read the Data safety section. Or read the code. Gander is open source under the MIT licence, and all of it is at https://github.com/mokshablr/gander
+You do not have to take my word for any of that. Open App permissions on this page and there is nothing listed. Read the Data safety section. Or read the code. Binder is open source under the MIT licence, and all of it is at https://github.com/shashwat42/Binder
 
 How files reach it
 
-Gander opens the file you hand it, through the system file picker, through "Open with" from your file manager or another app, or from a folder you grant it once. It does not scan or browse your whole phone, and it never asks for storage permission. That is the privacy design rather than a missing feature. Recent files come back with thumbnail previews, and folders you have granted stay one tap away.
+Binder opens the file you hand it, through the system file picker, through "Open with" from your file manager or another app, or from a folder you grant it once. It does not scan or browse your whole phone, and it never asks for storage permission. That is the privacy design rather than a missing feature. Recent files come back with thumbnail previews, and folders you have granted stay one tap away.
 
 Built for reading on a phone
 
@@ -43,13 +43,13 @@ About 5 MB, a single build that runs on every processor with no native libraries
 
 Honest about what it is not
 
-- Gander is a viewer, not an editor
+- Binder is a viewer, not an editor
 - Legacy binary .ppt is not supported. Binary .xls and .doc are
 - Complex PowerPoint decks render approximately, and spreadsheet charts are not drawn
-- Viewing PDFs in full needs Android System WebView 125 or newer. With an older one, on Android 9 and later, Gander can show the pages as pictures, without search or text selection
+- Viewing PDFs in full needs Android System WebView 125 or newer. With an older one, on Android 9 and later, Binder can show the pages as pictures, without search or text selection
 
-If you want an offline PDF and document viewer that simply shows your files and keeps its hands off everything else, that is Gander.
+If you want an offline PDF and document viewer that simply shows your files and keeps its hands off everything else, that is Binder.
 
-Open source, MIT licensed: https://github.com/mokshablr/gander
+Open source, MIT licensed: https://github.com/shashwat42/Binder
 
-Issues and feature requests: https://github.com/mokshablr/gander/issues
+Issues and feature requests: https://github.com/shashwat42/Binder/issues

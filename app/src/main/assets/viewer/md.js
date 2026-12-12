@@ -26,8 +26,8 @@ if (!vwWebViewTooOld("Markdown files")) {
     .catch(function (e) { vwOpenFailed("Could not render this Markdown file", String(e)); });
 }
 
-/* The file's HTML shares the page with Gander's card and title bar, so it may not bring a
-   stylesheet. Nor may it name an element as one of Gander's own hooks, such as vwFindParts:
+/* The file's HTML shares the page with Binder's card and title bar, so it may not bring a
+   stylesheet. Nor may it name an element as one of Binder's own hooks, such as vwFindParts:
    the browser answers that name with the element wherever the page has set none. Other ids
    stay, since a link to a place in the file goes by them. */
 var PURIFY = { FORBID_TAGS: ["style"] };

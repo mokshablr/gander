@@ -2663,7 +2663,7 @@ document.addEventListener("click", function (e) {
  * INCORRECT_PASSWORD rather than failing the load, which is what makes retrying
  * free.
  *
- * The prompt is drawn in the page rather than as a native dialog because Gander
+ * The prompt is drawn in the page rather than as a native dialog because Binder
  * has no JavascriptInterface in either direction, and that absence is most of
  * what keeps an untrusted document from reaching the app. GrapheneOS's PdfViewer
  * answers the same question over a bridge; this is the cheaper half of that
@@ -2784,7 +2784,7 @@ function vwUnlockable(task) {
  * Absolute URLs for the CMap tables and the wasm image decoders, which both fail silently when
  * missing: CJK text vanishes (#21), and JPEG 2000 and JBIG2 images are left out (#24). Absolute
  * because pdf.js has its worker fetch them itself once standardFontDataUrl is set as well, since
- * Gander passes no useWorkerFetch, and the worker resolves a relative path against lib/:
+ * Binder passes no useWorkerFetch, and the worker resolves a relative path against lib/:
  * measured that way, cjk.pdf drew none of its characters. document.baseURI suits both the app
  * and the test server.
  */
@@ -2859,10 +2859,10 @@ function vwFailure(e) {
      already the right answer. */
   if (/encryption|crypto/i.test(String(e && e.message))) {
     return [
-      "This PDF is protected in a way Gander cannot open",
+      "This PDF is protected in a way Binder cannot open",
       "It is encrypted, but not with the password scheme its renderer reads, so " +
       "there is nothing you could type here that would open it. Every other " +
-      "format Gander opens still works."
+      "format Binder opens still works."
     ];
   }
   switch (e && e.name) {
@@ -2870,7 +2870,7 @@ function vwFailure(e) {
       return [
         "This PDF could not be unlocked",
         "The password was not accepted. If the file opens elsewhere, its " +
-        "protection is of a kind Gander cannot read yet."
+        "protection is of a kind Binder cannot read yet."
       ];
     case "InvalidPDFException":
       return [
@@ -2881,7 +2881,7 @@ function vwFailure(e) {
     case "ResponseException":
       return [
         "This PDF could not be read to the end",
-        "Gander lost access to the file part way through loading it. Opening it " +
+        "Binder lost access to the file part way through loading it. Opening it " +
         "again usually settles this."
       ];
     default:

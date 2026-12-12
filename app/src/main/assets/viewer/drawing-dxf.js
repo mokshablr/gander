@@ -3,7 +3,7 @@
 /*
  * drawing-dxf.js: a DXF drawing read into what drawing.js puts on the screen.
  *
- * Written for Gander, as model-stl.js is. The readers that exist were weighed first: dxf-viewer
+ * Written for Binder, as model-stl.js is. The readers that exist were weighed first: dxf-viewer
  * draws with three.js, which with its fonts is over a megabyte for one kind of file, dxf-parser
  * only reads and has not moved since 2022, and the dxf package's drawing leaves out every word
  * on the page. A DXF is text, a pair of lines at a time, so reading one is short work; what takes
@@ -79,7 +79,7 @@ function vwDxfProblem(title, detail) {
 
 function vwDxfNotDxf() {
   return vwDxfProblem("Could not open this drawing",
-    "This file is not a DXF drawing that Gander can read.");
+    "This file is not a DXF drawing that Binder can read.");
 }
 
 /*
@@ -99,7 +99,7 @@ function vwDxfDecode(bytes) {
   var start = String.fromCharCode.apply(null, bytes.subarray(0, Math.min(18, bytes.length)));
   if (start === "AutoCAD Binary DXF") {
     throw vwDxfProblem("Could not open this drawing",
-      "It is saved as a binary DXF, which Gander can't read yet. Saved as a text DXF, it opens.");
+      "It is saved as a binary DXF, which Binder can't read yet. Saved as a text DXF, it opens.");
   }
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);

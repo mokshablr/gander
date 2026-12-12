@@ -3,10 +3,10 @@
 
      This is a resource rather than an item in a values-night theme because a style
      redeclared under values-night replaces the day one outright instead of merging
-     with it: a night Theme.Gander existing only to flip this flag would silently drop
+     with it: a night Theme.Binder existing only to flip this flag would silently drop
      all thirty-five colour role mappings and put the baseline purple back. One theme,
      one qualified boolean.
 -->
 <resources>
-    <bool name="gander_light_status_bar">false</bool>
+    <bool name="binder_light_status_bar">false</bool>
 </resources>

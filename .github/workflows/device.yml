@@ -98,7 +98,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: gander-device-test-reports
+          name: binder-device-test-reports
           path: |
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
@@ -148,12 +148,12 @@ jobs:
             adb shell input keyevent 82
             echo "WebView on this image:"
             adb shell dumpsys webviewupdate | grep -i "current webview package" || true
-            ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=com.arjun.gander.PdfSimpleDeviceTest -Pandroid.testInstrumentationRunnerArguments.subFloor=required
+            ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=io.github.shashwat42.binder.PdfSimpleDeviceTest -Pandroid.testInstrumentationRunnerArguments.subFloor=required
 
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: gander-sub-floor-test-reports
+          name: binder-sub-floor-test-reports
           path: |
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/

@@ -15,7 +15,7 @@ costs 2-5 s and inside a clip that is dead air. Two recorder backends:
 import os, sys, time, subprocess
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "scripts", "screenshots"))
 import ui
-ui.PKG = "com.arjun.gander"
+ui.PKG = "io.github.shashwat42.binder"
 HERE = os.path.dirname(os.path.abspath(__file__))
 RAW = os.path.join(HERE, "raw")
 ADB = ui.ADB
@@ -25,7 +25,7 @@ FILES = {"pdf": "Tenancy Agreement", "docx": "Field Survey", "xlsx": "Q3 Operati
 
 def backend():
     p = os.path.join(RAW, ".backend")
-    return open(p).read().strip() if os.path.exists(p) else os.environ.get("GANDER_REC", "emu")
+    return open(p).read().strip() if os.path.exists(p) else os.environ.get("BINDER_REC", "emu")
 
 
 def adb(*a):
@@ -127,7 +127,7 @@ def beat_test():
     home(); open_recent("pdf", wait=4.5)
     results = {}
     for kind in ("shell", "emu"):
-        os.environ["GANDER_REC"] = kind
+        os.environ["BINDER_REC"] = kind
         p = os.path.join(RAW, ".backend")
         if os.path.exists(p): os.remove(p)
         with Rec(f"test-{kind}") as r:
@@ -162,12 +162,12 @@ def beat_about():
 
 def beat_appinfo():
     home()
-    adb("shell", "am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.arjun.gander")
+    adb("shell", "am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:io.github.shashwat42.binder")
     time.sleep(3.5); px, py = locate("Permissions", exact=True, min_y=300)
     ui.back(0.6); home(); time.sleep(0.5)               # Settings stays warm behind Gander
     with Rec("appinfo") as r:
         time.sleep(0.5); r.mark("launch")
-        adb("shell", "am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.arjun.gander")
+        adb("shell", "am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:io.github.shashwat42.binder")
         time.sleep(2.4); r.mark("tap permissions"); tap(px, py)
         time.sleep(3.0)
     ui.back(0.5); ui.back(0.5); home()

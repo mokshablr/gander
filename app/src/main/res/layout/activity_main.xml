@@ -193,7 +193,7 @@
                     android:textAppearance="?attr/textAppearanceBodyMedium"
                     android:textColor="?attr/colorOnSurfaceVariant" />
 
-                <!-- The two ways a file reaches Gander from here, in priority order. Both call
+                <!-- The two ways a file reaches Binder from here, in priority order. Both call
                      the launchers the FAB and the old Add row already used; there is no third
                      route into the picker. minWidth rather than a fixed width so a large
                      system font size grows the button instead of ellipsising the label. -->

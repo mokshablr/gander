@@ -1,7 +1,7 @@
 "use strict";
 
 /*
- * Pages of paper, for the word processor formats Gander reads itself: OpenDocument
+ * Pages of paper, for the word processor formats Binder reads itself: OpenDocument
  * text, Rich Text and Word 97-2003. Each has a reader of its own (prose-odt.js,
  * prose-rtf.js and prose-doc.js) that knows its file format and nothing about how a
  * document should look. This is the half they share, which knows how a document should

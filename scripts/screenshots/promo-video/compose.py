@@ -121,8 +121,8 @@ def timeline():
 def bed(total):
     """The bed, exactly as long as the picture (or a supplied track, faded out at the end)."""
     out = os.path.join(OUT, "bed.wav")
-    if os.environ.get("GANDER_BED"):
-        run(["ffmpeg", "-y", "-v", "error", "-i", os.environ["GANDER_BED"], "-t", f"{total:.3f}",
+    if os.environ.get("BINDER_BED"):
+        run(["ffmpeg", "-y", "-v", "error", "-i", os.environ["BINDER_BED"], "-t", f"{total:.3f}",
              "-af", f"afade=t=out:st={total - 3:.3f}:d=3", "-ar", "48000", out])
     else:
         run(["python3", os.path.join(HERE, "music.py"), out, f"{total:.2f}"])

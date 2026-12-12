@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nothing of Gander's goes into a cloud backup or a phone-to-phone transfer.
+<!-- Nothing of Binder's goes into a cloud backup or a phone-to-phone transfer.
 
      allowBackup="false" in the manifest used to say that on its own. From Android 12 it
      governs cloud backup only, and a transfer to a new phone reads these rules instead;

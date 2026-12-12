@@ -30,10 +30,10 @@ ADB = _adb()
 # The debug build, because seeding a realistic recents list needs `run-as`, which
 # only works on a debuggable package. It is the same code and the same look as
 # release; only the applicationId suffix differs.
-PKG = "com.arjun.gander.debug"
+PKG = "io.github.shashwat42.binder.debug"
 
 # Captures land where render-screenshot-captions.sh expects to find them.
-VERSION = os.environ.get("GANDER_SHOT_VERSION", "v1.9")
+VERSION = os.environ.get("BINDER_SHOT_VERSION", "v1.9")
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 RAW = os.path.join(_REPO, "docs", "screenshots", VERSION, "raw")
 os.makedirs(RAW, exist_ok=True)
@@ -140,7 +140,7 @@ def texts():
 
 
 def launch():
-    sh("shell", f"am start -n {PKG}/com.arjun.gander.MainActivity")
+    sh("shell", f"am start -n {PKG}/io.github.shashwat42.binder.MainActivity")
     time.sleep(2.2)
 
 

@@ -1,6 +1,6 @@
-# Contributing to Gander
+# Contributing to Binder
 
-Thanks for taking a look. Gander is intentionally small; the best contributions
+Thanks for taking a look. Binder is intentionally small; the best contributions
 keep it that way.
 
 ## Ground rules
@@ -51,7 +51,7 @@ card's simple view button needs a WebView below 125 and skips anywhere else;
 ./gradlew connectedDebugAndroidTest
 # on an emulator whose WebView is below 125
 ./gradlew connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.arjun.gander.PdfSimpleDeviceTest
+  -Pandroid.testInstrumentationRunnerArguments.class=io.github.shashwat42.binder.PdfSimpleDeviceTest
 ```
 
 Fixtures are generated, not hand-made. If you need a new one, add it to
@@ -60,7 +60,7 @@ for the rule about invented content.
 
 ## Adding a format
 
-The list of what Gander opens lives in more than one place, and
+The list of what Binder opens lives in more than one place, and
 `FormatRegistryTest` fails until they agree. In order:
 
 1. The extension, and the MIME type if there is one, in `FileKind.kt`.

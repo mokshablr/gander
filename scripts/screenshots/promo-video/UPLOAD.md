@@ -31,7 +31,7 @@ no timecode parameters. Google's page: support.google.com/googleplay/android-dev
 
 The bed under the video is synthesised by `music.py`, so there is nothing to license or credit.
 To swap in a different track, drop a file next to it and re-run `compose.py build` with
-`GANDER_BED=/path/to/track.wav`.
+`BINDER_BED=/path/to/track.wav`.
 
 ## Rebuilding
 

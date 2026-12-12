@@ -1201,7 +1201,11 @@ open class ViewerActivity : AppCompatActivity() {
         // a picture, a model and a card keep the bar above them.
         val floor = webViewFloorParamsFor(kind, web.settings.userAgentString)
         underFloorCard = floor.isNotEmpty()
-        if (PageChannel.handedTo(kind, pageSearches) && !underFloorCard) {
+        // A page handed the channel only to say where the reader is (keepsSpot), on an engine too
+        // old to search itself, keeps the bar standing as in 2.13: its WebView's own search can
+        // put a hit where a floating bar would cover it.
+        val floats = pageSearches || kind.paged || kind.turnsOver
+        if (PageChannel.handedTo(kind, pageSearches) && floats && !underFloorCard) {
             documentChrome = DocumentChrome(
                 this, nightChrome, ::touchExplorationOn, channel::tell, fastScroll::keepBelowBar,
                 ::applySystemBarInsets, ::keepOverDocumentClear,

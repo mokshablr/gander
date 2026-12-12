@@ -166,6 +166,26 @@ class DocumentChromeTest {
         pictures.forEach { assertWithMessage(it).that(open(it).get().documentChrome).isNull() }
     }
 
+    /**
+     * On an engine too old to search in its page, a text file, Markdown and a deck have the
+     * channel only to say where the reader is, and keep their bar standing as in 2.13, since the
+     * WebView's own search could put a hit under a floating one. A Word document and a .odt still
+     * float theirs: their page counter and night mode go over the channel.
+     */
+    @Test
+    fun onAnEngineThatCantSearchItsPageOnlyPagedAndTurnedDocumentsFloatTheirBar() {
+        ShadowWebView.setCurrentWebViewPackage(PackageInfo().apply {
+            packageName = "com.google.android.webview"
+            versionName = "100.0.4896.127"
+        })
+        listOf("deck.pptx", "notes.md", "plain.txt").forEach {
+            assertWithMessage(it).that(open(it).get().floats).isFalse()
+        }
+        listOf("report.docx", "letter.odt").forEach {
+            assertWithMessage(it).that(open(it).get().floats).isTrue()
+        }
+    }
+
     @Test
     fun thePageIsToldOnItsUrlHowMuchRoomToLeaveForTheBar() {
         val viewer = pdf()

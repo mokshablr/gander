@@ -7,7 +7,7 @@ Alle Formate, die man Ihnen typischerweise schickt:
 - PDF-Dokumente, Seite für Seite, mit Zwei-Finger-Zoom
 - Word-Dokumente (.docx, auch Word 97-2003 .doc)
 - OpenDocument-Text (.odt) und Rich Text (.rtf)
-- Excel-Tabellen (.xlsx, .xls, .xlsm, .xlsb, .csv, .ods), mit Registerkarten bei Arbeitsmappen aus mehreren Tabellenblättern
+- Excel-Tabellen (.xlsx, .xls, .xlsm, .xlsb, .csv, .ods), mit Registerkarten für mehrere Tabellenblätter
 - PowerPoint-Folien (.pptx)
 - EPUB-Bücher (.epub) ohne DRM
 - Fotos: JPG, PNG, WebP, HEIC, BMP, GIF, SVG, AVIF und mehr
@@ -16,6 +16,7 @@ Alle Formate, die man Ihnen typischerweise schickt:
 - Markdown, Webseiten (.html), reiner Text und Quellcode
 - Zip-Archive (.zip)
 - 3D-Modelle (.stl)
+- CAD-Zeichnungen (.dxf)
 
 Von Grund auf privat, und Sie können das prüfen
 
@@ -25,7 +26,7 @@ Sie müssen mir nicht einfach glauben. Sehen Sie sich auf dieser Seite die Berec
 
 Wie Dateien zu Gander kommen
 
-Gander öffnet die Datei, die Sie ihm geben: über die Dateiauswahl des Systems, über „Öffnen mit“ in Ihrem Dateimanager oder einer anderen App oder aus einem Ordner, für den Sie einmalig den Zugriff erlauben. Gander scannt Ihr Smartphone nicht, durchsucht es nicht auf eigene Faust und fragt nie nach der Speicherberechtigung. Das ist bewusster Datenschutz, keine fehlende Funktion. Zuletzt geöffnete Dateien erscheinen wieder mit Vorschaubildern, und Ordner mit erlaubtem Zugriff sind nur einen Fingertipp entfernt.
+Gander öffnet die Datei, die Sie ihm geben: über die Dateiauswahl des Systems, über „Öffnen mit“ in Ihrem Dateimanager oder einer anderen App oder aus einem Ordner, für den Sie einmalig den Zugriff erlauben. Gander durchsucht Ihr Smartphone nicht von sich aus und fragt nie nach der Speicherberechtigung. Das ist bewusster Datenschutz, keine fehlende Funktion. Zuletzt geöffnete Dateien erscheinen wieder mit Vorschaubildern, und Ordner mit erlaubtem Zugriff sind nur einen Fingertipp entfernt.
 
 Gemacht zum Lesen auf dem Smartphone
 

@@ -16,6 +16,7 @@ Every format you are likely to be sent:
 - Markdown, web pages (.html), plain text, and source code
 - Zip archives (.zip)
 - 3D models (.stl)
+- CAD drawings (.dxf)
 
 Private by construction, and you can check it
 

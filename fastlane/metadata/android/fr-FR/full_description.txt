@@ -7,7 +7,7 @@ Tous les formats qu'on vous envoie :
 - Documents PDF, page par page, avec zoom par pincement
 - Documents Word (.docx, et Word 97-2003 .doc)
 - Textes OpenDocument (.odt) et Rich Text (.rtf)
-- Feuilles de calcul Excel (.xlsx, .xls, .xlsm, .xlsb, .csv, .ods), avec des onglets pour les classeurs à plusieurs feuilles
+- Feuilles de calcul Excel (.xlsx, .xls, .xlsm, .xlsb, .csv, .ods), avec un onglet par feuille
 - Présentations PowerPoint (.pptx)
 - Livres EPUB (.epub) sans DRM
 - Photos : JPG, PNG, WebP, HEIC, BMP, GIF, SVG, AVIF, etc.
@@ -16,6 +16,7 @@ Tous les formats qu'on vous envoie :
 - Markdown, pages web (.html), texte brut et code source
 - Archives Zip (.zip)
 - Modèles 3D (.stl)
+- Dessins CAD (.dxf)
 
 Confidentialité dès la conception, et vérifiable
 

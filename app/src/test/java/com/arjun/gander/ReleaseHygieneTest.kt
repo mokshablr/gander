@@ -47,7 +47,7 @@ class ReleaseHygieneTest {
          * while the English one leaves it out, because Play Console flags the
          * English phrase as a promotion keyword and none of the translated ones.
          */
-        const val TRANSLATED_FROM = "d0db8fd1d41a0d6bbd8f55bd757ce9c662b6fe906ba0ecaf212df30c60a50172"
+        const val TRANSLATED_FROM = "ebeae74b87397f31e334650c4b70e47287bf75641ef022fb0c79cfdf44a93916"
 
         /** Every listing language beside the English, read off the disk. */
         val TRANSLATIONS: List<File> = LISTING.listFiles { f -> f.isDirectory && f.name != "en-US" }

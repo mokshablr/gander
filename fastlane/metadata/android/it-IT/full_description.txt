@@ -16,6 +16,7 @@ Tutti i formati che probabilmente ti invieranno:
 - Markdown, pagine web (.html), testo semplice e codice sorgente
 - Archivi Zip (.zip)
 - Modelli 3D (.stl)
+- Disegni CAD (.dxf)
 
 Privacy integrata nel design, e puoi verificarlo
 

@@ -16,6 +16,7 @@ Todos los formatos que sueles recibir:
 - Markdown, páginas web (.html), texto plano y código fuente
 - Archivos Zip (.zip)
 - Modelos 3D (.stl)
+- Planos CAD (.dxf)
 
 Privacidad por diseño, y puedes comprobarlo
 

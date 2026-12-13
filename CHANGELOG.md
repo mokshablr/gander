@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.14 (2026-12-13)
 
 - **CAD drawings open**: a `.dxf`, the file CAD programs, laser cutters and CNC machines
   exchange, opens as the drawing, fitted to the screen, in its own colours, with its text,

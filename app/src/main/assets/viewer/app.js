@@ -394,14 +394,23 @@ function vwPrintSizes(sheets) {
  * javascript: and a list of bad schemes would have to know every such spelling.
  */
 function vwDisarmLinks(root) {
-  var links = root.querySelectorAll("a[href], area[href]");
+  // An SVG link may carry its address as xlink:href instead, which a[href] doesn't match
+  var links = root.querySelectorAll("a[href], area[href], a[*|href]");
   for (var i = 0; i < links.length; i++) {
-    var href = links[i].getAttribute("href").trim();
+    var href = vwLinkAddress(links[i]).trim();
     if (href.charAt(0) === "#") continue;
     var scheme = /^([a-z][a-z0-9+.-]*):/i.exec(href);
     if (scheme && /^(https?|mailto|tel)$/i.test(scheme[1])) continue;
     links[i].removeAttribute("href");
+    links[i].removeAttributeNS(VW_XLINK, "href");
   }
+}
+
+var VW_XLINK = "http://www.w3.org/1999/xlink";
+
+/* Where [link] goes, by its href or, for an SVG link, its xlink:href */
+function vwLinkAddress(link) {
+  return link.getAttribute("href") || link.getAttributeNS(VW_XLINK, "href") || "";
 }
 
 /*

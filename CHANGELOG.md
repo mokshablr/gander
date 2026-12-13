@@ -53,6 +53,9 @@
 - Save a copy no longer holds the viewer still while a cloud app works out how large the file is.
 - With Android System WebView older than 87, a spreadsheet's pictures, charts and text boxes sit
   where the sheet puts them, rather than all at its left edge.
+- In a web page, tapping a link inside a drawing (SVG) to another file no longer leaves a blank
+  page in place of the document. It does nothing, as other links to files do, and one to a place
+  further down the page goes there.
 
 ## 2.13 (2026-12-06)
 

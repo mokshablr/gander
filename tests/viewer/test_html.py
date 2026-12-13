@@ -81,6 +81,36 @@ def test_a_link_within_the_page_scrolls_to_its_place(viewer, page):
     assert page.evaluate("location.hash") == ""
 
 
+SVG_LINKS = (
+    '<!doctype html><html><body><h1>Plan</h1><svg width="300" height="90" xmlns="http://www.w3.org/2000/svg"'
+    ' xmlns:xlink="http://www.w3.org/1999/xlink">'
+    '<a id="other" xlink:href="other.html"><rect width="300" height="30"/></a>'
+    '<a id="web" xlink:href="https://example.com/"><rect y="30" width="300" height="30"/></a>'
+    '<a id="near" xlink:href="#far"><rect y="60" width="300" height="30"/></a>'
+    '</svg><div style="height:3000px"></div><h2 id="far">Far</h2></body></html>'
+)
+
+
+def svg_links(page):
+    return shadow(page, """
+        return [...root.querySelectorAll('svg a')].map(a =>
+            [a.id, a.getAttribute('href') || a.getAttributeNS('http://www.w3.org/1999/xlink', 'href')]);
+    """)
+
+
+def test_an_svg_link_written_with_xlink_is_kept_or_made_text_as_any_link_is(viewer, page, made):
+    opened(viewer, page, made("svg-links.htm", SVG_LINKS))
+    assert svg_links(page) == [["other", None], ["web", "https://example.com/"], ["near", "#far"]]
+
+
+def test_an_svg_link_within_the_page_scrolls_to_its_place(viewer, page, made):
+    page.set_viewport_size({"width": 412, "height": 800})
+    opened(viewer, page, made("svg-links.htm", SVG_LINKS))
+    shadow(page, "root.getElementById('near').dispatchEvent(new MouseEvent('click', {bubbles: true, composed: true, cancelable: true}))")
+    page.wait_for_function("() => scrollY > 1000")
+    assert page.evaluate("location.hash") == ""
+
+
 def test_a_picture_beside_the_file_is_asked_of_the_folder(viewer, page):
     opened(viewer, page)
     src = shadow(page, "return root.querySelector('img').getAttribute('src')")

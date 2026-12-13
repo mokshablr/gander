@@ -115,9 +115,9 @@ var vwHtml = (function () {
 
   /* A link within the page, to an id or to an anchor's name, scrolls to it in the shadow tree */
   function followWithin(shadow, event) {
-    var link = event.target.closest ? event.target.closest("a[href]") : null;
+    var link = event.target.closest ? event.target.closest("a[href], a[*|href]") : null;
     if (!link) return;
-    var href = link.getAttribute("href");
+    var href = vwLinkAddress(link);
     if (href.charAt(0) !== "#") return;
     event.preventDefault();
     var id = decodeURIComponent(href.slice(1));

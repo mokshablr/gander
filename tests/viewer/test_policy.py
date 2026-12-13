@@ -190,10 +190,24 @@ def test_only_web_mail_phone_and_in_page_links_keep_their_address(viewer, page):
             a.setAttribute("href", h);
             root.appendChild(a);
         }
+        // The same addresses on SVG links, written as xlink:href
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        for (const h of hrefs) {
+            const a = document.createElementNS("http://www.w3.org/2000/svg", "a");
+            a.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", h);
+            svg.appendChild(a);
+        }
+        root.appendChild(svg);
         vwDisarmLinks(root);
-        return Array.from(root.children).map(a => a.getAttribute("href")).filter(h => h !== null);
+        const xlinked = Array.from(svg.children)
+            .map(a => a.getAttributeNS("http://www.w3.org/1999/xlink", "href")).filter(h => h !== null);
+        const plain = Array.from(root.children).filter(a => a !== svg)
+            .map(a => a.getAttribute("href")).filter(h => h !== null);
+        return {plain, xlinked};
     }""")
-    assert kept == [
+    wanted = [
         "#heading", "https://example.com/", "HTTP://EXAMPLE.COM/", "mailto:a@example.com",
         "tel:+15550100",
     ]
+    assert kept["plain"] == wanted
+    assert kept["xlinked"] == wanted

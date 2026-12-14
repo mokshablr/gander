@@ -8571,7 +8571,12 @@
                         oleObjNode = getTextByPathList(node, ["a:graphic", "a:graphicData", "p:oleObj"]);
                     }
                     //console.log("node:", node, "oleObjNode:", oleObjNode)
-                    if (oleObjNode !== undefined){
+                    if (oleObjNode !== undefined && oleObjNode["p:pic"] === undefined) {
+                        // Gander, #100: an object saved as PowerPoint 2007 saved one keeps its picture
+                        // only in the slide's VML drawing, and was drawn as nothing at all
+                        result = vmlObjectPicture(node, oleObjNode, warpObj)
+                            || missingPlace("p:graphicFrame", node, undefined, source, sType);
+                    } else if (oleObjNode !== undefined){
                         result = processGroupSpNode(oleObjNode, warpObj, source);
                     }
                     break;
@@ -8579,6 +8584,45 @@
             }
 
             return result;
+        }
+
+        // Gander, #100: the picture of an embedded object, such as a formula from Office's old
+        // equation editor, that PowerPoint 2007 kept only in the slide's VML drawing. The object
+        // names its shape there by o:spid, and the shape its picture by o:relid in the drawing's
+        // own relationships. Placed where the object is, as a picture is. "" if any link is missing.
+        function vmlObjectPicture(node, oleObjNode, warpObj) {
+            var spid = getTextByPathList(oleObjNode, ["attrs", "spid"]) || getTextByPathList(node,
+                ["a:graphic", "a:graphicData", "mc:AlternateContent", "mc:Choice", "p:oleObj", "attrs", "spid"]);
+            var xfrm = node["p:xfrm"];
+            var zip = warpObj["zip"];
+            var rels = warpObj["slideResObj"] || {};
+            if (!spid || !xfrm) return "";
+            for (var rid in rels) {
+                if (rels[rid]["type"] != "vmlDrawing" || !zip.file(rels[rid]["target"])) continue;
+                var vmlPath = rels[rid]["target"];
+                var shapes = zip.file(vmlPath).asText().split(/<v:shape(?=[\s>])/);
+                for (var i = 1; i < shapes.length; i++) {
+                    var shape = shapes[i].split("</v:shape>")[0];
+                    // Later versions name the shape by o:spid, earlier ones by its id
+                    var head = shape.slice(0, shape.indexOf(">"));
+                    if (head.indexOf('o:spid="' + spid + '"') < 0 && head.indexOf(' id="' + spid + '"') < 0) continue;
+                    var relid = /<v:imagedata\b[^>]*\bo:relid="([^"]+)"/.exec(shape);
+                    var relsFile = zip.file(vmlPath.replace(/([^\/]+)$/, "_rels/$1.rels"));
+                    if (!relid || !relsFile) return "";
+                    var rel = relsFile.asText().split("<Relationship ").filter(function (r) {
+                        return r.indexOf('Id="' + relid[1] + '"') >= 0;
+                    })[0];
+                    var target = rel && /Target="([^"]+)"/.exec(rel);
+                    var imgPath = target && target[1].replace("../", "ppt/");
+                    if (!imgPath || !zip.file(imgPath)) return "";
+                    var order = getTextByPathList(node, ["attrs", "order"]);
+                    return "<div class='block content' style='" + getPosition(xfrm, node, undefined, undefined) +
+                        getSize(xfrm, undefined, undefined) + (order === undefined ? "" : " z-index: " + order + ";") +
+                        "'><img src='data:" + getMimeType(extractFileExtension(imgPath)) + ";base64," +
+                        base64ArrayBuffer(zip.file(imgPath).asArrayBuffer()) + "' style='width: 100%; height: 100%'/></div>";
+                }
+            }
+            return "";
         }
 
         function processSpPrNode(node, warpObj) {

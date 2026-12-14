@@ -86,6 +86,7 @@ class VendoredLibsTest {
             "pptx/pptxjs.js", "pptx/divs2slides.js", "pptx/filereader.js",
             "pptx/jquery.min.js", "pptx/jszip2.min.js", "pptx/d3.min.js",
             "pptx/nv.d3.min.js", "pptx/pptxjs.css", "pptx/nv.d3.min.css",
+            "emf/browser.mjs", "emf/LICENSE", "emf/THIRD_PARTY_NOTICES",
         )
         expected.forEach { name ->
             val f = File(LIB, name)

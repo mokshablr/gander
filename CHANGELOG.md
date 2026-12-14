@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Slides draw their Windows metafile pictures, WMF and EMF, the format of many diagrams pasted
+  from older programs and of formulas made with Office's old equation editor (#100, thanks
+  @raunak-1703). Each was a box saying it could not be shown. On a phone whose Android System
+  WebView is older than version 80 they keep the box.
+- An object a deck from PowerPoint 2007 keeps, such as an equation or a chart pasted from Excel,
+  is drawn from the picture the deck keeps of it, where it was left out with nothing in its place.
+
 ## 2.14 (2026-12-13)
 
 - **CAD drawings open**: a `.dxf`, the file CAD programs, laser cutters and CNC machines

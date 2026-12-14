@@ -680,9 +680,9 @@ def test_a_chart_that_throws_as_it_is_drawn_is_left_out_and_the_deck_drawn(viewe
 
 def test_a_picture_or_chart_that_never_draws_is_marked_where_it_would_be(viewer, page):
     """
-    A Windows metafile is a picture no browser draws, a PNG cut short draws nothing either, and
-    PPTXjs draws no radar chart. None of them throws, and each was left blank. Each is
-    marked where it would be now, and the whole PNG beside them is drawn.
+    A TIFF is a picture no browser draws, a PNG cut short draws nothing either, and PPTXjs
+    draws no radar chart. None of them throws, and each was left blank. Each is marked where
+    it would be now, and the whole PNG beside them is drawn.
     """
     viewer("pptx.html", "undrawn.pptx")
     wait_for_deck(page, 2)
@@ -695,6 +695,99 @@ def test_a_picture_or_chart_that_never_draws_is_marked_where_it_would_be(viewer,
     ]
     assert page.evaluate("[...document.querySelectorAll('#result img')].map(i => i.naturalWidth)") == [60]
     assert "Beside the chart" in page.text_content("#result")
+
+
+# ---------------------------------------------------------------------------
+# Windows metafiles: see metafile.js, and the lines marked Gander, #100 in lib/pptx/pptxjs.js
+# ---------------------------------------------------------------------------
+
+METAFILES_DRAWN = """() => [...document.querySelectorAll('#result img')]
+    .filter(i => i.getAttribute('src').startsWith('data:image/svg+xml') && i.complete && i.naturalWidth).length"""
+
+
+def middle_colour(page, img):
+    """The colour in the middle of a picture as the page shows it, read off a screenshot of it."""
+    shot = Image.open(io.BytesIO(img.screenshot())).convert("RGB")
+    return shot.getpixel((shot.width // 2, shot.height // 2))
+
+
+def near(colour, expected):
+    return all(abs(a - b) <= 3 for a, b in zip(colour, expected))
+
+
+def test_windows_metafiles_are_drawn_where_they_are_and_those_that_cannot_be_are_marked(viewer, page):
+    """
+    No browser draws a WMF or an EMF, and each was a box (#100). metafile.js draws each as SVG,
+    filled as the file says, and so the picture of an object PowerPoint 2007 kept only in the
+    slide's VML drawing, which was drawn as nothing at all. A metafile cut short inside its
+    headers keeps its box rather than coming out blank, and so does an object whose picture
+    the drawing does not have.
+    """
+    viewer("pptx.html", "metafiles.pptx")
+    wait_for_deck(page, 2)
+    page.wait_for_function(f"() => ({METAFILES_DRAWN})() === 3 && document.querySelectorAll('.vw-missing').length === 2",
+                           timeout=15000)
+    assert missing(page) == [
+        (1, "A picture in a format that cannot be shown here", [528, 432, 288, 192]),
+        (2, "An object that cannot be shown here", [528, 192, 288, 192]),
+    ]
+    drawn = [img for img in page.query_selector_all("#result img")
+             if img.get_attribute("src").startswith("data:image/svg+xml")]
+    places = [img.evaluate("""i => { const s = i.closest('.slide'), at = i.getBoundingClientRect(), on = s.getBoundingClientRect();
+        return [[...document.querySelectorAll('#result .slide')].indexOf(s) + 1,
+                [at.left - on.left - s.clientLeft, at.top - on.top - s.clientTop, at.width, at.height].map(Math.round)]; }""")
+              for img in drawn]
+    assert places == [[1, [96, 192, 288, 192]], [1, [528, 192, 288, 192]], [2, [96, 192, 288, 192]]]
+    for img, fill in zip(drawn, [(70, 130, 180), (230, 140, 30), (60, 160, 90)]):
+        img.scroll_into_view_if_needed()
+        assert near(middle_colour(page, img), fill), (middle_colour(page, img), fill)
+
+
+@pytest.mark.parametrize("withheld", ["metafile.mjs", "lib/emf/browser.mjs"])
+def test_a_metafile_keeps_its_box_where_the_engine_cannot_draw_it(viewer, page, withheld):
+    """
+    On a WebView below Chromium 80 emf-converter cannot load, and below 63 neither can the
+    module that loads it. Each metafile then keeps its box, as before #100, and the deck is
+    drawn: no error card, which a parser's complaint reaching window.onerror would put up.
+    Withholding the file is how a failed load looks from the page.
+    """
+    page.route(f"**/assets/viewer/{withheld}", lambda route: route.fulfill(status=404, body=""))
+    viewer("pptx.html", "metafiles.pptx")
+    wait_for_deck(page, 2)
+    page.wait_for_function("() => document.querySelectorAll('.vw-missing').length === 5", timeout=15000)
+    assert missing(page) == [
+        (1, "A picture in a format that cannot be shown here", [96, 192, 288, 192]),
+        (1, "A picture in a format that cannot be shown here", [528, 192, 288, 192]),
+        (1, "A picture in a format that cannot be shown here", [528, 432, 288, 192]),
+        (2, "A picture in a format that cannot be shown here", [96, 192, 288, 192]),
+        (2, "An object that cannot be shown here", [528, 192, 288, 192]),
+    ]
+    assert page.query_selector(".vw-error") is None
+
+
+def test_an_engine_without_import_keeps_the_box_and_the_deck(viewer, page):
+    """
+    Below Chromium 63 there is no import(), and metafile.js does not try one there: it never
+    adds the module, so nothing is asked for and each metafile keeps its box. Promise's
+    finally, which came in the same release, is how it tells.
+    """
+    page.add_init_script("delete Promise.prototype.finally")
+    asked = []
+    page.on("request", lambda r: asked.append(r.url) if "metafile.mjs" in r.url or "/lib/emf/" in r.url else None)
+    viewer("pptx.html", "metafiles.pptx")
+    wait_for_deck(page, 2)
+    page.wait_for_function("() => document.querySelectorAll('.vw-missing').length === 5", timeout=15000)
+    assert asked == []
+    assert page.query_selector(".vw-error") is None
+
+
+def test_a_deck_without_a_metafile_never_loads_the_library(viewer, page):
+    """emf-converter is 210 KB of script, loaded only for a deck that has a metafile."""
+    asked = []
+    page.on("request", lambda r: asked.append(r.url) if "metafile.mjs" in r.url or "/lib/emf/" in r.url else None)
+    viewer("pptx.html", "slices.pptx")
+    wait_for_deck(page, 2)
+    assert asked == []
 
 
 # ---------------------------------------------------------------------------

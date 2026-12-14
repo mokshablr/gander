@@ -1,0 +1,1 @@
+function n(e,r){return Number.isInteger(e)&&Number.isInteger(r)&&e>0&&r>0&&e<=8192&&r<=8192}export{n as a};

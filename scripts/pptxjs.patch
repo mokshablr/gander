@@ -1,5 +1,5 @@
 diff --git a/app/src/main/assets/viewer/lib/pptx/pptxjs.js b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-index e17e480..1fc6281 100644
+index e17e480..5593ae1 100644
 --- a/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 +++ b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 @@ -781,6 +781,11 @@
@@ -58,7 +58,67 @@ index e17e480..1fc6281 100644
          function processGroupSpNode(node, warpObj, source) {
              //console.log("processGroupSpNode: node: ", node)
              var xfrmNode = getTextByPathList(node, ["p:grpSpPr", "a:xfrm"]);
-@@ -8597,6 +8634,10 @@
+@@ -8534,7 +8571,12 @@
+                         oleObjNode = getTextByPathList(node, ["a:graphic", "a:graphicData", "p:oleObj"]);
+                     }
+                     //console.log("node:", node, "oleObjNode:", oleObjNode)
+-                    if (oleObjNode !== undefined){
++                    if (oleObjNode !== undefined && oleObjNode["p:pic"] === undefined) {
++                        // Gander, #100: an object saved as PowerPoint 2007 saved one keeps its picture
++                        // only in the slide's VML drawing, and was drawn as nothing at all
++                        result = vmlObjectPicture(node, oleObjNode, warpObj)
++                            || missingPlace("p:graphicFrame", node, undefined, source, sType);
++                    } else if (oleObjNode !== undefined){
+                         result = processGroupSpNode(oleObjNode, warpObj, source);
+                     }
+                     break;
+@@ -8544,6 +8586,45 @@
+             return result;
+         }
+ 
++        // Gander, #100: the picture of an embedded object, such as a formula from Office's old
++        // equation editor, that PowerPoint 2007 kept only in the slide's VML drawing. The object
++        // names its shape there by o:spid, and the shape its picture by o:relid in the drawing's
++        // own relationships. Placed where the object is, as a picture is. "" if any link is missing.
++        function vmlObjectPicture(node, oleObjNode, warpObj) {
++            var spid = getTextByPathList(oleObjNode, ["attrs", "spid"]) || getTextByPathList(node,
++                ["a:graphic", "a:graphicData", "mc:AlternateContent", "mc:Choice", "p:oleObj", "attrs", "spid"]);
++            var xfrm = node["p:xfrm"];
++            var zip = warpObj["zip"];
++            var rels = warpObj["slideResObj"] || {};
++            if (!spid || !xfrm) return "";
++            for (var rid in rels) {
++                if (rels[rid]["type"] != "vmlDrawing" || !zip.file(rels[rid]["target"])) continue;
++                var vmlPath = rels[rid]["target"];
++                var shapes = zip.file(vmlPath).asText().split(/<v:shape(?=[\s>])/);
++                for (var i = 1; i < shapes.length; i++) {
++                    var shape = shapes[i].split("</v:shape>")[0];
++                    // Later versions name the shape by o:spid, earlier ones by its id
++                    var head = shape.slice(0, shape.indexOf(">"));
++                    if (head.indexOf('o:spid="' + spid + '"') < 0 && head.indexOf(' id="' + spid + '"') < 0) continue;
++                    var relid = /<v:imagedata\b[^>]*\bo:relid="([^"]+)"/.exec(shape);
++                    var relsFile = zip.file(vmlPath.replace(/([^\/]+)$/, "_rels/$1.rels"));
++                    if (!relid || !relsFile) return "";
++                    var rel = relsFile.asText().split("<Relationship ").filter(function (r) {
++                        return r.indexOf('Id="' + relid[1] + '"') >= 0;
++                    })[0];
++                    var target = rel && /Target="([^"]+)"/.exec(rel);
++                    var imgPath = target && target[1].replace("../", "ppt/");
++                    if (!imgPath || !zip.file(imgPath)) return "";
++                    var order = getTextByPathList(node, ["attrs", "order"]);
++                    return "<div class='block content' style='" + getPosition(xfrm, node, undefined, undefined) +
++                        getSize(xfrm, undefined, undefined) + (order === undefined ? "" : " z-index: " + order + ";") +
++                        "'><img src='data:" + getMimeType(extractFileExtension(imgPath)) + ";base64," +
++                        base64ArrayBuffer(zip.file(imgPath).asArrayBuffer()) + "' style='width: 100%; height: 100%'/></div>";
++                }
++            }
++            return "";
++        }
++
+         function processSpPrNode(node, warpObj) {
+ 
+             /*
+@@ -8597,6 +8678,10 @@
                  if (rNode !== undefined && fldNode !== undefined) {
                      fldNode = (fldNode.constructor === Array) ? fldNode : [fldNode];
                      rNode = rNode.concat(fldNode)
@@ -69,7 +129,7 @@ index e17e480..1fc6281 100644
                  }
                  if (rNode !== undefined && brNode !== undefined) {
                      is_first_br = true;
-@@ -10267,7 +10308,8 @@
+@@ -10267,7 +10352,8 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pieChart",
@@ -79,7 +139,7 @@ index e17e480..1fc6281 100644
                              }
                          };
                          break;
-@@ -10277,7 +10319,21 @@
+@@ -10277,7 +10363,21 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pie3DChart",
@@ -102,7 +162,7 @@ index e17e480..1fc6281 100644
                              }
                          };
                          break;
-@@ -10317,6 +10373,30 @@
+@@ -10317,6 +10417,30 @@
              return result;
          }
  
@@ -133,7 +193,7 @@ index e17e480..1fc6281 100644
          function genDiagram(node, warpObj, source, sType) {
              //console.log(warpObj)
              //readXmlFile(zip, sldFileName)
-@@ -10896,7 +10976,9 @@
+@@ -10896,7 +11020,9 @@
                  typeface = getTextByPathList(fontSchemeNode, [fontGrup, "a:latin", "attrs", "typeface"]);
              }
  
@@ -144,7 +204,7 @@ index e17e480..1fc6281 100644
          }
  
          function getFontColorPr(node, pNode, lstStyle, pFontStyle, lvl, idx, type, warpObj) {
-@@ -13782,7 +13864,15 @@
+@@ -13782,7 +13908,15 @@
  
          function processMsgQueue(queue) {
              for (var i = 0; i < queue.length; i++) {
@@ -160,7 +220,7 @@ index e17e480..1fc6281 100644
              }
          }
  
-@@ -13809,10 +13899,26 @@
+@@ -13809,10 +13943,26 @@
                      break;
                  case "pieChart":
                  case "pie3DChart":
@@ -187,7 +247,7 @@ index e17e480..1fc6281 100644
                      break;
                  case "areaChart":
                      data = chartData;
-@@ -14019,40 +14125,16 @@
+@@ -14019,40 +14169,16 @@
              }
              return aNum;
          }

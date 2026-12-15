@@ -2446,7 +2446,8 @@ def metafiles() -> None:
     cut short after its headers, which cannot be drawn. The second has two objects saved as
     PowerPoint 2007 saved one, such as a formula from Office's old equation editor, which keep
     their picture only in the slide's VML drawing: one whose shape is there, with a WMF for
-    its picture, and one whose shape is not.
+    its picture, and one whose shape is not. The third has a text box filled with a white
+    picture darkened to black, as a formula saved as a picture often is.
     """
     from pptx import Presentation
     from pptx.util import Inches
@@ -2459,6 +2460,25 @@ def metafiles() -> None:
     cut = placeable_wmf((120, 60, 160))
     slide.shapes.add_picture(io.BytesIO(cut), Inches(5.5), Inches(4.5), Inches(3), Inches(2))
     prs.slides.add_slide(prs.slide_layouts[5]).shapes.title.text = "Objects kept as PowerPoint 2007 kept them"
+
+    # A formula saved as a white picture on a clear ground, filling a text box, which PowerPoint
+    # draws black by taking the picture's brightness to -100%, as Raunak's deck in #100 does
+    from PIL import Image
+    from pptx.oxml import parse_xml
+    from pptx.oxml.ns import nsdecls, qn
+    white = Image.new("RGBA", (60, 40), (0, 0, 0, 0))
+    white.paste((255, 255, 255, 255), (10, 10, 50, 30))
+    picture = io.BytesIO()
+    white.save(picture, "PNG")
+    slide = prs.slides.add_slide(prs.slide_layouts[5])
+    slide.shapes.title.text = "A formula kept as a white picture"
+    box = slide.shapes.add_textbox(Inches(1), Inches(2), Inches(3), Inches(2))
+    _, rid = slide.part.get_or_add_image_part(picture)
+    for fill in box._element.spPr.findall(qn("a:noFill")):
+        box._element.spPr.remove(fill)
+    box._element.spPr.append(parse_xml(
+        f'<a:blipFill {nsdecls("a", "r")} rotWithShape="0"><a:blip r:embed="{rid}"><a:lum bright="-100000"/></a:blip>'
+        '<a:stretch><a:fillRect/></a:stretch></a:blipFill>'))
     fix_core_properties(prs)
     path = OUT / "metafiles.pptx"
     prs.save(str(path))

@@ -28,7 +28,7 @@ commit.
 | `purify.min.js` | DOMPurify | 3.4.17 | Apache-2.0 or MPL-2.0 dual | https://github.com/cure53/DOMPurify |
 | `katex/katex.min.js`, `katex/katex.min.css` | KaTeX | 0.19.1 | MIT | https://github.com/KaTeX/KaTeX |
 | `katex/fonts/` (12 of 20 files) | KaTeX fonts | 0.19.1 | SIL OFL 1.1 | https://github.com/KaTeX/katex-fonts |
-| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with six changes (below) | MIT | https://github.com/meshesha/PPTXjs |
+| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with seven changes (below) | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/divs2slides.js` | divs2slides (PPTXjs) | 1.3.2 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/filereader.js` | FileReader.js (PPTXjs bundle) | 0.99 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/jquery.min.js` | jQuery | 1.11.3 | MIT | https://github.com/jquery/jquery |
@@ -247,9 +247,9 @@ an older engine's parser never reaches `window.onerror`, where its complaint wou
 error card up over the deck. Below 80 the import fails, and the pictures keep their boxes.
 `test_pptx.py` checks both.
 
-## PPTXjs's six changes
+## PPTXjs's seven changes
 
-`pptx/pptxjs.js` is upstream's 1.21.1 with six changes, all in `scripts/pptxjs.patch`, which
+`pptx/pptxjs.js` is upstream's 1.21.1 with seven changes, all in `scripts/pptxjs.patch`, which
 `fetch-viewer-libs.sh` applies after each fetch, stopping if upstream's file has moved under
 it. Everything else is still put right from outside, in `pptx.js`, as the package opens.
 
@@ -297,6 +297,15 @@ drawing and the shape's `o:relid` to the picture, and places that where the obje
 object whose picture cannot be found that way gets the box `missingPlace` gives. Apache POI's
 deck `aascu.org_workarea_downloadasset.aspx_id=5864.pptx` shows a chart on its tenth slide this
 way. `test_pptx.py` checks `metafiles.pptx`.
+
+The seventh, also marked `Gander, #100`, is in `getSvgImagePattern`, which draws a shape filled
+with a picture. Upstream left out the picture's brightness and contrast (`a:lum`). Formulas
+saved as pictures are often white on a clear ground, which PowerPoint draws black by taking the
+brightness to -100%, so they came out white on a white slide: 54 text boxes in the deck of #100.
+Each channel now goes through one straight line in an SVG filter, contrast setting its slope
+about the middle and brightness moving it up or down, which makes -100% black whatever the
+picture. A fill with a duotone keeps upstream's duotone alone. `test_pptx.py` checks the third
+slide of `metafiles.pptx`.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's

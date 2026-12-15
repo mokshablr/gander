@@ -8,6 +8,8 @@
   WebView is older than version 80 they keep the box.
 - An object a deck from PowerPoint 2007 keeps, such as an equation or a chart pasted from Excel,
   is drawn from the picture the deck keeps of it, where it was left out with nothing in its place.
+- Formulas a deck keeps as white pictures that PowerPoint shows darkened are drawn dark, where
+  they were white on a white slide and could not be seen (#100).
 
 ## 2.14 (2026-12-13)
 

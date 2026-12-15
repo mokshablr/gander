@@ -13874,6 +13874,24 @@
 
                 ptrn += fillterNode;
             }
+            // Gander, #100: a picture's brightness and contrast, which upstream left out. Formulas
+            // saved as pictures are often white, and PowerPoint draws them black by taking the
+            // brightness to -100%, so they were drawn white on a white slide. Each channel goes
+            // through one straight line: contrast steepens or flattens it about the middle, and
+            // brightness moves it up or down, so -100% brightness is black whatever the picture.
+            var lumNode = getTextByPathList(blipNode, ["a:lum", "attrs"]);
+            if (lumNode !== undefined && duotoneNode === undefined) {
+                var bright = (parseInt(lumNode["bright"]) || 0) / 100000;
+                var contrast = Math.max(-1, Math.min(0.99, (parseInt(lumNode["contrast"]) || 0) / 100000));
+                var slope = contrast >= 0 ? 1 / (1 - contrast) : 1 + contrast;
+                var line = 'type="linear" slope="' + slope + '" intercept="' + (0.5 - 0.5 * slope + bright) + '"';
+                if (bright != 0 || contrast != 0) {
+                    ptrn += '<filter id="svg_image_lum_' + shpId + '" color-interpolation-filters="sRGB">' +
+                        '<feComponentTransfer><feFuncR ' + line + '/><feFuncG ' + line + '/><feFuncB ' + line + '/>' +
+                        '</feComponentTransfer></filter>';
+                    filterUrl = 'filter="url(#svg_image_lum_' + shpId + ')"';
+                }
+            }
 
             fill = escapeHtml(fill);
             if (sx !== undefined && sx != 0) {

@@ -743,6 +743,23 @@ def test_windows_metafiles_are_drawn_where_they_are_and_those_that_cannot_be_are
         assert near(middle_colour(page, img), fill), (middle_colour(page, img), fill)
 
 
+def test_a_picture_fill_darkened_to_black_is_drawn_black(viewer, page):
+    """
+    Formulas saved as pictures are often white on a clear ground, and PowerPoint draws them
+    black by taking the picture's brightness to -100% (#100). PPTXjs left the brightness out,
+    so they were white on a white slide. The picture comes out black, and its clear ground
+    stays clear.
+    """
+    viewer("pptx.html", "metafiles.pptx")
+    wait_for_deck(page, 3)
+    shape = page.evaluate_handle(
+        "() => document.querySelectorAll('#result .slide')[2].querySelector('svg pattern image').closest('svg')")
+    shape.scroll_into_view_if_needed()
+    shot = Image.open(io.BytesIO(shape.screenshot())).convert("RGB")
+    assert near(shot.getpixel((shot.width // 2, shot.height // 2)), (0, 0, 0))
+    assert near(shot.getpixel((shot.width // 20, shot.height // 20)), (255, 255, 255))
+
+
 @pytest.mark.parametrize("withheld", ["metafile.mjs", "lib/emf/browser.mjs"])
 def test_a_metafile_keeps_its_box_where_the_engine_cannot_draw_it(viewer, page, withheld):
     """

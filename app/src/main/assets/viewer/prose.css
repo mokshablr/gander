@@ -108,8 +108,8 @@
   height: auto;
 }
 
-/* A picture in an encoding no browser draws, which for these formats means a Windows
-   metafile. The box keeps the picture's place and says why it is empty. */
+/* A picture in an encoding no browser draws, such as a TIFF, or a Windows metafile that
+   metafile.js cannot draw. The box keeps the picture's place and says why it is empty. */
 .vw-paper .vw-nopicture {
   display: inline-block;
   box-sizing: border-box;

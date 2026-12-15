@@ -680,9 +680,9 @@ def test_a_chart_that_throws_as_it_is_drawn_is_left_out_and_the_deck_drawn(viewe
 
 def test_a_picture_or_chart_that_never_draws_is_marked_where_it_would_be(viewer, page):
     """
-    A Windows metafile is a picture no browser draws, a PNG cut short draws nothing either, and
-    PPTXjs draws no radar chart. None of them throws, and each was left blank. Each is
-    marked where it would be now, and the whole PNG beside them is drawn.
+    A TIFF is a picture no browser draws, a PNG cut short draws nothing either, and PPTXjs
+    draws no radar chart. None of them throws, and each was left blank. Each is marked where
+    it would be now, and the whole PNG beside them is drawn.
     """
     viewer("pptx.html", "undrawn.pptx")
     wait_for_deck(page, 2)
@@ -695,6 +695,203 @@ def test_a_picture_or_chart_that_never_draws_is_marked_where_it_would_be(viewer,
     ]
     assert page.evaluate("[...document.querySelectorAll('#result img')].map(i => i.naturalWidth)") == [60]
     assert "Beside the chart" in page.text_content("#result")
+
+
+# ---------------------------------------------------------------------------
+# Windows metafiles: see metafile.js, and the lines marked Gander, #100 in lib/pptx/pptxjs.js
+# ---------------------------------------------------------------------------
+
+METAFILES_DRAWN = """() => [...document.querySelectorAll('#result img')]
+    .filter(i => i.getAttribute('src').startsWith('data:image/svg+xml') && i.complete && i.naturalWidth).length"""
+
+
+def middle_colour(page, img):
+    """The colour in the middle of a picture as the page shows it, read off a screenshot of it."""
+    shot = Image.open(io.BytesIO(img.screenshot())).convert("RGB")
+    return shot.getpixel((shot.width // 2, shot.height // 2))
+
+
+def near(colour, expected):
+    return all(abs(a - b) <= 3 for a, b in zip(colour, expected))
+
+
+def test_windows_metafiles_are_drawn_where_they_are_and_those_that_cannot_be_are_marked(viewer, page):
+    """
+    No browser draws a WMF or an EMF, and each was a box (#100). metafile.js draws each as SVG,
+    filled as the file says, and so the picture of an object PowerPoint 2007 kept only in the
+    slide's VML drawing, which was drawn as nothing at all. A metafile cut short inside its
+    headers keeps its box rather than coming out blank, and so does an object whose picture
+    the drawing does not have.
+    """
+    viewer("pptx.html", "metafiles.pptx")
+    wait_for_deck(page, 2)
+    page.wait_for_function(f"() => ({METAFILES_DRAWN})() === 3 && document.querySelectorAll('.vw-missing').length === 2",
+                           timeout=15000)
+    assert missing(page) == [
+        (1, "A picture in a format that cannot be shown here", [528, 432, 288, 192]),
+        (2, "An object that cannot be shown here", [528, 192, 288, 192]),
+    ]
+    drawn = [img for img in page.query_selector_all("#result img")
+             if img.get_attribute("src").startswith("data:image/svg+xml")]
+    places = [img.evaluate("""i => { const s = i.closest('.slide'), at = i.getBoundingClientRect(), on = s.getBoundingClientRect();
+        return [[...document.querySelectorAll('#result .slide')].indexOf(s) + 1,
+                [at.left - on.left - s.clientLeft, at.top - on.top - s.clientTop, at.width, at.height].map(Math.round)]; }""")
+              for img in drawn]
+    assert places == [[1, [96, 192, 288, 192]], [1, [528, 192, 288, 192]], [2, [96, 192, 288, 192]]]
+    for img, fill in zip(drawn, [(70, 130, 180), (230, 140, 30), (60, 160, 90)]):
+        img.scroll_into_view_if_needed()
+        assert near(middle_colour(page, img), fill), (middle_colour(page, img), fill)
+
+
+def test_a_picture_fill_darkened_to_black_is_drawn_black(viewer, page):
+    """
+    Formulas saved as pictures are often white on a clear ground, and PowerPoint draws them
+    black by taking the picture's brightness to -100% (#100). PPTXjs left the brightness out,
+    so they were white on a white slide. The picture comes out black, and its clear ground
+    stays clear.
+    """
+    viewer("pptx.html", "metafiles.pptx")
+    wait_for_deck(page, 3)
+    shape = page.evaluate_handle(
+        "() => document.querySelectorAll('#result .slide')[2].querySelector('svg pattern image').closest('svg')")
+    shape.scroll_into_view_if_needed()
+    shot = Image.open(io.BytesIO(shape.screenshot())).convert("RGB")
+    assert near(shot.getpixel((shot.width // 2, shot.height // 2)), (0, 0, 0))
+    assert near(shot.getpixel((shot.width // 20, shot.height // 20)), (255, 255, 255))
+
+
+def test_a_washed_out_picture_fill_is_pale_and_still_there(viewer, page):
+    """
+    PowerPoint's Washout sets a picture's brightness to +70% and its contrast to -70%. Office
+    adds half the brightness before contrast and half after, so the picture is pale but still
+    shows, where adding all of it after contrast took the whole picture to white. Its black
+    half stays darker than its white half.
+    """
+    viewer("pptx.html", "metafiles.pptx")
+    wait_for_deck(page, 3)
+    shape = page.evaluate_handle(
+        "() => [...document.querySelectorAll('#result .slide')[2].querySelectorAll('svg pattern image')][1].closest('svg')")
+    shape.scroll_into_view_if_needed()
+    shot = Image.open(io.BytesIO(shape.screenshot())).convert("RGB")
+    dark = shot.getpixel((shot.width // 4, shot.height // 2))
+    light = shot.getpixel((shot.width * 3 // 4, shot.height // 2))
+    assert all(170 < c < 240 for c in dark), dark
+    assert all(light[i] - dark[i] >= 10 for i in range(3)), (dark, light)
+
+
+def test_a_picture_darkened_to_black_on_its_own_is_drawn_black(viewer, page):
+    """
+    A picture of its own takes its brightness and contrast as a shape's picture fill does:
+    a black and white picture at -100% brightness is black all over.
+    """
+    viewer("pptx.html", "metafiles.pptx")
+    wait_for_deck(page, 3)
+    img = page.locator("#result .slide").nth(2).locator("img").element_handle()
+    img.scroll_into_view_if_needed()
+    shot = Image.open(io.BytesIO(img.screenshot())).convert("RGB")
+    for fx in (0.25, 0.75):
+        assert near(shot.getpixel((int(shot.width * fx), shot.height // 2)), (0, 0, 0))
+
+
+def test_a_cropped_picture_shows_only_the_part_kept_and_fills_its_frame(viewer, page):
+    """
+    PPTXjs left out a picture's crop, so a cropped picture was drawn whole and squeezed into
+    its frame, and Raunak's deck in #100 showed one table twice. Each picture here is four
+    coloured quarters, cropped to one, which fills the frame and nothing else shows.
+    """
+    viewer("pptx.html", "metafiles.pptx")
+    wait_for_deck(page, 4)
+    blocks = page.locator("#result .slide").nth(3).locator("img").element_handles()
+    assert len(blocks) == 2
+    for img, place, kept in zip(blocks, [[96, 192, 288, 192], [528, 192, 288, 192]],
+                                [(40, 170, 70), (240, 200, 30)]):
+        assert img.evaluate("i => i.closest('.slide') === document.querySelectorAll('#result .slide')[3]")
+        block = img.evaluate_handle("i => i.parentNode")
+        assert block.evaluate("""b => { const s = b.closest('.slide'), at = b.getBoundingClientRect(), on = s.getBoundingClientRect();
+            return [at.left - on.left - s.clientLeft, at.top - on.top - s.clientTop, at.width, at.height].map(Math.round); }""") == place
+        block.scroll_into_view_if_needed()
+        shot = Image.open(io.BytesIO(block.screenshot())).convert("RGB")
+        for fx in (0.08, 0.5, 0.92):
+            for fy in (0.08, 0.5, 0.92):
+                colour = shot.getpixel((int(shot.width * fx), int(shot.height * fy)))
+                assert near(colour, kept), (fx, fy, colour, kept)
+    # A shape filled with the picture, cropped to its bottom left quarter
+    shape = page.locator("#result .slide").nth(3).locator("svg pattern image").element_handle().evaluate_handle(
+        "i => i.closest('svg')")
+    shape.scroll_into_view_if_needed()
+    shot = Image.open(io.BytesIO(shape.screenshot())).convert("RGB")
+    for fx in (0.08, 0.5, 0.92):
+        for fy in (0.08, 0.5, 0.92):
+            colour = shot.getpixel((int(shot.width * fx), int(shot.height * fy)))
+            assert near(colour, (40, 80, 200)), (fx, fy, colour)
+
+
+def test_a_groups_members_are_placed_in_its_own_units_and_no_group_is_outlined(viewer, page):
+    """
+    A group's members are placed in the group's own units, which PowerPoint maps onto the
+    group's place on the slide, and PPTXjs took the two as the same: a member of a group drawn
+    in units of a tenth of an inch came out a hundredth of a pixel wide, and one of a group
+    moved an inch down stayed where it was. PPTXjs also outlined every group in red, which on
+    a deck from PowerPoint 97 framed every slide (#100).
+    """
+    viewer("pptx.html", "metafiles.pptx")
+    wait_for_deck(page, 5)
+    places = page.evaluate("""() => {
+        const s = document.querySelectorAll('#result .slide')[4], on = s.getBoundingClientRect();
+        return ['Member 1', 'Member 2'].map(n => { const at = s.querySelector(`svg[_name="${n}"]`).getBoundingClientRect();
+            return [at.left - on.left - s.clientLeft, at.top - on.top - s.clientTop, at.width, at.height].map(Math.round); });
+    }""")
+    assert places == [[240, 288, 144, 96], [528, 288, 144, 96]]
+    outlined = page.evaluate("""() => [...document.querySelectorAll('#result .group')]
+        .filter(g => parseFloat(getComputedStyle(g).borderTopWidth) > 0).length""")
+    assert outlined == 0
+
+
+@pytest.mark.parametrize("withheld", ["metafile.mjs", "lib/emf/browser.mjs"])
+def test_a_metafile_keeps_its_box_where_the_engine_cannot_draw_it(viewer, page, withheld):
+    """
+    On a WebView below Chromium 80 emf-converter cannot load, and below 63 neither can the
+    module that loads it. Each metafile then keeps its box, as before #100, and the deck is
+    drawn: no error card, which a parser's complaint reaching window.onerror would put up.
+    Withholding the file is how a failed load looks from the page.
+    """
+    page.route(f"**/assets/viewer/{withheld}", lambda route: route.fulfill(status=404, body=""))
+    viewer("pptx.html", "metafiles.pptx")
+    wait_for_deck(page, 2)
+    page.wait_for_function("() => document.querySelectorAll('.vw-missing').length === 5", timeout=15000)
+    assert missing(page) == [
+        (1, "A picture in a format that cannot be shown here", [96, 192, 288, 192]),
+        (1, "A picture in a format that cannot be shown here", [528, 192, 288, 192]),
+        (1, "A picture in a format that cannot be shown here", [528, 432, 288, 192]),
+        (2, "A picture in a format that cannot be shown here", [96, 192, 288, 192]),
+        (2, "An object that cannot be shown here", [528, 192, 288, 192]),
+    ]
+    assert page.query_selector(".vw-error") is None
+
+
+def test_an_engine_without_import_keeps_the_box_and_the_deck(viewer, page):
+    """
+    Below Chromium 63 there is no import(), and metafile.js does not try one there: it never
+    adds the module, so nothing is asked for and each metafile keeps its box. Promise's
+    finally, which came in the same release, is how it tells.
+    """
+    page.add_init_script("delete Promise.prototype.finally")
+    asked = []
+    page.on("request", lambda r: asked.append(r.url) if "metafile.mjs" in r.url or "/lib/emf/" in r.url else None)
+    viewer("pptx.html", "metafiles.pptx")
+    wait_for_deck(page, 2)
+    page.wait_for_function("() => document.querySelectorAll('.vw-missing').length === 5", timeout=15000)
+    assert asked == []
+    assert page.query_selector(".vw-error") is None
+
+
+def test_a_deck_without_a_metafile_never_loads_the_library(viewer, page):
+    """emf-converter is 210 KB of script, loaded only for a deck that has a metafile."""
+    asked = []
+    page.on("request", lambda r: asked.append(r.url) if "metafile.mjs" in r.url or "/lib/emf/" in r.url else None)
+    viewer("pptx.html", "slices.pptx")
+    wait_for_deck(page, 2)
+    assert asked == []
 
 
 # ---------------------------------------------------------------------------

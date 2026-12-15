@@ -386,6 +386,47 @@ def test_a_picture_is_drawn_where_the_workbook_anchors_it(viewer, page):
     assert (picture["width"], picture["height"]) == (pytest.approx(80, abs=1), pytest.approx(40, abs=1))
 
 
+def test_a_windows_metafile_picture_is_drawn_where_the_workbook_anchors_it(viewer, page, made):
+    """
+    No browser draws a WMF or an EMF, and each was a box saying the picture could not be
+    shown (#100). metafile.js draws it, in the picture's place: layout.xlsx with its picture at
+    B2 swapped for a blue WMF.
+    """
+    import io
+    import zipfile
+    from PIL import Image
+    from server import FIXTURES
+    with zipfile.ZipFile(FIXTURES / "word-metafiles.docx") as z:
+        wmf = z.read("word/media/picture1.wmf")
+    out = io.BytesIO()
+    with zipfile.ZipFile(FIXTURES / "layout.xlsx") as z, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as w:
+        for name in z.namelist():
+            data = z.read(name)
+            if name.startswith("xl/media/") and name.endswith(".png"):
+                w.writestr(name[:-4] + ".wmf", wmf)
+                continue
+            if name.startswith("xl/drawings/_rels/"):
+                data = data.replace(b".png", b".wmf")
+            if name == "[Content_Types].xml":
+                data = data.replace(b"</Types>", b'<Default Extension="wmf" ContentType="image/x-wmf"/></Types>')
+            w.writestr(name, data)
+    opened(viewer, page, made("metafile.xlsx", out.getvalue()))
+    tab(page, "Art")
+    page.wait_for_function("() => { const i = document.querySelector('#grid .vw-art img');"
+                           " return i && i.src.startsWith('data:image/svg+xml') && i.complete && i.naturalWidth > 0; }",
+                           timeout=15000)
+    img = page.query_selector("#grid .vw-art img")
+    picture = img.evaluate("i => i.getBoundingClientRect().toJSON()")
+    anchor = page.evaluate(CELL, "B2")
+    assert picture["left"] == pytest.approx(anchor["left"], abs=1)
+    assert picture["top"] == pytest.approx(anchor["top"], abs=1)
+    assert (picture["width"], picture["height"]) == (pytest.approx(80, abs=1), pytest.approx(40, abs=1))
+    shot = Image.open(io.BytesIO(img.screenshot())).convert("RGB")
+    colour = shot.getpixel((shot.width // 2, shot.height // 2))
+    assert all(abs(a - b) <= 3 for a, b in zip(colour, (70, 130, 180))), colour
+    assert "can't show" not in page.text_content("#grid")
+
+
 def test_a_chart_gander_cannot_draw_is_a_box_with_its_title_where_it_would_be(viewer, page):
     """So that nobody reads a sheet without knowing a chart was on it"""
     opened(viewer, page)

@@ -512,9 +512,10 @@ function vwProsePictureType(b) {
 }
 
 /*
- * An <img> for a picture held as bytes, sized in points if the file gave a size. When
- * the bytes are something no browser draws, which for these formats is a Windows
- * metafile, a box that keeps the picture's place and says so: see .vw-nopicture.
+ * An <img> for a picture held as bytes, sized in points if the file gave a size. A Windows
+ * metafile, which no browser draws, is drawn as SVG by metafile.js (#100): see
+ * vwProseMetafile. Bytes that are something else no browser draws, or a metafile that
+ * cannot be drawn, get a box that keeps the picture's place and says so: see .vw-nopicture.
  *
  * The URL is a blob: one, which the viewer's content policy allows and which can name
  * nothing but bytes this page already holds. Inside an <img> even an SVG can run no
@@ -527,12 +528,17 @@ function vwProsePicture(prose, bytes, width, height, alt) {
     box.className = "vw-nopicture";
     box.textContent = "A picture in a format that cannot be shown here";
     if (width > 24) box.style.width = vwProsePt(width);
+    if (bytes && vwProseMetafileKind(bytes)) return vwProseMetafile(bytes, width, height, alt, box);
     return box;
   }
   var url = URL.createObjectURL(new Blob([bytes], { type: type }));
   prose.urls.push(url);
+  return vwProseImg(url, width, height, alt);
+}
+
+function vwProseImg(src, width, height, alt) {
   var img = document.createElement("img");
-  img.src = url;
+  img.src = src;
   img.alt = alt || "";
   if (width > 0) img.style.width = vwProsePt(width);
   if (width > 0 && height > 0) {
@@ -541,5 +547,71 @@ function vwProsePicture(prose, bytes, width, height, alt) {
     img.setAttribute("width", Math.round(width * 4 / 3));
     img.setAttribute("height", Math.round(height * 4 / 3));
   }
+  return img;
+}
+
+/*
+ * What [bytes] are as a metafile: "plain" for a WMF or EMF as it is, "deflated" for one a
+ * Word 97 file keeps deflated in its Office Art blip, which starts as a zlib stream does, or
+ * null. Only a metafile.js that can be loaded makes either worth trying.
+ */
+function vwProseMetafileKind(bytes) {
+  if (typeof vwDrawMetafile !== "function") return null;
+  if (vwIsMetafile(bytes)) return "plain";
+  if (bytes.length > 2 && (bytes[0] & 0x0F) === 8 && (bytes[0] << 8 | bytes[1]) % 31 === 0 &&
+      typeof DecompressionStream === "function") return "deflated";
+  return null;
+}
+
+/*
+ * The most a deflated metafile may inflate to. Deflate packs a run of zeros a thousand times
+ * over, so a crafted file of a few megabytes could otherwise fill the page's memory and take it
+ * down. Real metafiles run to a few megabytes at most, with their pictures in them.
+ */
+var VW_METAFILE_MOST = 32 * 1024 * 1024;
+
+/* [bytes] inflated, as an ArrayBuffer, or a rejection once they pass [most] bytes. */
+function vwInflateAtMost(bytes, most) {
+  var reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
+  var parts = [];
+  var total = 0;
+  function next() {
+    return reader.read().then(function (got) {
+      if (got.done) {
+        var out = new Uint8Array(total);
+        for (var i = 0, at = 0; i < parts.length; at += parts[i].length, i++) out.set(parts[i], at);
+        return out.buffer;
+      }
+      total += got.value.length;
+      if (total > most) {
+        reader.cancel();
+        throw new Error("inflates past " + most + " bytes");
+      }
+      parts.push(got.value);
+      return next();
+    });
+  }
+  return next();
+}
+
+/*
+ * A Windows metafile drawn as SVG, in its place and at its size at once, so nothing moves when
+ * it arrives. One that cannot be drawn, or that inflates to something else, gives way to [box].
+ */
+function vwProseMetafile(bytes, width, height, alt, box) {
+  var img = vwProseImg("", width, height, alt);
+  img.removeAttribute("src");
+  var plain = vwProseMetafileKind(bytes) === "plain" ? Promise.resolve(bytes) :
+    vwInflateAtMost(bytes, VW_METAFILE_MOST);
+  plain.then(function (data) {
+    if (!vwIsMetafile(data)) throw new Error("not a metafile");
+    var own = new Uint8Array(data.byteLength);
+    own.set(new Uint8Array(data.buffer || data, data.byteOffset || 0, data.byteLength));
+    return vwDrawMetafile(own.buffer);
+  }).then(function (url) {
+    img.src = url;
+  }, function () {
+    if (img.parentNode) img.parentNode.replaceChild(box, img);
+  });
   return img;
 }

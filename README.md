@@ -111,12 +111,13 @@ Gander rather than by a bundled library: text and formatting, headings, lists, t
 pictures, footnotes, headers and footers, in any script. The file's first bytes choose the
 reader, so a `.doc` that is Rich Text inside, as many are, opens all the same, and one that
 Word saved as a single XML file opens as a Word document. Word 6 and
-Word 95 files show their text without formatting, and a Windows metafile picture shows a
-box saying it cannot be drawn.
+Word 95 files show their text without formatting.
 
 In a `.pptx`, a chart, diagram, picture, table or text that PPTXjs cannot draw, such as a
-radar chart or an EMF or WMF picture, is left out, and a box in its place says
-what is missing. The rest of the slide is drawn.
+radar chart or a TIFF picture, is left out, and a box in its place says
+what is missing. The rest of the slide is drawn. EMF and WMF pictures, in decks, Word
+files, `.doc`, `.odt` and `.rtf` files and sheets alike, are drawn by emf-converter on Android
+System WebView 80 or newer, and get a box saying they cannot be shown on older ones.
 
 Legacy binary `.ppt` is not supported (no open-source renderer is both faithful and small
 enough to bundle); the app explains this and suggests re-saving as `.pptx`. Binary `.xls`

@@ -270,7 +270,7 @@ def record(ver, inst, kind, body):
     return u16(ver | inst << 4) + u16(kind) + u32(len(body)) + body
 
 
-def float_picture(doc, anchor, png, width, height):
+def float_picture(doc, anchor, png, width, height, blip=None):
     """
     Floats a PNG width by height twips at the anchor character at CP anchor, where Word
     keeps one: the picture in WordDocument, a blip store entry pointing at it in the
@@ -279,7 +279,7 @@ def float_picture(doc, anchor, png, width, height):
     byte that says whose it is and the drawing's container.
     """
     uid = bytes(range(16))
-    blip = record(0, 0x6E0, 0xF01E, uid + b"\xff" + png)
+    blip = blip or record(0, 0x6E0, 0xF01E, uid + b"\xff" + png)
     at = doc.ahead_of_text(blip)
     entry = record(2, 6, 0xF007, bytes([6, 6]) + uid + u16(0xFF) + u32(len(blip)) + u32(1) + u32(at) + bytes(4))
     group = record(15, 0, 0xF000,
@@ -326,6 +326,64 @@ def test_a_floating_picture_is_drawn_from_the_drawing(viewer, page, made):
         timeout=10000,
     )
     assert page.evaluate("() => document.querySelector('.vw-paper img').style.width") == "144pt"
+
+
+def test_a_deflated_metafile_picture_is_drawn(viewer, page, made):
+    """
+    Word 97 keeps a WMF or EMF picture deflated, after a header of its own, and the page
+    cannot draw a metafile anyway, so each was a box (#100). It is inflated and drawn by
+    metafile.js.
+    """
+    import io
+    import zipfile
+    import zlib
+    from PIL import Image
+    with zipfile.ZipFile(FIXTURES / "word-metafiles.docx") as z:
+        wmf = z.read("word/media/picture1.wmf")[22:]
+    packed = zlib.compress(wmf)
+    head = u32(len(wmf)) + i32(0) * 6 + u32(len(packed)) + bytes([0, 0xFE])
+    doc = Word97()
+    before = "A metafile floats beside this paragraph. "
+    doc.add(before, ("\x08", SPECIAL), "The words go on after its anchor.\r")
+    float_picture(doc, len(before), b"", 4320, 2880,
+                  blip=record(0, 0x216, 0xF01B, bytes(range(16)) + head + packed))
+    viewer("prose.html", made("metafile.doc", doc.build()))
+    wait_for_text(page, "after its anchor")
+    page.wait_for_function(
+        "() => { const i = document.querySelectorAll('.vw-paper img');"
+        "return i.length === 1 && i[0].src.startsWith('data:image/svg+xml') && i[0].complete && i[0].naturalWidth > 0; }",
+        timeout=15000,
+    )
+    img = page.query_selector(".vw-paper img")
+    img.scroll_into_view_if_needed()
+    shot = Image.open(io.BytesIO(img.screenshot())).convert("RGB")
+    colour = shot.getpixel((shot.width // 2, shot.height // 2))
+    assert all(abs(a - b) <= 3 for a, b in zip(colour, (70, 130, 180))), colour
+    assert page.query_selector(".vw-nopicture") is None
+
+
+def test_a_deflated_metafile_that_inflates_past_any_real_one_is_a_box(viewer, page, made):
+    """
+    Deflate packs a run of zeros a thousand times over, so a crafted .doc of a few megabytes
+    could inflate to gigabytes in the page and take it down. A blip inflating past 32 MiB, far
+    past any real metafile's, is stopped there and marked. This one is the test's blue WMF
+    with 40 MiB of zeros after it, which emf-converter would draw whole if it got that far.
+    """
+    import zipfile
+    import zlib
+    with zipfile.ZipFile(FIXTURES / "word-metafiles.docx") as z:
+        wmf = z.read("word/media/picture1.wmf")[22:] + bytes(40 << 20)
+    packed = zlib.compress(wmf, 9)
+    head = u32(len(wmf)) + i32(0) * 6 + u32(len(packed)) + bytes([0, 0xFE])
+    doc = Word97()
+    before = "A metafile floats beside this paragraph. "
+    doc.add(before, ("\x08", SPECIAL), "The words go on after its anchor.\r")
+    float_picture(doc, len(before), b"", 4320, 2880,
+                  blip=record(0, 0x216, 0xF01B, bytes(range(16)) + head + packed))
+    viewer("prose.html", made("bomb.doc", doc.build()))
+    wait_for_text(page, "after its anchor")
+    page.wait_for_selector(".vw-paper .vw-nopicture", timeout=15000)
+    assert page.query_selector(".vw-paper img[src^='data:image/svg+xml']") is None
 
 
 def test_a_template_opens_as_the_document_it_would_make(viewer, page, made):

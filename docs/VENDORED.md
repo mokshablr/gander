@@ -28,7 +28,7 @@ commit.
 | `purify.min.js` | DOMPurify | 3.4.17 | Apache-2.0 or MPL-2.0 dual | https://github.com/cure53/DOMPurify |
 | `katex/katex.min.js`, `katex/katex.min.css` | KaTeX | 0.19.1 | MIT | https://github.com/KaTeX/KaTeX |
 | `katex/fonts/` (12 of 20 files) | KaTeX fonts | 0.19.1 | SIL OFL 1.1 | https://github.com/KaTeX/katex-fonts |
-| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with five changes (below) | MIT | https://github.com/meshesha/PPTXjs |
+| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with nine changes (below) | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/divs2slides.js` | divs2slides (PPTXjs) | 1.3.2 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/filereader.js` | FileReader.js (PPTXjs bundle) | 0.99 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/jquery.min.js` | jQuery | 1.11.3 | MIT | https://github.com/jquery/jquery |
@@ -36,6 +36,8 @@ commit.
 | `pptx/d3.min.js` | D3 | 3.5.10 | BSD-3-Clause | https://github.com/d3/d3 |
 | `pptx/nv.d3.min.js` | NVD3 | 1.8.1-dev | Apache-2.0 | https://github.com/novus/nvd3 |
 | `pptx/pptxjs.css`, `pptx/nv.d3.min.css` | PPTXjs / NVD3 styles | see above | see above | see above |
+| `emf/browser.mjs`, `emf/browser-chunks/chunk-6M4YGIQZ.mjs`, `emf/browser-chunks/chunk-AKFBI6HO.mjs`, `emf/browser-chunks/chunk-B73K37N6.mjs`, `emf/browser-chunks/chunk-DOQZZ5LA.mjs`, `emf/browser-chunks/chunk-GB3YMP7Z.mjs`, `emf/browser-chunks/chunk-PO4H7QFT.mjs`, `emf/browser-chunks/chunk-VQRM3TC4.mjs`, `emf/browser-chunks/chunk-VSFHXEGM.mjs`, `emf/browser-chunks/svg-context-MQL34HRH.mjs`, `emf/browser-chunks/png-encoder-J4262WS7.mjs` | emf-converter (browser build, 11 of its 27 files) | 5.0.16 | Apache-2.0 | https://github.com/ChristopherVR/emf-converter |
+| `emf/LICENSE`, `emf/THIRD_PARTY_NOTICES` | emf-converter's licence and its bundled decoders' notices | 5.0.16 | see above | see above |
 
 ## The CMap tables
 
@@ -146,8 +148,12 @@ and `renderNotes` (footnotes numbered through the document, each listed once), `
 (lines as Word sets them), and `renderTableCell` (a cell whose text direction is `lrTb`, Word's
 plain left-to-right text, drawn on its side). They call two more as they are: `findStyle`, for
 a paragraph's style and the styles it is `basedOn`, and `isPageBreakSection`, for whether a
-continuous section still starts a page. The names survive minification. Check that each still
-exists in a new file, with the same arguments, before upgrading.
+continuous section still starts a page. `docx.js` also replaces one method of the parsed
+document, `loadDocumentImage`, to draw Windows metafiles (#100), and calls `getPathById`,
+`documentPart` and `_package.load` inside it; and it relies on docx-preview reading a VML
+picture only inside a `w:pict`, which is why it turns each `w:object` into one before parsing.
+The names survive minification. Check that each still exists in a new file, with the same
+arguments, before upgrading; `test_docx.py` fails if the metafile drawing stops working.
 
 Then read upstream's changes method by method. `splitBySection`, `groupByPageBreaks` and
 `refreshTabStops` are replaced whole and never call upstream's, so a fix inside them never
@@ -215,9 +221,43 @@ prints on two sheets, or if its footer moves in print.
 is not. `drawLrTbAcross` can go once a release reads `lrTb` as horizontal text; 0.4.1,
 which is upstream's c533f38 (21 September 2026), still reads it as vertical.
 
-## PPTXjs's five changes
+## emf-converter
 
-`pptx/pptxjs.js` is upstream's 1.21.1 with five changes, all in `scripts/pptxjs.patch`, which
+emf-converter draws the Windows metafiles, WMF and EMF, that no browser draws (#100): diagrams
+pasted from older programs, charts from MSGraph and formulas from Office's old equation editor,
+all common in older decks and documents. `metafile.js` loads it the first time a page meets
+one. `pptx.js` puts each such picture back drawn as SVG; `docx.js` draws one where docx-preview
+fetches it (`vwWordMetafiles`), and turns each `w:object`, such as an old equation, into the
+`w:pict` docx-preview reads (`vwWordObjectsAsPictures`); `prose-draw.js` draws one in a `.doc`,
+`.odt` or `.rtf`, inflating the deflated ones Word 97 keeps (`vwProseMetafile`); and `xlsx.js`
+draws one where a sheet anchors it (`vwSheetMetafile`).
+
+It was chosen on 15 December 2026 against the other renderers in JavaScript, each run on the
+36 metafiles in Apache POI's test decks and compared with LibreOffice 25.2's drawing of each.
+It came within 0.8 of LibreOffice's picture on 18, wmf-emf-renderer 0.2.1 on 9 and rtf.js's
+WMFJS and EMFJS 3.0.9 on 6. wmf-emf-renderer drew a file's own pictures as grey squares, and
+rtf.js cut text short and has had no release since 2022. emf-renderer 0.1.0 reads no WMF, and
+@s8fy/emf2svg is not open source. Java's wmf2svg was not tried.
+
+Only the browser build and the parts it loads for every metafile ship, 210 KB under gzip of
+the build's 730. Every one of the 36 loaded the same nine parts besides the build itself and
+none of the rest, which it loads for some pictures only: a CMYK JPEG, a WebP, a TIFF, a Korean font name, a font passed
+to it, or EMF+ colour curves. A picture that asks for a part left out fails, and keeps its box.
+The PNG encoder ships too, 124 bytes that hand on a part already there, for an EMF+ picture
+drawn with an effect.
+The parts' names carry a hash that changes with each release, so upgrading means running a
+deck of metafiles again and listing what it asks for, before changing the list in
+`fetch-viewer-libs.sh`.
+
+It parses from Chromium 80, by `scripts/js-floor.mjs`. `metafile.js` loads it with `import()`
+from a module of its own, `metafile.mjs`, added only on an engine that has `import()`, so that
+an older engine's parser never reaches `window.onerror`, where its complaint would put the
+error card up over the deck. Below 80 the import fails, and the pictures keep their boxes.
+`test_pptx.py` checks both.
+
+## PPTXjs's nine changes
+
+`pptx/pptxjs.js` is upstream's 1.21.1 with nine changes, all in `scripts/pptxjs.patch`, which
 `fetch-viewer-libs.sh` applies after each fetch, stopping if upstream's file has moved under
 it. Everything else is still put right from outside, in `pptx.js`, as the package opens.
 
@@ -255,6 +295,53 @@ The fifth, marked `Gander:`, is in `getFontType`. A run's font name goes into a 
 `style` attribute as the deck gives it, so a crafted name could close the attribute and add
 markup or styles of its own. The name now keeps only letters, digits, spaces, dots and
 dashes. `test_pptx.py` opens a deck whose font name tries it.
+
+The sixth, marked `Gander, #100`, is in `processGraphicFrameNode`. An embedded object, such as a
+formula or a chart pasted from Excel, comes with a picture of itself to show. PowerPoint 2010
+and later put that picture in the slide, where PPTXjs draws it, but PowerPoint 2007 put it only
+in the slide's VML drawing, where PPTXjs never looked, so such an object was drawn as nothing
+at all, with no box either. `vmlObjectPicture` follows the object's `spid` to its shape in the
+drawing and the shape's `o:relid` to the picture, and places that where the object is. An
+object whose picture cannot be found that way gets the box `missingPlace` gives. Apache POI's
+deck `aascu.org_workarea_downloadasset.aspx_id=5864.pptx` shows a chart on its tenth slide this
+way. `test_pptx.py` checks `metafiles.pptx`.
+
+The seventh, also marked `Gander, #100`, is a picture's brightness and contrast (`a:lum`),
+which upstream left out: `pictureLum` and `pictureLumFilter`, used by `getSvgImagePattern` for
+a shape filled with a picture and by `processPicNode` for a picture of its own. Formulas saved
+as pictures are often white on a clear ground, which PowerPoint draws black by taking the
+brightness to -100%, so they came out white on a white slide: 54 text boxes in the deck of #100.
+Each channel goes through one straight line in an SVG filter, Office's own sum as LibreOffice
+found it and draws it (`Bitmap::Adjust` with `msoBrightness`, `vcl/source/bitmap/bitmap.cxx`):
+half the brightness added before contrast steepens or flattens the channel about its middle,
+half after, and only the end held to black and white. That makes -100% black whatever the
+picture, keeps Washout (+70% with -70% contrast) pale but visible, and gives slide 53 of the
+deck, a scan at -12% and +72%, the white ground LibreOffice gives it. LibreOffice itself leaves
+`a:lum` on a shape's fill out, and draws Washout as its own watermark mode. A picture of its
+own takes the filter through CSS `filter: url()`, the filter kept beside it in an SVG of no
+size. A fill with a duotone keeps upstream's duotone alone. `test_pptx.py` checks the third
+slide of `metafiles.pptx`.
+
+The eighth, also marked `Gander, #100`, is a picture's crop (`a:srcRect`), which upstream left
+out, so a cropped picture was drawn whole and squeezed into its frame: in the deck of #100,
+slide 63 showed one table twice, and slides 14, 15 and 62 the parts cut off. For a picture of
+its own, `picCropStyle` draws it as much larger than its frame as the crop takes off, moved so
+the part kept fills the frame, and its block clips the rest; a side below 0 leaves a margin, as
+in PowerPoint. For a shape filled with a picture, `getSvgImagePattern` does the same inside the
+pattern's tile. Those four slides match LibreOffice 25.2's. `test_pptx.py` checks the fourth
+slide of `metafiles.pptx`.
+
+The ninth, also marked `Gander, #100`, is in `processGroupSpNode`. A group's members are placed
+in the group's own units (`a:chOff`, `a:chExt`), which PowerPoint maps onto the group's place
+(`a:off`, `a:ext`). Upstream took the two as the same, so a moved or resized group's members
+were drawn unmoved and unscaled. Decks from PowerPoint 97 keep a master's lines in groups of
+units hundreds of times smaller than the slide's, which came out a fraction of a pixel long.
+`groupInParentSpace` takes each member's place and size into the parent's units before the
+group is drawn, and makes the group's own units those, so upstream's code is right as it is;
+text and line widths keep their sizes, as in PowerPoint. Upstream also outlined every group in
+red, a mark from its own testing: a dot in the corner of most slides with a group, and around
+every slide of the deck of #100, whose master groups are resized. The outline is gone.
+`test_pptx.py` checks the fifth slide of `metafiles.pptx`.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's

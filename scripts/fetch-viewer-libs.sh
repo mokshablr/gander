@@ -67,7 +67,32 @@ for f in Main-Regular Main-Bold Main-Italic Main-BoldItalic Math-Italic Math-Bol
   get "katex/fonts/KaTeX_$f.woff2" "$KATEX/fonts/KaTeX_$f.woff2"
 done
 
-P="https://cdn.jsdelivr.net/gh/meshesha/PPTXjs@master"
+# emf-converter draws Windows metafiles (WMF and EMF), the format of many diagrams and equations
+# in older decks, which no browser draws (#100). Only its browser build and the parts that build
+# loads for every metafile ship, 210 KB under gzip of the build's 730. The rest it loads only for some
+# pictures, such as a CMYK JPEG or a Korean font name, and a picture that asks for a part
+# left out keeps its box, as every metafile had before. The part names carry a hash that
+# changes with each release, so a new version means measuring again (docs/VENDORED.md).
+EMF_VER="5.0.16"
+EMF_TMP="$(mktemp -d)"
+curl -sfL --retry 2 "https://registry.npmjs.org/emf-converter/-/emf-converter-$EMF_VER.tgz" \
+  | tar xz -C "$EMF_TMP"
+rm -rf "$LIB/emf"
+mkdir -p "$LIB/emf/browser-chunks"
+for f in browser.mjs browser-chunks/chunk-6M4YGIQZ.mjs browser-chunks/chunk-AKFBI6HO.mjs \
+         browser-chunks/chunk-B73K37N6.mjs browser-chunks/chunk-DOQZZ5LA.mjs \
+         browser-chunks/chunk-GB3YMP7Z.mjs browser-chunks/chunk-PO4H7QFT.mjs \
+         browser-chunks/chunk-VQRM3TC4.mjs browser-chunks/chunk-VSFHXEGM.mjs \
+         browser-chunks/svg-context-MQL34HRH.mjs browser-chunks/png-encoder-J4262WS7.mjs; do
+  cp "$EMF_TMP/package/dist/$f" "$LIB/emf/$f"
+done
+cp "$EMF_TMP/package/LICENSE" "$EMF_TMP/package/THIRD_PARTY_NOTICES" "$LIB/emf/"
+rm -rf "$EMF_TMP"
+echo "fetched emf/ (emf-converter $EMF_VER)"
+
+# Pinned to the release Gander ships. master is PPTXjs 2.0 since November 2026, a rewrite
+# without js/pptxjs.js, so fetching from it found nothing to patch.
+P="https://cdn.jsdelivr.net/gh/meshesha/PPTXjs@v1.21.1"
 get pptx/jquery.min.js  "$P/js/jquery-1.11.3.min.js"
 get pptx/jszip2.min.js  "$P/js/jszip.min.js"
 get pptx/filereader.js  "$P/js/filereader.js"

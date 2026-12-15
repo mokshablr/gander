@@ -236,3 +236,34 @@ def test_a_word_xml_package_is_zipped_up_and_drawn(viewer, page):
         ".filter(p => p.textContent.includes('سامانه'))"
         ".map(p => getComputedStyle(p).direction)")
     assert rtl == ["rtl"]
+
+
+def test_windows_metafiles_and_an_old_equation_are_drawn(viewer, page):
+    """
+    No browser draws a WMF or an EMF, and each picture in one was a broken image (#100).
+    metafile.js draws them as SVG, in the place and at the size the document gives, and so a
+    formula as Office's old equation editor kept one: a w:object holding a VML shape whose
+    picture is a WMF, which docx-preview left out altogether.
+    """
+    import io
+    from PIL import Image
+    viewer("docx.html", "word-metafiles.docx")
+    wait_for_document(page)
+    page.wait_for_function(
+        "() => [...document.querySelectorAll('#container img')].filter(i => i.src.startsWith('data:image/svg+xml')"
+        " && i.complete && i.naturalWidth).length === 2 && document.querySelectorAll('#container svg image').length === 1",
+        timeout=15000)
+    drawn = page.query_selector_all("#container img") + [
+        page.evaluate_handle("() => document.querySelector('#container svg image').closest('svg')")]
+    for picture, fill in zip(drawn, [(70, 130, 180), (230, 140, 30), (60, 160, 90)]):
+        picture.scroll_into_view_if_needed()
+        shot = Image.open(io.BytesIO(picture.screenshot())).convert("RGB")
+        colour = shot.getpixel((shot.width // 2, shot.height // 2))
+        assert all(abs(a - b) <= 3 for a, b in zip(colour, fill)), (colour, fill)
+    # All three are 3 by 2 inches, whatever scale the page is drawn at
+    sizes = page.evaluate(
+        "() => [document.querySelector('#container img'), document.querySelector('#container svg image').closest('svg')]"
+        ".map(e => { const r = e.getBoundingClientRect(); return [r.width, r.height]; })")
+    assert abs(sizes[1][0] - sizes[0][0]) <= 1 and abs(sizes[1][1] - sizes[0][1]) <= 1, sizes
+    text = page.text_content("#container")
+    assert text.index("old equation editor") < text.index("After the formula")

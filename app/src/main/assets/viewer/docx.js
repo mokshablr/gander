@@ -277,8 +277,10 @@ var VW_DRAW = {
  * docx-pages.js can write in the page records it measured on the first drawing.
  */
 function vwDrawWord(buf) {
-  return docx.parseAsync(buf, VW_DRAW)
+  return vwWordObjectsAsPictures(buf)
+    .then(function (word) { return docx.parseAsync(word, VW_DRAW); })
     .then(function (doc) {
+      vwWordMetafiles(doc);
       vwContextualSpacing(doc);
       vwOutlineLevels(doc);
       var model = vwNumberModel(doc);
@@ -290,6 +292,63 @@ function vwDrawWord(buf) {
       container.innerHTML = "";
       nodes.forEach(function (node) { container.appendChild(node); });
     });
+}
+
+/*
+ * Windows metafiles, WMF and EMF, which no browser draws, are drawn as SVG by metafile.js
+ * (#100). docx-preview fetches every picture through loadDocumentImage, a picture placed in
+ * the text and one in a VML shape alike, so a metafile is drawn there before it reaches the
+ * page, in the place the document gives it. One metafile.js cannot draw, as on a WebView
+ * below Chromium 80, goes on as before, a picture the page cannot show.
+ */
+function vwWordMetafiles(doc) {
+  if (typeof vwDrawMetafile !== "function" || typeof doc.loadDocumentImage !== "function") return;
+  var load = doc.loadDocumentImage;
+  doc.loadDocumentImage = function (id, part) {
+    var self = this, args = arguments;
+    var path = this.getPathById(part || this.documentPart, id);
+    if (!path || !/\.(wmf|emf)$/i.test(path)) return load.apply(this, args);
+    return this._package.load(path, "arraybuffer")
+      .then(function (bytes) {
+        if (!bytes || !vwIsMetafile(bytes)) throw new Error("not a metafile");
+        return vwDrawMetafile(bytes);
+      })
+      .catch(function () { return load.apply(self, args); });
+  };
+}
+
+/*
+ * An object embedded in the text, such as a formula from Office's old equation editor, is a
+ * w:object holding the VML shape that shows it, usually with a WMF for its picture (#100).
+ * docx-preview reads a VML picture only inside a w:pict and leaves a w:object out, so such
+ * formulas were not drawn at all. Each becomes a w:pict around the same shape before
+ * docx-preview reads the file; the object itself, which no viewer can run, is let go. The
+ * parts are read first, and a file with no w:object goes on as it came.
+ */
+var VW_WORD_TEXT_PARTS = /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/;
+
+function vwWordObjectsAsPictures(buf) {
+  if (typeof JSZip === "undefined") return Promise.resolve(buf);
+  return JSZip.loadAsync(buf).then(function (zip) {
+    var parts = zip.file(VW_WORD_TEXT_PARTS);
+    return Promise.all(parts.map(function (part) {
+      return part.async("string").then(function (xml) { return { name: part.name, xml: xml }; });
+    })).then(function (read) {
+      var objects = read.filter(function (part) { return part.xml.indexOf("<w:object") >= 0; });
+      if (!objects.length) return buf;
+      objects.forEach(function (part) { zip.file(part.name, vwObjectsAsPictures(part.xml)); });
+      // Stored, not deflated: the zip is read once, here, and deflating it again only costs time
+      return zip.generateAsync({ type: "arraybuffer", compression: "STORE" });
+    });
+  }, function () { return buf; });
+}
+
+function vwObjectsAsPictures(xml) {
+  return xml
+    .replace(/<o:OLEObject\b[^>]*\/>/g, "")
+    .replace(/<o:OLEObject\b[\s\S]*?<\/o:OLEObject>/g, "")
+    .replace(/<w:object\b[^>]*?(\/?)>/g, "<w:pict$1>")
+    .replace(/<\/w:object>/g, "</w:pict>");
 }
 
 /*

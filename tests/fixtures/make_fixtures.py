@@ -2358,9 +2358,9 @@ def slices() -> None:
 def undrawn() -> None:
     """
     Pictures and a chart that PPTXjs puts on the slide and that never draw, though nothing
-    throws: a Windows metafile, which no browser draws, beside a PNG that does and a PNG cut
-    short, and a radar chart, a type PPTXjs does not draw. pptx.js marks each where it is
-    (#48).
+    throws: a TIFF, which no browser draws, beside a PNG that does and a PNG cut short, and a
+    radar chart, a type PPTXjs does not draw. pptx.js marks each where it is (#48). The
+    picture was a Windows metafile until Gander drew those (#100, metafiles.pptx).
     """
     from PIL import Image
     from pptx import Presentation
@@ -2368,25 +2368,15 @@ def undrawn() -> None:
     from pptx.enum.chart import XL_CHART_TYPE
     from pptx.util import Inches
 
-    # A placeable metafile of one rectangle 3 by 2 inches, as a drawing pasted from another
-    # program is kept: its header, with a checksum of the words before it, then the records
-    inch, right, bottom = 1440, 4320, 2880
-    head = struct.pack("<IHhhhhHI", 0x9AC6CDD7, 0, 0, 0, right, bottom, inch, 0)
-    checksum = 0
-    for (word,) in struct.iter_unpack("<H", head):
-        checksum ^= word
-    records = (struct.pack("<IHhh", 5, 0x020B, 0, 0) + struct.pack("<IHhh", 5, 0x020C, bottom, right)
-               + struct.pack("<IHhhhh", 7, 0x041B, bottom, right, 0, 0) + struct.pack("<IH", 3, 0))
-    metafile = (head + struct.pack("<H", checksum)
-                + struct.pack("<HHHIHIH", 1, 9, 0x0300, (18 + len(records)) // 2, 0, 7, 0) + records)
-    png, damaged = io.BytesIO(), io.BytesIO()
+    tiff, png, damaged = io.BytesIO(), io.BytesIO(), io.BytesIO()
+    Image.new("RGB", (60, 40), (70, 180, 130)).save(tiff, "TIFF")
     Image.new("RGB", (60, 40), (70, 130, 180)).save(png, "PNG")
     Image.new("RGB", (60, 40), (180, 70, 70)).save(damaged, "PNG")
 
     prs = Presentation()
     slide = prs.slides.add_slide(prs.slide_layouts[5])
-    slide.shapes.title.text = "A drawing in Windows' own format"
-    slide.shapes.add_picture(io.BytesIO(metafile), Inches(1), Inches(2), Inches(3), Inches(2))
+    slide.shapes.title.text = "A picture in a format no browser draws"
+    slide.shapes.add_picture(io.BytesIO(tiff.getvalue()), Inches(1), Inches(2), Inches(3), Inches(2))
     slide.shapes.add_picture(png, Inches(5.5), Inches(2), Inches(3), Inches(2))
     slide.shapes.add_picture(io.BytesIO(damaged.getvalue()), Inches(5.5), Inches(4.5), Inches(3), Inches(2))
     slide = prs.slides.add_slide(prs.slide_layouts[5])
@@ -2406,6 +2396,266 @@ def undrawn() -> None:
     for name, data in items.items():
         if data == damaged.getvalue():
             items[name] = data[:33]
+    with zipfile.ZipFile(path, "w") as z:
+        for name, data in items.items():
+            z.writestr(name, data)
+    normalize_zip(path)
+    written(path)
+
+
+def placeable_wmf(fill) -> bytes:
+    """
+    A placeable Windows metafile of one rectangle 3 by 2 inches filled with [fill], an RGB
+    triple, as a drawing pasted from another program is kept: its header, with a checksum of
+    the words before it, then the records. The brush is made and chosen before the rectangle.
+    """
+    inch, right, bottom = 1440, 4320, 2880
+    head = struct.pack("<IHhhhhHI", 0x9AC6CDD7, 0, 0, 0, right, bottom, inch, 0)
+    checksum = 0
+    for (word,) in struct.iter_unpack("<H", head):
+        checksum ^= word
+    colour = fill[0] | fill[1] << 8 | fill[2] << 16
+    records = (struct.pack("<IHhh", 5, 0x020B, 0, 0) + struct.pack("<IHhh", 5, 0x020C, bottom, right)
+               + struct.pack("<IHHIH", 7, 0x02FC, 0, colour, 0) + struct.pack("<IHH", 4, 0x012D, 0)
+               + struct.pack("<IHhhhh", 7, 0x041B, bottom, right, 0, 0) + struct.pack("<IH", 3, 0))
+    return (head + struct.pack("<H", checksum)
+            + struct.pack("<HHHIHIH", 1, 9, 0x0300, (18 + len(records)) // 2, 1, 7, 0) + records)
+
+
+def emf_rectangle(fill) -> bytes:
+    """
+    An enhanced metafile of one rectangle 300 by 200 pixels filled with [fill], an RGB triple:
+    its header, a brush made and chosen, the rectangle and the end. The frame is in hundredths
+    of a millimetre at 96 to the inch, as Windows writes it.
+    """
+    width, height = 300, 200
+    colour = fill[0] | fill[1] << 8 | fill[2] << 16
+    records = (struct.pack("<IIIIII", 39, 24, 1, 0, colour, 0) + struct.pack("<III", 37, 12, 1)
+               + struct.pack("<IIiiii", 43, 24, 0, 0, width - 1, height - 1) + struct.pack("<IIIII", 14, 20, 0, 16, 20))
+    frame = (0, 0, round(width * 2540 / 96), round(height * 2540 / 96))
+    header = (struct.pack("<II", 1, 88) + struct.pack("<iiii", 0, 0, width - 1, height - 1) + struct.pack("<iiii", *frame)
+              + struct.pack("<IIIIHHIIIiiii", 0x464D4520, 0x10000, 88 + len(records), 5, 2, 0, 0, 0, 0,
+                            1920, 1080, 508, 286))
+    return header + records
+
+
+def metafiles() -> None:
+    """
+    Windows metafiles, which no browser draws and metafile.js draws as SVG (#100). The first
+    slide has a WMF and an EMF, each a rectangle filled with a colour of its own, and a WMF
+    cut short after its headers, which cannot be drawn. The second has two objects saved as
+    PowerPoint 2007 saved one, such as a formula from Office's old equation editor, which keep
+    their picture only in the slide's VML drawing: one whose shape is there, with a WMF for
+    its picture, and one whose shape is not. The third has a text box filled with a white
+    picture darkened to black, as a formula saved as a picture often is, one filled with a
+    black and white picture under PowerPoint's Washout, and that picture on its own darkened
+    to black. The fourth has a picture of four coloured quarters twice, cropped to its top
+    right quarter and to its bottom right one, and a text box filled with it cropped to its
+    bottom left one. The fifth has two groups of one red rectangle each: one drawn in units a
+    tenth of an inch, the other moved down an inch from where its member says.
+    """
+    from pptx import Presentation
+    from pptx.util import Inches
+
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[5])
+    slide.shapes.title.text = "Drawings in Windows' own formats"
+    slide.shapes.add_picture(io.BytesIO(placeable_wmf((70, 130, 180))), Inches(1), Inches(2), Inches(3), Inches(2))
+    slide.shapes.add_picture(io.BytesIO(emf_rectangle((230, 140, 30))), Inches(5.5), Inches(2), Inches(3), Inches(2))
+    cut = placeable_wmf((120, 60, 160))
+    slide.shapes.add_picture(io.BytesIO(cut), Inches(5.5), Inches(4.5), Inches(3), Inches(2))
+    prs.slides.add_slide(prs.slide_layouts[5]).shapes.title.text = "Objects kept as PowerPoint 2007 kept them"
+
+    # A formula saved as a white picture on a clear ground, filling a text box, which PowerPoint
+    # draws black by taking the picture's brightness to -100%, as Raunak's deck in #100 does
+    from PIL import Image
+    from pptx.oxml import parse_xml
+    from pptx.oxml.ns import nsdecls, qn
+    white = Image.new("RGBA", (60, 40), (0, 0, 0, 0))
+    white.paste((255, 255, 255, 255), (10, 10, 50, 30))
+    picture = io.BytesIO()
+    white.save(picture, "PNG")
+    slide = prs.slides.add_slide(prs.slide_layouts[5])
+    slide.shapes.title.text = "A formula kept as a white picture"
+    box = slide.shapes.add_textbox(Inches(1), Inches(2), Inches(3), Inches(2))
+    _, rid = slide.part.get_or_add_image_part(picture)
+    for fill in box._element.spPr.findall(qn("a:noFill")):
+        box._element.spPr.remove(fill)
+    box._element.spPr.append(parse_xml(
+        f'<a:blipFill {nsdecls("a", "r")} rotWithShape="0"><a:blip r:embed="{rid}"><a:lum bright="-100000"/></a:blip>'
+        '<a:stretch><a:fillRect/></a:stretch></a:blipFill>'))
+    # Washout, as PowerPoint's preset sets it: pale, and not gone
+    halves = Image.new("RGB", (60, 40), (0, 0, 0))
+    halves.paste((255, 255, 255), (30, 0, 60, 40))
+    picture = io.BytesIO()
+    halves.save(picture, "PNG")
+    box = slide.shapes.add_textbox(Inches(5.5), Inches(2), Inches(3), Inches(2))
+    _, rid = slide.part.get_or_add_image_part(picture)
+    for fill in box._element.spPr.findall(qn("a:noFill")):
+        box._element.spPr.remove(fill)
+    box._element.spPr.append(parse_xml(
+        f'<a:blipFill {nsdecls("a", "r")} rotWithShape="0"><a:blip r:embed="{rid}">'
+        '<a:lum bright="70000" contrast="-70000"/></a:blip><a:stretch><a:fillRect/></a:stretch></a:blipFill>'))
+    darkened = slide.shapes.add_picture(io.BytesIO(picture.getvalue()), Inches(1), Inches(4.5), Inches(3), Inches(2))
+    darkened._element.blipFill.find(qn("a:blip")).append(parse_xml(f'<a:lum {nsdecls("a")} bright="-100000"/>'))
+
+    quarters = Image.new("RGB", (80, 60), (220, 40, 40))
+    quarters.paste((40, 170, 70), (40, 0, 80, 30))
+    quarters.paste((40, 80, 200), (0, 30, 40, 60))
+    quarters.paste((240, 200, 30), (40, 30, 80, 60))
+    picture = io.BytesIO()
+    quarters.save(picture, "PNG")
+    slide = prs.slides.add_slide(prs.slide_layouts[5])
+    slide.shapes.title.text = "Cropped pictures"
+    for x, (top, bottom) in ((Inches(1), (0, 0.5)), (Inches(5.5), (0.5, 0))):
+        cropped = slide.shapes.add_picture(picture, x, Inches(2), Inches(3), Inches(2))
+        cropped.crop_left, cropped.crop_top, cropped.crop_bottom = 0.5, top, bottom
+    box = slide.shapes.add_textbox(Inches(1), Inches(4.5), Inches(3), Inches(2))
+    _, rid = slide.part.get_or_add_image_part(picture)
+    for fill in box._element.spPr.findall(qn("a:noFill")):
+        box._element.spPr.remove(fill)
+    box._element.spPr.append(parse_xml(
+        f'<a:blipFill {nsdecls("a", "r")} rotWithShape="0"><a:blip r:embed="{rid}"/><a:srcRect r="50000" t="50000"/>'
+        '<a:stretch><a:fillRect/></a:stretch></a:blipFill>'))
+
+    # Groups whose own units are not the slide's, whose members PPTXjs drew unmoved and unscaled
+    slide = prs.slides.add_slide(prs.slide_layouts[5])
+    slide.shapes.title.text = "Groups"
+
+    def group(n, off, ext, ch_off, ch_ext, member_off, member_ext):
+        return parse_xml(
+            f'<p:grpSp {nsdecls("a", "p")}><p:nvGrpSpPr><p:cNvPr id="{40 + n}" name="Group {n}"/><p:cNvGrpSpPr/><p:nvPr/>'
+            f'</p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="{off[0]}" y="{off[1]}"/><a:ext cx="{ext[0]}" cy="{ext[1]}"/>'
+            f'<a:chOff x="{ch_off[0]}" y="{ch_off[1]}"/><a:chExt cx="{ch_ext[0]}" cy="{ch_ext[1]}"/></a:xfrm></p:grpSpPr>'
+            f'<p:sp><p:nvSpPr><p:cNvPr id="{50 + n}" name="Member {n}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm>'
+            f'<a:off x="{member_off[0]}" y="{member_off[1]}"/><a:ext cx="{member_ext[0]}" cy="{member_ext[1]}"/></a:xfrm>'
+            '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="DC2828"/></a:solidFill>'
+            '<a:ln><a:noFill/></a:ln></p:spPr></p:sp></p:grpSp>')
+    tree = slide.shapes._spTree
+    # 3 by 2 inches on the slide and 30 by 20 units inside: its member is 1.5 by 1 inches, at 2.5, 3
+    tree.append(group(1, (914400, 1828800), (2743200, 1828800), (0, 0), (30, 20), (15, 10), (15, 10)))
+    # Its member says 5.5, 2 inches, and the group is an inch lower than its own units say
+    tree.append(group(2, (5029200, 2743200), (2743200, 1828800), (5029200, 1828800), (2743200, 1828800),
+                      (5029200, 1828800), (1371600, 914400)))
+    fix_core_properties(prs)
+    path = OUT / "metafiles.pptx"
+    prs.save(str(path))
+
+    with zipfile.ZipFile(path) as z:
+        items = {i.filename: z.read(i.filename) for i in z.infolist()}
+    for name, data in list(items.items()):
+        if data == cut:
+            items[name] = data[:40]
+        # python-pptx names an EMF .wmf, as Pillow reads both as one format; a deck names it .emf
+        elif data[:4] == b"\x01\0\0\0" and name.startswith("ppt/media/"):
+            items[name[:-4] + ".emf"] = items.pop(name)
+            rels = "ppt/slides/_rels/slide1.xml.rels"
+            items[rels] = items[rels].replace(name[3:].encode(), name[3:-4].encode() + b".emf")
+    items["[Content_Types].xml"] = items["[Content_Types].xml"].replace(
+        b"</Types>", b'<Default Extension="emf" ContentType="image/x-emf"/></Types>')
+
+    def frame(n, spid, x):
+        return (f'<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="{20 + n}" name="Object {n}"/><p:cNvGraphicFramePr>'
+                f'<a:graphicFrameLocks noChangeAspect="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>'
+                f'<p:xfrm><a:off x="{x}" y="1828800"/><a:ext cx="2743200" cy="1828800"/></p:xfrm><a:graphic>'
+                f'<a:graphicData uri="http://schemas.openxmlformats.org/presentationml/2006/ole">'
+                f'<p:oleObj spid="{spid}" name="Equation" r:id="rId9" imgW="2743200" imgH="1828800" progId="Equation.3">'
+                f'<p:embed/></p:oleObj></a:graphicData></a:graphic></p:graphicFrame>').encode()
+    slide = "ppt/slides/slide2.xml"
+    items[slide] = items[slide].replace(b"</p:spTree>", frame(1, "_x0000_s1026", 914400) + frame(2, "_x0000_s1027", 5029200)
+                                        + b"</p:spTree>")
+    rels = "ppt/slides/_rels/slide2.xml.rels"
+    items[rels] = items[rels].replace(b"</Relationships>", (
+        b'<Relationship Id="rId8" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing"'
+        b' Target="../drawings/vmlDrawing1.vml"/>'
+        b'<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject"'
+        b' Target="../embeddings/oleObject1.bin"/></Relationships>'))
+    items["ppt/drawings/vmlDrawing1.vml"] = (
+        b'<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">\r\n'
+        b' <v:shape id="_x0000_s1026" type="#_x0000_t75" style="position:absolute;left:0;top:0;width:3in;height:2in"'
+        b' o:spid="_x0000_s1026">\r\n  <v:imagedata o:relid="rId1" o:title=""/>\r\n </v:shape></xml>')
+    items["ppt/drawings/_rels/vmlDrawing1.vml.rels"] = (
+        b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n'
+        b'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        b'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"'
+        b' Target="../media/equation1.wmf"/></Relationships>')
+    items["ppt/media/equation1.wmf"] = placeable_wmf((60, 160, 90))
+    items["ppt/embeddings/oleObject1.bin"] = b"\0" * 64
+    items["[Content_Types].xml"] = items["[Content_Types].xml"].replace(b"</Types>", (
+        b'<Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/>'
+        b'<Default Extension="bin" ContentType="application/vnd.openxmlformats-officedocument.oleObject"/></Types>'))
+    if b'Extension="wmf"' not in items["[Content_Types].xml"]:
+        items["[Content_Types].xml"] = items["[Content_Types].xml"].replace(
+            b"</Types>", b'<Default Extension="wmf" ContentType="image/x-wmf"/></Types>')
+    with zipfile.ZipFile(path, "w") as z:
+        for name, data in items.items():
+            z.writestr(name, data)
+    normalize_zip(path)
+    written(path)
+
+
+def word_metafiles() -> None:
+    """
+    Windows metafiles in a Word document, which no browser draws and metafile.js draws as SVG
+    (#100): a WMF and an EMF placed as pictures, each a rectangle in a colour of its own, and
+    a formula as Office's old equation editor kept one, an object whose picture is a WMF named
+    by its VML shape.
+    """
+    from docx import Document
+    from docx.shared import Inches
+    from PIL import Image
+
+    stand_in = io.BytesIO()
+    Image.new("RGB", (60, 40), (255, 255, 255)).save(stand_in, "PNG")
+    doc = Document()
+    doc.add_paragraph("Pictures in Windows' own formats")
+    for _ in range(2):
+        doc.add_picture(io.BytesIO(stand_in.getvalue()), width=Inches(3), height=Inches(2))
+    doc.add_paragraph("A formula, as the old equation editor kept one:")
+    doc.add_paragraph().add_run().text = "VW_OBJECT"
+    doc.add_paragraph("After the formula.")
+    fix_core_properties(doc)
+    path = OUT / "word-metafiles.docx"
+    doc.save(str(path))
+
+    with zipfile.ZipFile(path) as z:
+        items = {i.filename: z.read(i.filename) for i in z.infolist()}
+    rels = "word/_rels/document.xml.rels"
+    # python-docx keeps one copy of the stand-in for both: point each at its own metafile
+    body = items["word/document.xml"]
+    first = body.index(b'r:embed="') + 9
+    rid = body[first:body.index(b'"', first)]
+    second = body.index(b'r:embed="' + rid, first) + 9
+    items["word/document.xml"] = body[:second] + b"rIdEmf" + body[second + len(rid):]
+    items["word/media/picture1.wmf"] = placeable_wmf((70, 130, 180))
+    items["word/media/picture2.emf"] = emf_rectangle((230, 140, 30))
+    items["word/media/equation1.wmf"] = placeable_wmf((60, 160, 90))
+    items["word/embeddings/oleObject1.bin"] = b"\0" * 64
+    relations = items[rels].decode()
+    old_target = relations.split(f'Id="{rid.decode()}"')[1].split('Target="')[1].split('"')[0]
+    del items["word/" + old_target]
+    relations = relations.replace(old_target, "media/picture1.wmf").replace("</Relationships>", (
+        '<Relationship Id="rIdEmf" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"'
+        ' Target="media/picture2.emf"/>'
+        '<Relationship Id="rIdEq" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"'
+        ' Target="media/equation1.wmf"/>'
+        '<Relationship Id="rIdOle" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject"'
+        ' Target="embeddings/oleObject1.bin"/></Relationships>'))
+    items[rels] = relations.encode()
+    obj = ('<w:object w:dxaOrig="4320" w:dyaOrig="2880">'
+           '<v:shape xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"'
+           ' id="_x0000_i1025" type="#_x0000_t75" style="width:216pt;height:144pt" o:ole="">'
+           '<v:imagedata r:id="rIdEq" o:title=""/></v:shape>'
+           '<o:OLEObject xmlns:o="urn:schemas-microsoft-com:office:office" Type="Embed" ProgID="Equation.3"'
+           ' ShapeID="_x0000_i1025" DrawAspect="Content" ObjectID="_1" r:id="rIdOle"/></w:object>')
+    items["word/document.xml"] = items["word/document.xml"].replace(
+        b"<w:t>VW_OBJECT</w:t>", obj.encode())
+    types = items["[Content_Types].xml"]
+    for ext, kind in ((b"wmf", b"image/x-wmf"), (b"emf", b"image/x-emf"),
+                      (b"bin", b"application/vnd.openxmlformats-officedocument.oleObject")):
+        if b'Extension="' + ext + b'"' not in types:
+            types = types.replace(b"</Types>", b'<Default Extension="' + ext + b'" ContentType="' + kind + b'"/></Types>')
+    items["[Content_Types].xml"] = types
     with zipfile.ZipFile(path, "w") as z:
         for name, data in items.items():
             z.writestr(name, data)
@@ -4902,7 +5152,7 @@ def main() -> int:
                  word_measured_tables, word_tabs_beside_float, word_colours, word_lines,
                  cell_directions, xlsx, sheet_colours, sheet_layout, pptx,
                  without_app_properties, freeforms, straight_lines, wrapping, weights, inherited_bold, line_breaks, slide_numbers, unwrapped,
-                 symbol_bullets, placed_by_design, unsized, unreadable, charted, slices, undrawn, grounds, relatives, texts, images, audio,
+                 symbol_bullets, placed_by_design, unsized, unreadable, charted, slices, undrawn, metafiles, word_metafiles, grounds, relatives, texts, images, audio,
                  photo_formats, zips, prose, workbooks, models, drawings, epubs):
         step()
     total = sum(p.stat().st_size for p in OUT.iterdir() if p.is_file())

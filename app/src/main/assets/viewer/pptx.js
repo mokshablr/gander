@@ -525,7 +525,9 @@ function bulletsHang(root) {
  * - a chart of a type PPTXjs does not draw. It draws line, bar, pie, doughnut, area and
  *   scatter charts, and leaves the box of any other, a radar or a stock chart, empty;
  * - a picture in a format no browser draws, Windows' EMF and WMF or TIFF, which goes in
- *   as an image that fails to load (13 decks).
+ *   as an image that fails to load (13 decks). A metafile is drawn by metafile.js now
+ *   (#100), and is marked only when that cannot draw it, as on a WebView older than
+ *   Chromium 80.
  */
 var MISSING = {
   chart: "A chart that cannot be shown here",
@@ -549,13 +551,27 @@ function whatIsMissing(root) {
 /*
  * A picture's error does not bubble, so it is caught on its way down, from before the slides
  * go in. A picture bullet is an image too, inside the text, and is left alone.
+ *
+ * A Windows metafile fails here first, and goes back in drawn as SVG by metafile.js. Its
+ * block keeps its place and size meanwhile, so nothing moves when it arrives. One that
+ * metafile.js cannot draw is marked as any picture in a format no browser draws.
  */
 document.getElementById("result").addEventListener("error", function (e) {
   var img = e.target;
   if (img.tagName !== "IMG" || !img.parentNode || !img.parentNode.classList.contains("block")) return;
+  var src = img.getAttribute("src") || "";
+  var block = img.parentNode;
+  if (/^data:image\/(x-)?(wmf|emf);base64,/.test(src.slice(0, 30)) && typeof vwDrawMetafile === "function") {
+    vwDrawMetafile(vwDataUrlBytes(src)).then(function (url) {
+      img.src = url;
+    }, function () {
+      markMissing(block, "format");
+    });
+    return;
+  }
   // A browser draws these, so one that fails is damaged rather than in a format it cannot show
-  var drawn = /^data:image\/(png|jpeg|gif|bmp|webp|svg\+xml);/.test((img.getAttribute("src") || "").slice(0, 30));
-  markMissing(img.parentNode, drawn ? "picture" : "format");
+  var drawn = /^data:image\/(png|jpeg|gif|bmp|webp|svg\+xml)[;,]/.test(src.slice(0, 30));
+  markMissing(block, drawn ? "picture" : "format");
 }, true);
 
 /*

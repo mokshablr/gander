@@ -903,8 +903,9 @@ function vwXmlUnescape(text) {
 /*
  * What a sheet's drawing holds, where: each picture, chart and text box, anchored to the cells it
  * lies over. A picture keeps its bytes and type for the page to draw, a chart its title, which is
- * all of it the page can show, and a text box its text. A picture in a format no WebView draws,
- * such as EMF, is kept as a chart is, by its place alone.
+ * all of it the page can show, and a text box its text. A Windows metafile, WMF or EMF, keeps its
+ * bytes for metafile.js to draw (#100). A picture in any other format no WebView draws, such as
+ * TIFF, is kept as a chart is, by its place alone.
  */
 function vwXlsxArt(sheetPath, part) {
   var art = [];
@@ -924,8 +925,9 @@ function vwXlsxArt(sheetPath, part) {
           var media = drawn[blip[1]];
           var ext = media ? (/\.(\w+)$/.exec(media.path) || [])[1] : null;
           var type = ext && VW_PICTURES[ext.toLowerCase()];
-          var bytes = media && type ? part(media.path) : null;
-          item.kind = bytes ? "picture" : "unshown";
+          var metafile = ext && /^(wmf|emf)$/i.test(ext);
+          var bytes = media && (type || metafile) ? part(media.path) : null;
+          item.kind = bytes ? (type ? "picture" : "metafile") : "unshown";
           if (bytes) {
             item.bytes = bytes;
             item.type = type;

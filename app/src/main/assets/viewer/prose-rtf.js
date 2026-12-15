@@ -18,11 +18,11 @@
  * shows the numbers its writer worked out and they cannot come out wrong.
  *
  * What is drawn: character and paragraph formatting, headings, lists, tables with
- * merged cells, borders and shading, and tables inside their cells, PNG and JPEG
- * pictures, footnotes and endnotes, headers and footers, page size and margins, page
- * breaks, and text in any of the Windows code pages a file can declare. What is not:
- * Windows metafile pictures, which get a box saying so; drawn shapes, whose text is
- * kept; tab stops set by hand; and columns.
+ * merged cells, borders and shading, and tables inside their cells, PNG, JPEG and
+ * Windows metafile pictures (metafiles by metafile.js, #100), footnotes and endnotes,
+ * headers and footers, page size and margins, page breaks, and text in any of the
+ * Windows code pages a file can declare. What is not: drawn shapes, whose text is kept;
+ * tab stops set by hand; and columns.
  */
 
 /* Twentieths of a point, which is what Rich Text measures everything but type in. */

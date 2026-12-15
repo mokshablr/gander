@@ -603,3 +603,67 @@ def test_a_link_to_a_website_mail_or_a_phone_leads_there_and_any_other_nowhere(v
         ["file", None],
         ["script", None],
     ]
+
+
+# ---------------------------------------------------------------------------
+# Windows metafiles (#100): see vwProseMetafile in prose-draw.js
+# ---------------------------------------------------------------------------
+
+def metafile(name):
+    """A WMF from word-metafiles.docx: picture1 is a blue rectangle, equation1 a green one."""
+    from server import FIXTURES
+    with zipfile.ZipFile(FIXTURES / "word-metafiles.docx") as z:
+        return z.read(f"word/media/{name}.wmf")
+
+
+def picture_colours(page):
+    """The colour in the middle of each picture on the page, once each has been drawn."""
+    from PIL import Image
+    page.wait_for_function(
+        "() => document.querySelectorAll('.vw-paper img').length > 0 && [...document.querySelectorAll('.vw-paper img')]"
+        ".every(i => i.src.startsWith('data:image/svg+xml') && i.complete && i.naturalWidth)", timeout=15000)
+    colours = []
+    for img in page.query_selector_all(".vw-paper img"):
+        img.scroll_into_view_if_needed()
+        shot = Image.open(io.BytesIO(img.screenshot())).convert("RGB")
+        colours.append(shot.getpixel((shot.width // 2, shot.height // 2)))
+    return colours
+
+
+def near(colour, expected):
+    return all(abs(a - b) <= 3 for a, b in zip(colour, expected))
+
+
+def test_a_rich_text_metafile_and_an_objects_picture_are_drawn(viewer, page, made):
+    """
+    Rich Text keeps a WMF with no placeable header, as hex in a \\pict group, and an
+    embedded object such as an old equation with its picture the same way in its \\result.
+    Each was a box saying it could not be shown (#100); metafile.js draws them.
+    """
+    plain = metafile("picture1")[22:].hex()
+    formula = metafile("equation1")[22:].hex()
+    open_rtf(viewer, page, made,
+             "{\\rtf1\\ansi{\\fonttbl{\\f0 Times New Roman;}}\\pard\\plain\\f0 Before. "
+             "{\\pict\\wmetafile8\\picw7620\\pich5080\\picwgoal4320\\pichgoal2880 " + plain + "}"
+             "\\par A formula: {\\object\\objemb{\\*\\objclass Equation.3}{\\*\\objdata 0105}"
+             "{\\result{\\pict\\wmetafile8\\picwgoal4320\\pichgoal2880 " + formula + "}}} after it.\\par}")
+    colours = picture_colours(page)
+    assert len(colours) == 2
+    assert near(colours[0], (70, 130, 180)) and near(colours[1], (60, 160, 90)), colours
+    assert not page.query_selector(".vw-nopicture")
+
+
+def test_an_opendocument_objects_metafile_picture_is_drawn(viewer, page, made):
+    """
+    An embedded object in an .odt, such as a formula, comes with a picture of itself to show,
+    often a WMF. It was a box saying it could not be shown (#100); metafile.js draws it.
+    """
+    import base64
+    open_odt(viewer, page, made,
+             '<text:p>A formula: <draw:frame svg:width="3in" svg:height="2in" text:anchor-type="as-char">'
+             '<draw:object xlink:href="./Object 1"/><draw:image><office:binary-data>'
+             + base64.b64encode(metafile("equation1")).decode() +
+             '</office:binary-data></draw:image></draw:frame> after it.</text:p>')
+    colours = picture_colours(page)
+    assert len(colours) == 1 and near(colours[0], (60, 160, 90)), colours
+    assert not page.query_selector(".vw-nopicture")

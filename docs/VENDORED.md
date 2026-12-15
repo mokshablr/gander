@@ -221,8 +221,12 @@ which is upstream's c533f38 (21 September 2026), still reads it as vertical.
 
 emf-converter draws the Windows metafiles, WMF and EMF, that no browser draws (#100): diagrams
 pasted from older programs, charts from MSGraph and formulas from Office's old equation editor,
-all common in older decks. `metafile.js` loads it the first time a deck has
-one, and `pptx.js` puts each such picture back drawn as SVG.
+all common in older decks and documents. `metafile.js` loads it the first time a page meets
+one. `pptx.js` puts each such picture back drawn as SVG; `docx.js` draws one where docx-preview
+fetches it (`vwWordMetafiles`), and turns each `w:object`, such as an old equation, into the
+`w:pict` docx-preview reads (`vwWordObjectsAsPictures`); `prose-draw.js` draws one in a `.doc`,
+`.odt` or `.rtf`, inflating the deflated ones Word 97 keeps (`vwProseMetafile`); and `xlsx.js`
+draws one where a sheet anchors it (`vwSheetMetafile`).
 
 It was chosen on 15 December 2026 against the other renderers in JavaScript, each run on the
 36 metafiles in Apache POI's test decks and compared with LibreOffice 25.2's drawing of each.

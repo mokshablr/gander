@@ -928,19 +928,14 @@ Sheet.prototype.artBlock = function () {
       el = document.createElement("img");
       el.src = URL.createObjectURL(new Blob([item.bytes], { type: item.type }));
       el.alt = item.title || "";
+    } else if (item.kind === "metafile" && typeof vwDrawMetafile === "function" && vwIsMetafile(item.bytes)) {
+      el = vwSheetMetafile(item);
     } else if (item.kind === "text") {
       el = document.createElement("div");
       el.className = "vw-art-text";
       el.textContent = item.title;
     } else {
-      el = document.createElement("div");
-      el.className = "vw-art-missing";
-      var name = document.createElement("b");
-      name.textContent = item.kind === "chart" ? (item.title || "Chart") : "Picture";
-      var why = document.createElement("span");
-      why.textContent = item.kind === "chart" ? "A chart Gander can't draw yet" : "A picture in a format Gander can't show";
-      el.appendChild(name);
-      el.appendChild(why);
+      el = vwArtMissing(item);
     }
     // Not inset-inline-start, which Chromium has only from 87, and the sheet has no floor
     el.style[self.style.rtl ? "right" : "left"] = left + "px";
@@ -951,6 +946,41 @@ Sheet.prototype.artBlock = function () {
   });
   return (this.art = layer.childNodes.length ? layer : null);
 };
+
+/* A box where a chart or a picture the page cannot show would be, with its title */
+function vwArtMissing(item) {
+  var el = document.createElement("div");
+  el.className = "vw-art-missing";
+  var name = document.createElement("b");
+  name.textContent = item.kind === "chart" ? (item.title || "Chart") : "Picture";
+  var why = document.createElement("span");
+  why.textContent = item.kind === "chart" ? "A chart Gander can't draw yet" : "A picture in a format Gander can't show";
+  el.appendChild(name);
+  el.appendChild(why);
+  return el;
+}
+
+/*
+ * A Windows metafile, which no browser draws, drawn as SVG by metafile.js where the workbook
+ * anchors it (#100). One it cannot draw, as on a WebView below Chromium 80, becomes the box any
+ * picture the page cannot show gets, in the same place.
+ */
+function vwSheetMetafile(item) {
+  var img = document.createElement("img");
+  img.alt = item.title || "";
+  var bytes = item.bytes;
+  var own = new Uint8Array(bytes.byteLength);
+  own.set(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+  vwDrawMetafile(own.buffer).then(function (url) {
+    img.src = url;
+  }, function () {
+    if (!img.parentNode) return;
+    var box = vwArtMissing({ kind: "unshown" });
+    box.style.cssText = img.style.cssText;
+    img.parentNode.replaceChild(box, img);
+  });
+  return img;
+}
 
 /* The column of the td at [index] among row [r]'s cells in a part, as cellsOf numbers them */
 Sheet.prototype.columnAt = function (r, cols, rows, index) {

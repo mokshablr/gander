@@ -1069,8 +1069,8 @@ function docPlc(doc, entry, size) {
 
 /*
  * The picture bytes in an Office Art blip record, whichever of the six kinds it is.
- * A metafile's bytes are usually deflated and are left that way: the page cannot draw
- * one, so all that is needed is enough of them for vwProsePicture to say so.
+ * A metafile's bytes are usually deflated and are left that way: vwProsePicture tells
+ * them by their zlib header and inflates them before metafile.js draws them (#100).
  */
 function docBlip(b, at, end) {
   if (at + 8 > end) return null;

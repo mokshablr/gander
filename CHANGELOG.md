@@ -6,6 +6,9 @@
   from older programs and of formulas made with Office's old equation editor (#100, thanks
   @raunak-1703). Each was a box saying it could not be shown. On a phone whose Android System
   WebView is older than version 80 they keep the box.
+- So do Word documents, `.doc`, `.odt` and `.rtf` files and sheets, where each was a box or a
+  broken picture. A formula from the old equation editor in a Word document, which was left out
+  altogether, is drawn too.
 - An object a deck from PowerPoint 2007 keeps, such as an equation or a chart pasted from Excel,
   is drawn from the picture the deck keeps of it, where it was left out with nothing in its place.
 - Formulas a deck keeps as white pictures that PowerPoint shows darkened are drawn dark, where

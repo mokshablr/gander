@@ -62,3 +62,19 @@ function vwDataUrlBytes(url) {
   for (var i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
   return bytes.buffer;
 }
+
+/*
+ * Whether [bytes], a Uint8Array or ArrayBuffer, start as a Windows metafile does: a placeable
+ * WMF's key, a WMF's own header (kept in memory or on disk, nine words long, Windows 3.0 or
+ * later), or an EMF's first record with its signature. Formats that keep pictures under other
+ * names, and RTF, which keeps a WMF with no placeable header, are told by these alone.
+ */
+function vwIsMetafile(bytes) {
+  var b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (b.length < 18) return false;
+  var word = function (i) { return b[i] | b[i + 1] << 8; };
+  if (word(0) === 0xCDD7 && word(2) === 0x9AC6) return true;
+  if ((word(0) === 1 || word(0) === 2) && word(2) === 9 && (word(4) === 0x0100 || word(4) === 0x0300)) return true;
+  return b.length >= 44 && word(0) === 1 && word(2) === 0 &&
+    b[40] === 0x20 && b[41] === 0x45 && b[42] === 0x4D && b[43] === 0x46;
+}

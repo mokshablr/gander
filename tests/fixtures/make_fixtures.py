@@ -2594,6 +2594,75 @@ def metafiles() -> None:
     written(path)
 
 
+def word_metafiles() -> None:
+    """
+    Windows metafiles in a Word document, which no browser draws and metafile.js draws as SVG
+    (#100): a WMF and an EMF placed as pictures, each a rectangle in a colour of its own, and
+    a formula as Office's old equation editor kept one, an object whose picture is a WMF named
+    by its VML shape.
+    """
+    from docx import Document
+    from docx.shared import Inches
+    from PIL import Image
+
+    stand_in = io.BytesIO()
+    Image.new("RGB", (60, 40), (255, 255, 255)).save(stand_in, "PNG")
+    doc = Document()
+    doc.add_paragraph("Pictures in Windows' own formats")
+    for _ in range(2):
+        doc.add_picture(io.BytesIO(stand_in.getvalue()), width=Inches(3), height=Inches(2))
+    doc.add_paragraph("A formula, as the old equation editor kept one:")
+    doc.add_paragraph().add_run().text = "VW_OBJECT"
+    doc.add_paragraph("After the formula.")
+    fix_core_properties(doc)
+    path = OUT / "word-metafiles.docx"
+    doc.save(str(path))
+
+    with zipfile.ZipFile(path) as z:
+        items = {i.filename: z.read(i.filename) for i in z.infolist()}
+    rels = "word/_rels/document.xml.rels"
+    # python-docx keeps one copy of the stand-in for both: point each at its own metafile
+    body = items["word/document.xml"]
+    first = body.index(b'r:embed="') + 9
+    rid = body[first:body.index(b'"', first)]
+    second = body.index(b'r:embed="' + rid, first) + 9
+    items["word/document.xml"] = body[:second] + b"rIdEmf" + body[second + len(rid):]
+    items["word/media/picture1.wmf"] = placeable_wmf((70, 130, 180))
+    items["word/media/picture2.emf"] = emf_rectangle((230, 140, 30))
+    items["word/media/equation1.wmf"] = placeable_wmf((60, 160, 90))
+    items["word/embeddings/oleObject1.bin"] = b"\0" * 64
+    relations = items[rels].decode()
+    old_target = relations.split(f'Id="{rid.decode()}"')[1].split('Target="')[1].split('"')[0]
+    del items["word/" + old_target]
+    relations = relations.replace(old_target, "media/picture1.wmf").replace("</Relationships>", (
+        '<Relationship Id="rIdEmf" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"'
+        ' Target="media/picture2.emf"/>'
+        '<Relationship Id="rIdEq" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"'
+        ' Target="media/equation1.wmf"/>'
+        '<Relationship Id="rIdOle" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject"'
+        ' Target="embeddings/oleObject1.bin"/></Relationships>'))
+    items[rels] = relations.encode()
+    obj = ('<w:object w:dxaOrig="4320" w:dyaOrig="2880">'
+           '<v:shape xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"'
+           ' id="_x0000_i1025" type="#_x0000_t75" style="width:216pt;height:144pt" o:ole="">'
+           '<v:imagedata r:id="rIdEq" o:title=""/></v:shape>'
+           '<o:OLEObject xmlns:o="urn:schemas-microsoft-com:office:office" Type="Embed" ProgID="Equation.3"'
+           ' ShapeID="_x0000_i1025" DrawAspect="Content" ObjectID="_1" r:id="rIdOle"/></w:object>')
+    items["word/document.xml"] = items["word/document.xml"].replace(
+        b"<w:t>VW_OBJECT</w:t>", obj.encode())
+    types = items["[Content_Types].xml"]
+    for ext, kind in ((b"wmf", b"image/x-wmf"), (b"emf", b"image/x-emf"),
+                      (b"bin", b"application/vnd.openxmlformats-officedocument.oleObject")):
+        if b'Extension="' + ext + b'"' not in types:
+            types = types.replace(b"</Types>", b'<Default Extension="' + ext + b'" ContentType="' + kind + b'"/></Types>')
+    items["[Content_Types].xml"] = types
+    with zipfile.ZipFile(path, "w") as z:
+        for name, data in items.items():
+            z.writestr(name, data)
+    normalize_zip(path)
+    written(path)
+
+
 def grounds() -> None:
     """
     Issue #53: a master whose background is a pattern, as the reported deck's is, which
@@ -5083,7 +5152,7 @@ def main() -> int:
                  word_measured_tables, word_tabs_beside_float, word_colours, word_lines,
                  cell_directions, xlsx, sheet_colours, sheet_layout, pptx,
                  without_app_properties, freeforms, straight_lines, wrapping, weights, inherited_bold, line_breaks, slide_numbers, unwrapped,
-                 symbol_bullets, placed_by_design, unsized, unreadable, charted, slices, undrawn, metafiles, grounds, relatives, texts, images, audio,
+                 symbol_bullets, placed_by_design, unsized, unreadable, charted, slices, undrawn, metafiles, word_metafiles, grounds, relatives, texts, images, audio,
                  photo_formats, zips, prose, workbooks, models, drawings, epubs):
         step()
     total = sum(p.stat().st_size for p in OUT.iterdir() if p.is_file())

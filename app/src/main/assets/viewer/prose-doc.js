@@ -63,9 +63,10 @@ function docFail(why) {
  * an eight-kilobyte file held the reader for seconds, and a directory that led back
  * to itself was read sixty-five thousand times over into hundreds of megabytes.
  */
-function docCompound(bytes) {
+function docCompound(bytes, what) {
+  what = what || "Word document";
   if (bytes.length < 512 || bytes[0] !== 0xD0 || bytes[1] !== 0xCF || bytes[2] !== 0x11 || bytes[3] !== 0xE0) {
-    docFail("This is not a Word document.");
+    docFail("This is not a " + what + ".");
   }
   var sectorSize = 1 << docU16(bytes, 0x1E);
   var miniSize = 1 << docU16(bytes, 0x20);
@@ -75,7 +76,7 @@ function docCompound(bytes) {
   var firstMiniFat = docU32(bytes, 0x3C);
   var firstDifat = docU32(bytes, 0x44);
   // The format's sectors are 512 bytes, or 4,096 in its fourth version, and no other size
-  if ((sectorSize !== 512 && sectorSize !== 4096) || miniSize > sectorSize) docFail("This Word document is damaged.");
+  if ((sectorSize !== 512 && sectorSize !== 4096) || miniSize > sectorSize) docFail("This " + what + " is damaged.");
   var perSector = sectorSize / 4;
   var sectorCount = Math.max(0, Math.floor((bytes.length - sectorSize) / sectorSize));
   var room = sectorCount * sectorSize;
@@ -138,23 +139,46 @@ function docCompound(bytes) {
     return out;
   }
 
-  // The directory: 128-byte entries, the root first
+  // The directory: 128-byte entries, the root first, each kept at its id so that the
+  // tree's sibling and child links can be followed
   var dirSectors = chain(firstDir, fat, sectorCount);
   var entries = [];
+  var ids = [];
   for (i = 0; i < dirSectors.length; i++) {
     var ds = sector(dirSectors[i]);
     if (ds < 0) break;
     for (var e = 0; e + 128 <= sectorSize; e += 128) {
       var at2 = ds + e;
+      var id = i * (sectorSize / 128) + e / 128;
       var nameLen = docU16(bytes, at2 + 64);
       var type = bytes[at2 + 66];
       if (!type || nameLen < 2 || nameLen > 64) continue;
       var name = "";
       for (var c = 0; c < nameLen - 2; c += 2) name += String.fromCharCode(docU16(bytes, at2 + c));
-      entries.push({ name: name, type: type, start: docU32(bytes, at2 + 116), size: docU32(bytes, at2 + 120) });
+      var entry = { name: name, type: type, start: docU32(bytes, at2 + 116), size: docU32(bytes, at2 + 120),
+        left: docU32(bytes, at2 + 68), right: docU32(bytes, at2 + 72), child: docU32(bytes, at2 + 76), path: null };
+      entries.push(entry);
+      ids[id] = entry;
     }
   }
-  if (!entries.length) docFail("This Word document is damaged.");
+  if (!entries.length) docFail("This " + what + " is damaged.");
+
+  // Each entry's path from the root, "Storage/Stream", walking every storage's tree of
+  // children once; a damaged tree that loops is cut where it meets an entry again
+  var named = new Uint8Array(ids.length);
+  function place(id, prefix, depth) {
+    var stack = [id];
+    while (stack.length) {
+      var n = stack.pop();
+      var it = ids[n];
+      if (!it || named[n]) continue;
+      named[n] = 1;
+      it.path = prefix + it.name;
+      stack.push(it.left, it.right);
+      if (it.type === 1 && depth < 8) place(it.child, it.path + "/", depth + 1);
+    }
+  }
+  if (ids[0]) place(ids[0].child, "", 0);
 
   // Small streams live inside the root entry's stream, in mini sectors
   var root = entries[0];
@@ -168,12 +192,25 @@ function docCompound(bytes) {
     for (var k = 0; k < miniFat.length; k++) miniFat[k] = docU32(raw, k * 4);
   }
 
+  // A stream by its path; a bare name is the root's stream of that name, or failing
+  // that the first of that name anywhere, as a damaged tree may leave it unplaced
+  function find(path) {
+    var k;
+    for (k = 1; k < entries.length; k++) {
+      if (entries[k].type === 2 && entries[k].path === path) return entries[k];
+    }
+    if (path.indexOf("/") >= 0) return null;
+    for (k = 1; k < entries.length; k++) {
+      if (entries[k].type === 2 && entries[k].name === path) return entries[k];
+    }
+    return null;
+  }
+
   return {
-    stream: function (name) {
-      for (var k = 1; k < entries.length; k++) {
-        if (entries[k].type !== 2 || entries[k].name !== name) continue;
-        var s = entries[k];
-        if (s.size > 256 * 1024 * 1024) docFail("This Word document is too large to open here.");
+    stream: function (path) {
+      var s = find(path);
+      if (s) {
+        if (s.size > 256 * 1024 * 1024) docFail("This " + what + " is too large to open here.");
         if (s.size >= cutoff) return readChain(s.start, Math.min(s.size, room));
         miniStream();
         var size = Math.min(s.size, mini.length);

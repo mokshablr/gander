@@ -362,6 +362,30 @@ def test_a_deflated_metafile_picture_is_drawn(viewer, page, made):
     assert page.query_selector(".vw-nopicture") is None
 
 
+def test_a_deflated_metafile_that_inflates_past_any_real_one_is_a_box(viewer, page, made):
+    """
+    Deflate packs a run of zeros a thousand times over, so a crafted .doc of a few megabytes
+    could inflate to gigabytes in the page and take it down. A blip inflating past 32 MiB, far
+    past any real metafile's, is stopped there and marked. This one is the test's blue WMF
+    with 40 MiB of zeros after it, which emf-converter would draw whole if it got that far.
+    """
+    import zipfile
+    import zlib
+    with zipfile.ZipFile(FIXTURES / "word-metafiles.docx") as z:
+        wmf = z.read("word/media/picture1.wmf")[22:] + bytes(40 << 20)
+    packed = zlib.compress(wmf, 9)
+    head = u32(len(wmf)) + i32(0) * 6 + u32(len(packed)) + bytes([0, 0xFE])
+    doc = Word97()
+    before = "A metafile floats beside this paragraph. "
+    doc.add(before, ("\x08", SPECIAL), "The words go on after its anchor.\r")
+    float_picture(doc, len(before), b"", 4320, 2880,
+                  blip=record(0, 0x216, 0xF01B, bytes(range(16)) + head + packed))
+    viewer("prose.html", made("bomb.doc", doc.build()))
+    wait_for_text(page, "after its anchor")
+    page.wait_for_selector(".vw-paper .vw-nopicture", timeout=15000)
+    assert page.query_selector(".vw-paper img[src^='data:image/svg+xml']") is None
+
+
 def test_a_template_opens_as_the_document_it_would_make(viewer, page, made):
     """
     A .dot is a .doc whose FIB sets fDot, the lowest of the flags beside the ones that

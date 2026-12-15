@@ -564,6 +564,37 @@ function vwProseMetafileKind(bytes) {
 }
 
 /*
+ * The most a deflated metafile may inflate to. Deflate packs a run of zeros a thousand times
+ * over, so a crafted file of a few megabytes could otherwise fill the page's memory and take it
+ * down. Real metafiles run to a few megabytes at most, with their pictures in them.
+ */
+var VW_METAFILE_MOST = 32 * 1024 * 1024;
+
+/* [bytes] inflated, as an ArrayBuffer, or a rejection once they pass [most] bytes. */
+function vwInflateAtMost(bytes, most) {
+  var reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
+  var parts = [];
+  var total = 0;
+  function next() {
+    return reader.read().then(function (got) {
+      if (got.done) {
+        var out = new Uint8Array(total);
+        for (var i = 0, at = 0; i < parts.length; at += parts[i].length, i++) out.set(parts[i], at);
+        return out.buffer;
+      }
+      total += got.value.length;
+      if (total > most) {
+        reader.cancel();
+        throw new Error("inflates past " + most + " bytes");
+      }
+      parts.push(got.value);
+      return next();
+    });
+  }
+  return next();
+}
+
+/*
  * A Windows metafile drawn as SVG, in its place and at its size at once, so nothing moves when
  * it arrives. One that cannot be drawn, or that inflates to something else, gives way to [box].
  */
@@ -571,7 +602,7 @@ function vwProseMetafile(bytes, width, height, alt, box) {
   var img = vwProseImg("", width, height, alt);
   img.removeAttribute("src");
   var plain = vwProseMetafileKind(bytes) === "plain" ? Promise.resolve(bytes) :
-    new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer();
+    vwInflateAtMost(bytes, VW_METAFILE_MOST);
   plain.then(function (data) {
     if (!vwIsMetafile(data)) throw new Error("not a metafile");
     var own = new Uint8Array(data.byteLength);

@@ -148,8 +148,12 @@ and `renderNotes` (footnotes numbered through the document, each listed once), `
 (lines as Word sets them), and `renderTableCell` (a cell whose text direction is `lrTb`, Word's
 plain left-to-right text, drawn on its side). They call two more as they are: `findStyle`, for
 a paragraph's style and the styles it is `basedOn`, and `isPageBreakSection`, for whether a
-continuous section still starts a page. The names survive minification. Check that each still
-exists in a new file, with the same arguments, before upgrading.
+continuous section still starts a page. `docx.js` also replaces one method of the parsed
+document, `loadDocumentImage`, to draw Windows metafiles (#100), and calls `getPathById`,
+`documentPart` and `_package.load` inside it; and it relies on docx-preview reading a VML
+picture only inside a `w:pict`, which is why it turns each `w:object` into one before parsing.
+The names survive minification. Check that each still exists in a new file, with the same
+arguments, before upgrading; `test_docx.py` fails if the metafile drawing stops working.
 
 Then read upstream's changes method by method. `splitBySection`, `groupByPageBreaks` and
 `refreshTabStops` are replaced whole and never call upstream's, so a fix inside them never

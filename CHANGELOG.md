@@ -10,6 +10,8 @@
   is drawn from the picture the deck keeps of it, where it was left out with nothing in its place.
 - Formulas a deck keeps as white pictures that PowerPoint shows darkened are drawn dark, where
   they were white on a white slide and could not be seen (#100).
+- A cropped picture in a slide shows only the part kept, where it was drawn whole and squeezed
+  into its frame, so a slide could show a table twice (#100).
 
 ## 2.14 (2026-12-13)
 

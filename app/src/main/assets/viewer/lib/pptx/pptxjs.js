@@ -8518,13 +8518,14 @@
             //console.log(node)
             //////////////////////////////////////////////////////////////////////////
             mimeType = getMimeType(imgFileExt);
-            rtrnData = "<div class='block content' style='" +
+            var cropStyle = picCropStyle(getTextByPathList(node, ["p:blipFill", "a:srcRect", "attrs"]));
+            rtrnData = "<div class='block content' style='" + (cropStyle.indexOf("position") == 0 ? "overflow: hidden; " : "") +
                 ((mediaProcess && audioPlayerFlag) ? getPosition(audioObjc, node, undefined, undefined) : getPosition(xfrmNode, node, undefined, undefined)) +
                 ((mediaProcess && audioPlayerFlag) ? getSize(audioObjc, undefined, undefined) : getSize(xfrmNode, undefined, undefined)) +
                 " z-index: " + order + ";" +
                 "transform: rotate(" + rotate + "deg);'>";
             if ((vdoNode === undefined && audioNode === undefined) || !mediaProcess || !mediaSupportFlag) {
-                rtrnData += "<img src='data:" + mimeType + ";base64," + base64ArrayBuffer(imgArrayBuffer) + "' style='width: 100%; height: 100%'/>";
+                rtrnData += "<img src='data:" + mimeType + ";base64," + base64ArrayBuffer(imgArrayBuffer) + "' style='" + cropStyle + "'/>";
             } else if ((vdoNode !== undefined || audioNode !== undefined) && mediaProcess && mediaSupportFlag) {
                 if (vdoNode !== undefined && !isVdeoLink) {
                     rtrnData += "<video  src='" + vdoBlob + "' controls style='width: 100%; height: 100%'>Your browser does not support the video tag.</video>";
@@ -8546,6 +8547,24 @@
             rtrnData += "</div>";
             //console.log(rtrnData)
             return rtrnData;
+        }
+
+        // Gander, #100: a picture's crop, which upstream left out, so a cropped picture was drawn
+        // whole and squeezed into its frame. a:srcRect takes each side in by a share of the
+        // picture, in thousandths of a percent; a share below 0 leaves a margin instead. The
+        // picture is drawn that much larger than its frame and moved so the part kept fills it,
+        // and its block cuts off the rest. A crop that leaves nothing is ignored.
+        function picCropStyle(srcRect) {
+            var whole = "width: 100%; height: 100%";
+            if (srcRect === undefined) return whole;
+            var side = function (name) {
+                return (parseInt(srcRect[name]) || 0) / 100000;
+            };
+            var l = side("l"), t = side("t"), r = side("r"), b = side("b");
+            var w = 1 - l - r, h = 1 - t - b;
+            if ((l == 0 && t == 0 && r == 0 && b == 0) || w <= 0 || h <= 0) return whole;
+            return "position: absolute; max-width: none; left: " + (-l / w * 100) + "%; top: " + (-t / h * 100) +
+                "%; width: " + (100 / w) + "%; height: " + (100 / h) + "%";
         }
 
         function processGraphicFrameNode(node, warpObj, source, sType) {
@@ -13876,19 +13895,29 @@
             }
             // Gander, #100: a picture's brightness and contrast, which upstream left out. Formulas
             // saved as pictures are often white, and PowerPoint draws them black by taking the
-            // brightness to -100%, so they were drawn white on a white slide. Each channel goes
-            // through one straight line: contrast steepens or flattens it about the middle, and
-            // brightness moves it up or down, so -100% brightness is black whatever the picture.
+            // brightness to -100%, so they were drawn white on a white slide. Contrast first
+            // steepens or flattens each channel about the middle. Brightness then takes it that
+            // share of the way to white, or to black where it is below 0, as the standard says
+            // brightness "shifts all colors closer to white or black": -100% is black whatever
+            // the picture, and Washout's +70% with -70% contrast is pale but still there.
             var lumNode = getTextByPathList(blipNode, ["a:lum", "attrs"]);
             if (lumNode !== undefined && duotoneNode === undefined) {
-                var bright = (parseInt(lumNode["bright"]) || 0) / 100000;
+                var bright = Math.max(-1, Math.min(1, (parseInt(lumNode["bright"]) || 0) / 100000));
                 var contrast = Math.max(-1, Math.min(0.99, (parseInt(lumNode["contrast"]) || 0) / 100000));
                 var slope = contrast >= 0 ? 1 / (1 - contrast) : 1 + contrast;
-                var line = 'type="linear" slope="' + slope + '" intercept="' + (0.5 - 0.5 * slope + bright) + '"';
+                var lumLine = function (k, m) {
+                    return 'type="linear" slope="' + k + '" intercept="' + m + '"';
+                };
+                var lumStep = function (line) {
+                    return '<feComponentTransfer><feFuncR ' + line + '/><feFuncG ' + line + '/><feFuncB ' + line + '/>' +
+                        '</feComponentTransfer>';
+                };
                 if (bright != 0 || contrast != 0) {
+                    // Two steps, so a channel contrast takes past white or black stops there first
                     ptrn += '<filter id="svg_image_lum_' + shpId + '" color-interpolation-filters="sRGB">' +
-                        '<feComponentTransfer><feFuncR ' + line + '/><feFuncG ' + line + '/><feFuncB ' + line + '/>' +
-                        '</feComponentTransfer></filter>';
+                        (contrast != 0 ? lumStep(lumLine(slope, 0.5 - 0.5 * slope)) : "") +
+                        (bright != 0 ? lumStep(lumLine(1 - Math.abs(bright), Math.max(bright, 0))) : "") +
+                        '</filter>';
                     filterUrl = 'filter="url(#svg_image_lum_' + shpId + ')"';
                 }
             }

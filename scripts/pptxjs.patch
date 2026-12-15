@@ -1,5 +1,5 @@
 diff --git a/app/src/main/assets/viewer/lib/pptx/pptxjs.js b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-index e17e480..8321910 100644
+index e17e480..24c88ab 100644
 --- a/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 +++ b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 @@ -781,6 +781,11 @@
@@ -58,7 +58,49 @@ index e17e480..8321910 100644
          function processGroupSpNode(node, warpObj, source) {
              //console.log("processGroupSpNode: node: ", node)
              var xfrmNode = getTextByPathList(node, ["p:grpSpPr", "a:xfrm"]);
-@@ -8534,7 +8571,12 @@
+@@ -8481,13 +8518,14 @@
+             //console.log(node)
+             //////////////////////////////////////////////////////////////////////////
+             mimeType = getMimeType(imgFileExt);
+-            rtrnData = "<div class='block content' style='" +
++            var cropStyle = picCropStyle(getTextByPathList(node, ["p:blipFill", "a:srcRect", "attrs"]));
++            rtrnData = "<div class='block content' style='" + (cropStyle.indexOf("position") == 0 ? "overflow: hidden; " : "") +
+                 ((mediaProcess && audioPlayerFlag) ? getPosition(audioObjc, node, undefined, undefined) : getPosition(xfrmNode, node, undefined, undefined)) +
+                 ((mediaProcess && audioPlayerFlag) ? getSize(audioObjc, undefined, undefined) : getSize(xfrmNode, undefined, undefined)) +
+                 " z-index: " + order + ";" +
+                 "transform: rotate(" + rotate + "deg);'>";
+             if ((vdoNode === undefined && audioNode === undefined) || !mediaProcess || !mediaSupportFlag) {
+-                rtrnData += "<img src='data:" + mimeType + ";base64," + base64ArrayBuffer(imgArrayBuffer) + "' style='width: 100%; height: 100%'/>";
++                rtrnData += "<img src='data:" + mimeType + ";base64," + base64ArrayBuffer(imgArrayBuffer) + "' style='" + cropStyle + "'/>";
+             } else if ((vdoNode !== undefined || audioNode !== undefined) && mediaProcess && mediaSupportFlag) {
+                 if (vdoNode !== undefined && !isVdeoLink) {
+                     rtrnData += "<video  src='" + vdoBlob + "' controls style='width: 100%; height: 100%'>Your browser does not support the video tag.</video>";
+@@ -8511,6 +8549,24 @@
+             return rtrnData;
+         }
+ 
++        // Gander, #100: a picture's crop, which upstream left out, so a cropped picture was drawn
++        // whole and squeezed into its frame. a:srcRect takes each side in by a share of the
++        // picture, in thousandths of a percent; a share below 0 leaves a margin instead. The
++        // picture is drawn that much larger than its frame and moved so the part kept fills it,
++        // and its block cuts off the rest. A crop that leaves nothing is ignored.
++        function picCropStyle(srcRect) {
++            var whole = "width: 100%; height: 100%";
++            if (srcRect === undefined) return whole;
++            var side = function (name) {
++                return (parseInt(srcRect[name]) || 0) / 100000;
++            };
++            var l = side("l"), t = side("t"), r = side("r"), b = side("b");
++            var w = 1 - l - r, h = 1 - t - b;
++            if ((l == 0 && t == 0 && r == 0 && b == 0) || w <= 0 || h <= 0) return whole;
++            return "position: absolute; max-width: none; left: " + (-l / w * 100) + "%; top: " + (-t / h * 100) +
++                "%; width: " + (100 / w) + "%; height: " + (100 / h) + "%";
++        }
++
+         function processGraphicFrameNode(node, warpObj, source, sType) {
+ 
+             var result = "";
+@@ -8534,7 +8590,12 @@
                          oleObjNode = getTextByPathList(node, ["a:graphic", "a:graphicData", "p:oleObj"]);
                      }
                      //console.log("node:", node, "oleObjNode:", oleObjNode)
@@ -72,7 +114,7 @@ index e17e480..8321910 100644
                          result = processGroupSpNode(oleObjNode, warpObj, source);
                      }
                      break;
-@@ -8544,6 +8586,45 @@
+@@ -8544,6 +8605,45 @@
              return result;
          }
  
@@ -118,7 +160,7 @@ index e17e480..8321910 100644
          function processSpPrNode(node, warpObj) {
  
              /*
-@@ -8597,6 +8678,10 @@
+@@ -8597,6 +8697,10 @@
                  if (rNode !== undefined && fldNode !== undefined) {
                      fldNode = (fldNode.constructor === Array) ? fldNode : [fldNode];
                      rNode = rNode.concat(fldNode)
@@ -129,7 +171,7 @@ index e17e480..8321910 100644
                  }
                  if (rNode !== undefined && brNode !== undefined) {
                      is_first_br = true;
-@@ -10267,7 +10352,8 @@
+@@ -10267,7 +10371,8 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pieChart",
@@ -139,7 +181,7 @@ index e17e480..8321910 100644
                              }
                          };
                          break;
-@@ -10277,7 +10363,21 @@
+@@ -10277,7 +10382,21 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pie3DChart",
@@ -162,7 +204,7 @@ index e17e480..8321910 100644
                              }
                          };
                          break;
-@@ -10317,6 +10417,30 @@
+@@ -10317,6 +10436,30 @@
              return result;
          }
  
@@ -193,7 +235,7 @@ index e17e480..8321910 100644
          function genDiagram(node, warpObj, source, sType) {
              //console.log(warpObj)
              //readXmlFile(zip, sldFileName)
-@@ -10896,7 +11020,9 @@
+@@ -10896,7 +11039,9 @@
                  typeface = getTextByPathList(fontSchemeNode, [fontGrup, "a:latin", "attrs", "typeface"]);
              }
  
@@ -204,32 +246,42 @@ index e17e480..8321910 100644
          }
  
          function getFontColorPr(node, pNode, lstStyle, pFontStyle, lvl, idx, type, warpObj) {
-@@ -13748,6 +13874,24 @@
+@@ -13748,6 +13893,34 @@
  
                  ptrn += fillterNode;
              }
 +            // Gander, #100: a picture's brightness and contrast, which upstream left out. Formulas
 +            // saved as pictures are often white, and PowerPoint draws them black by taking the
-+            // brightness to -100%, so they were drawn white on a white slide. Each channel goes
-+            // through one straight line: contrast steepens or flattens it about the middle, and
-+            // brightness moves it up or down, so -100% brightness is black whatever the picture.
++            // brightness to -100%, so they were drawn white on a white slide. Contrast first
++            // steepens or flattens each channel about the middle. Brightness then takes it that
++            // share of the way to white, or to black where it is below 0, as the standard says
++            // brightness "shifts all colors closer to white or black": -100% is black whatever
++            // the picture, and Washout's +70% with -70% contrast is pale but still there.
 +            var lumNode = getTextByPathList(blipNode, ["a:lum", "attrs"]);
 +            if (lumNode !== undefined && duotoneNode === undefined) {
-+                var bright = (parseInt(lumNode["bright"]) || 0) / 100000;
++                var bright = Math.max(-1, Math.min(1, (parseInt(lumNode["bright"]) || 0) / 100000));
 +                var contrast = Math.max(-1, Math.min(0.99, (parseInt(lumNode["contrast"]) || 0) / 100000));
 +                var slope = contrast >= 0 ? 1 / (1 - contrast) : 1 + contrast;
-+                var line = 'type="linear" slope="' + slope + '" intercept="' + (0.5 - 0.5 * slope + bright) + '"';
++                var lumLine = function (k, m) {
++                    return 'type="linear" slope="' + k + '" intercept="' + m + '"';
++                };
++                var lumStep = function (line) {
++                    return '<feComponentTransfer><feFuncR ' + line + '/><feFuncG ' + line + '/><feFuncB ' + line + '/>' +
++                        '</feComponentTransfer>';
++                };
 +                if (bright != 0 || contrast != 0) {
++                    // Two steps, so a channel contrast takes past white or black stops there first
 +                    ptrn += '<filter id="svg_image_lum_' + shpId + '" color-interpolation-filters="sRGB">' +
-+                        '<feComponentTransfer><feFuncR ' + line + '/><feFuncG ' + line + '/><feFuncB ' + line + '/>' +
-+                        '</feComponentTransfer></filter>';
++                        (contrast != 0 ? lumStep(lumLine(slope, 0.5 - 0.5 * slope)) : "") +
++                        (bright != 0 ? lumStep(lumLine(1 - Math.abs(bright), Math.max(bright, 0))) : "") +
++                        '</filter>';
 +                    filterUrl = 'filter="url(#svg_image_lum_' + shpId + ')"';
 +                }
 +            }
  
              fill = escapeHtml(fill);
              if (sx !== undefined && sx != 0) {
-@@ -13782,7 +13926,15 @@
+@@ -13782,7 +13955,15 @@
  
          function processMsgQueue(queue) {
              for (var i = 0; i < queue.length; i++) {
@@ -245,7 +297,7 @@ index e17e480..8321910 100644
              }
          }
  
-@@ -13809,10 +13961,26 @@
+@@ -13809,10 +13990,26 @@
                      break;
                  case "pieChart":
                  case "pie3DChart":
@@ -272,7 +324,7 @@ index e17e480..8321910 100644
                      break;
                  case "areaChart":
                      data = chartData;
-@@ -14019,40 +14187,16 @@
+@@ -14019,40 +14216,16 @@
              }
              return aNum;
          }

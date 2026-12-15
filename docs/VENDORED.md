@@ -28,7 +28,7 @@ commit.
 | `purify.min.js` | DOMPurify | 3.4.17 | Apache-2.0 or MPL-2.0 dual | https://github.com/cure53/DOMPurify |
 | `katex/katex.min.js`, `katex/katex.min.css` | KaTeX | 0.19.1 | MIT | https://github.com/KaTeX/KaTeX |
 | `katex/fonts/` (12 of 20 files) | KaTeX fonts | 0.19.1 | SIL OFL 1.1 | https://github.com/KaTeX/katex-fonts |
-| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with seven changes (below) | MIT | https://github.com/meshesha/PPTXjs |
+| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with eight changes (below) | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/divs2slides.js` | divs2slides (PPTXjs) | 1.3.2 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/filereader.js` | FileReader.js (PPTXjs bundle) | 0.99 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/jquery.min.js` | jQuery | 1.11.3 | MIT | https://github.com/jquery/jquery |
@@ -247,9 +247,9 @@ an older engine's parser never reaches `window.onerror`, where its complaint wou
 error card up over the deck. Below 80 the import fails, and the pictures keep their boxes.
 `test_pptx.py` checks both.
 
-## PPTXjs's seven changes
+## PPTXjs's eight changes
 
-`pptx/pptxjs.js` is upstream's 1.21.1 with seven changes, all in `scripts/pptxjs.patch`, which
+`pptx/pptxjs.js` is upstream's 1.21.1 with eight changes, all in `scripts/pptxjs.patch`, which
 `fetch-viewer-libs.sh` applies after each fetch, stopping if upstream's file has moved under
 it. Everything else is still put right from outside, in `pptx.js`, as the package opens.
 
@@ -302,10 +302,23 @@ The seventh, also marked `Gander, #100`, is in `getSvgImagePattern`, which draws
 with a picture. Upstream left out the picture's brightness and contrast (`a:lum`). Formulas
 saved as pictures are often white on a clear ground, which PowerPoint draws black by taking the
 brightness to -100%, so they came out white on a white slide: 54 text boxes in the deck of #100.
-Each channel now goes through one straight line in an SVG filter, contrast setting its slope
-about the middle and brightness moving it up or down, which makes -100% black whatever the
-picture. A fill with a duotone keeps upstream's duotone alone. `test_pptx.py` checks the third
+An SVG filter now puts each channel through contrast first, which steepens or flattens it
+about the middle, and then brightness, which takes it that share of the way to white, or to
+black below 0. The standard says brightness "shifts all colors closer to white or black", and
+this is that reading; it was not checked against PowerPoint, and LibreOffice leaves `a:lum` on
+a shape's fill out altogether. It makes -100% black whatever the picture, and keeps Washout
+(+70% with -70% contrast) pale but visible, where adding the brightness to each colour took
+the picture to white. A fill with a duotone keeps upstream's duotone alone. A picture of its
+own (`p:pic`) still has its brightness and contrast left out. `test_pptx.py` checks the third
 slide of `metafiles.pptx`.
+
+The eighth, also marked `Gander, #100`, is `picCropStyle`, used by `processPicNode`. Upstream
+left out a picture's crop (`a:srcRect`), so a cropped picture was drawn whole and squeezed into
+its frame: in the deck of #100, slide 63 showed one table twice, and slides 14, 15 and 62 the
+parts cut off. The picture is now drawn as much larger than its frame as the crop takes off,
+moved so the part kept fills the frame, and its block clips the rest. A side below 0 leaves a
+margin, as in PowerPoint. Those four slides match LibreOffice 25.2's. A crop on a shape's
+picture fill is still left out. `test_pptx.py` checks the fourth slide of `metafiles.pptx`.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's

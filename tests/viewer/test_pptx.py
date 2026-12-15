@@ -760,6 +760,48 @@ def test_a_picture_fill_darkened_to_black_is_drawn_black(viewer, page):
     assert near(shot.getpixel((shot.width // 20, shot.height // 20)), (255, 255, 255))
 
 
+def test_a_washed_out_picture_fill_is_pale_and_still_there(viewer, page):
+    """
+    PowerPoint's Washout sets a picture's brightness to +70% and its contrast to -70%. Brightness
+    takes each colour that share of the way to white, so the picture is pale but still shows,
+    where adding it to each colour took the whole picture to white. Its black half stays
+    darker than its white half.
+    """
+    viewer("pptx.html", "metafiles.pptx")
+    wait_for_deck(page, 3)
+    shape = page.evaluate_handle(
+        "() => [...document.querySelectorAll('#result .slide')[2].querySelectorAll('svg pattern image')][1].closest('svg')")
+    shape.scroll_into_view_if_needed()
+    shot = Image.open(io.BytesIO(shape.screenshot())).convert("RGB")
+    dark = shot.getpixel((shot.width // 4, shot.height // 2))
+    light = shot.getpixel((shot.width * 3 // 4, shot.height // 2))
+    assert all(170 < c < 240 for c in dark), dark
+    assert all(light[i] - dark[i] >= 10 for i in range(3)), (dark, light)
+
+
+def test_a_cropped_picture_shows_only_the_part_kept_and_fills_its_frame(viewer, page):
+    """
+    PPTXjs left out a picture's crop, so a cropped picture was drawn whole and squeezed into
+    its frame, and Raunak's deck in #100 showed one table twice. Each picture here is four
+    coloured quarters, cropped to one, which fills the frame and nothing else shows.
+    """
+    viewer("pptx.html", "metafiles.pptx")
+    wait_for_deck(page, 4)
+    blocks = page.locator("#result .slide").nth(3).locator("img").element_handles()
+    assert len(blocks) == 2
+    for img, place, kept in zip(blocks, [[96, 192, 288, 192], [528, 192, 288, 192]],
+                                [(40, 170, 70), (240, 200, 30)]):
+        block = img.evaluate_handle("i => i.parentNode")
+        assert block.evaluate("""b => { const s = b.closest('.slide'), at = b.getBoundingClientRect(), on = s.getBoundingClientRect();
+            return [at.left - on.left - s.clientLeft, at.top - on.top - s.clientTop, at.width, at.height].map(Math.round); }""") == place
+        block.scroll_into_view_if_needed()
+        shot = Image.open(io.BytesIO(block.screenshot())).convert("RGB")
+        for fx in (0.08, 0.5, 0.92):
+            for fy in (0.08, 0.5, 0.92):
+                colour = shot.getpixel((int(shot.width * fx), int(shot.height * fy)))
+                assert near(colour, kept), (fx, fy, colour, kept)
+
+
 @pytest.mark.parametrize("withheld", ["metafile.mjs", "lib/emf/browser.mjs"])
 def test_a_metafile_keeps_its_box_where_the_engine_cannot_draw_it(viewer, page, withheld):
     """

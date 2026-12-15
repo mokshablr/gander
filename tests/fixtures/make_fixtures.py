@@ -2447,7 +2447,9 @@ def metafiles() -> None:
     PowerPoint 2007 saved one, such as a formula from Office's old equation editor, which keep
     their picture only in the slide's VML drawing: one whose shape is there, with a WMF for
     its picture, and one whose shape is not. The third has a text box filled with a white
-    picture darkened to black, as a formula saved as a picture often is.
+    picture darkened to black, as a formula saved as a picture often is, and one filled with a
+    black and white picture under PowerPoint's Washout. The fourth has a picture of four
+    coloured quarters twice, cropped to its top right quarter and to its bottom right one.
     """
     from pptx import Presentation
     from pptx.util import Inches
@@ -2479,6 +2481,30 @@ def metafiles() -> None:
     box._element.spPr.append(parse_xml(
         f'<a:blipFill {nsdecls("a", "r")} rotWithShape="0"><a:blip r:embed="{rid}"><a:lum bright="-100000"/></a:blip>'
         '<a:stretch><a:fillRect/></a:stretch></a:blipFill>'))
+    # Washout, as PowerPoint's preset sets it: pale, and not gone
+    halves = Image.new("RGB", (60, 40), (0, 0, 0))
+    halves.paste((255, 255, 255), (30, 0, 60, 40))
+    picture = io.BytesIO()
+    halves.save(picture, "PNG")
+    box = slide.shapes.add_textbox(Inches(5.5), Inches(2), Inches(3), Inches(2))
+    _, rid = slide.part.get_or_add_image_part(picture)
+    for fill in box._element.spPr.findall(qn("a:noFill")):
+        box._element.spPr.remove(fill)
+    box._element.spPr.append(parse_xml(
+        f'<a:blipFill {nsdecls("a", "r")} rotWithShape="0"><a:blip r:embed="{rid}">'
+        '<a:lum bright="70000" contrast="-70000"/></a:blip><a:stretch><a:fillRect/></a:stretch></a:blipFill>'))
+
+    quarters = Image.new("RGB", (80, 60), (220, 40, 40))
+    quarters.paste((40, 170, 70), (40, 0, 80, 30))
+    quarters.paste((40, 80, 200), (0, 30, 40, 60))
+    quarters.paste((240, 200, 30), (40, 30, 80, 60))
+    picture = io.BytesIO()
+    quarters.save(picture, "PNG")
+    slide = prs.slides.add_slide(prs.slide_layouts[5])
+    slide.shapes.title.text = "Cropped pictures"
+    for x, (top, bottom) in ((Inches(1), (0, 0.5)), (Inches(5.5), (0.5, 0))):
+        cropped = slide.shapes.add_picture(picture, x, Inches(2), Inches(3), Inches(2))
+        cropped.crop_left, cropped.crop_top, cropped.crop_bottom = 0.5, top, bottom
     fix_core_properties(prs)
     path = OUT / "metafiles.pptx"
     prs.save(str(path))

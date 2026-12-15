@@ -762,10 +762,10 @@ def test_a_picture_fill_darkened_to_black_is_drawn_black(viewer, page):
 
 def test_a_washed_out_picture_fill_is_pale_and_still_there(viewer, page):
     """
-    PowerPoint's Washout sets a picture's brightness to +70% and its contrast to -70%. Brightness
-    takes each colour that share of the way to white, so the picture is pale but still shows,
-    where adding it to each colour took the whole picture to white. Its black half stays
-    darker than its white half.
+    PowerPoint's Washout sets a picture's brightness to +70% and its contrast to -70%. Office
+    adds half the brightness before contrast and half after, so the picture is pale but still
+    shows, where adding all of it after contrast took the whole picture to white. Its black
+    half stays darker than its white half.
     """
     viewer("pptx.html", "metafiles.pptx")
     wait_for_deck(page, 3)
@@ -777,6 +777,20 @@ def test_a_washed_out_picture_fill_is_pale_and_still_there(viewer, page):
     light = shot.getpixel((shot.width * 3 // 4, shot.height // 2))
     assert all(170 < c < 240 for c in dark), dark
     assert all(light[i] - dark[i] >= 10 for i in range(3)), (dark, light)
+
+
+def test_a_picture_darkened_to_black_on_its_own_is_drawn_black(viewer, page):
+    """
+    A picture of its own takes its brightness and contrast as a shape's picture fill does:
+    a black and white picture at -100% brightness is black all over.
+    """
+    viewer("pptx.html", "metafiles.pptx")
+    wait_for_deck(page, 3)
+    img = page.locator("#result .slide").nth(2).locator("img").element_handle()
+    img.scroll_into_view_if_needed()
+    shot = Image.open(io.BytesIO(img.screenshot())).convert("RGB")
+    for fx in (0.25, 0.75):
+        assert near(shot.getpixel((int(shot.width * fx), shot.height // 2)), (0, 0, 0))
 
 
 def test_a_cropped_picture_shows_only_the_part_kept_and_fills_its_frame(viewer, page):
@@ -791,6 +805,7 @@ def test_a_cropped_picture_shows_only_the_part_kept_and_fills_its_frame(viewer, 
     assert len(blocks) == 2
     for img, place, kept in zip(blocks, [[96, 192, 288, 192], [528, 192, 288, 192]],
                                 [(40, 170, 70), (240, 200, 30)]):
+        assert img.evaluate("i => i.closest('.slide') === document.querySelectorAll('#result .slide')[3]")
         block = img.evaluate_handle("i => i.parentNode")
         assert block.evaluate("""b => { const s = b.closest('.slide'), at = b.getBoundingClientRect(), on = s.getBoundingClientRect();
             return [at.left - on.left - s.clientLeft, at.top - on.top - s.clientTop, at.width, at.height].map(Math.round); }""") == place
@@ -800,6 +815,36 @@ def test_a_cropped_picture_shows_only_the_part_kept_and_fills_its_frame(viewer, 
             for fy in (0.08, 0.5, 0.92):
                 colour = shot.getpixel((int(shot.width * fx), int(shot.height * fy)))
                 assert near(colour, kept), (fx, fy, colour, kept)
+    # A shape filled with the picture, cropped to its bottom left quarter
+    shape = page.locator("#result .slide").nth(3).locator("svg pattern image").element_handle().evaluate_handle(
+        "i => i.closest('svg')")
+    shape.scroll_into_view_if_needed()
+    shot = Image.open(io.BytesIO(shape.screenshot())).convert("RGB")
+    for fx in (0.08, 0.5, 0.92):
+        for fy in (0.08, 0.5, 0.92):
+            colour = shot.getpixel((int(shot.width * fx), int(shot.height * fy)))
+            assert near(colour, (40, 80, 200)), (fx, fy, colour)
+
+
+def test_a_groups_members_are_placed_in_its_own_units_and_no_group_is_outlined(viewer, page):
+    """
+    A group's members are placed in the group's own units, which PowerPoint maps onto the
+    group's place on the slide, and PPTXjs took the two as the same: a member of a group drawn
+    in units of a tenth of an inch came out a hundredth of a pixel wide, and one of a group
+    moved an inch down stayed where it was. PPTXjs also outlined every group in red, which on
+    a deck from PowerPoint 97 framed every slide (#100).
+    """
+    viewer("pptx.html", "metafiles.pptx")
+    wait_for_deck(page, 5)
+    places = page.evaluate("""() => {
+        const s = document.querySelectorAll('#result .slide')[4], on = s.getBoundingClientRect();
+        return ['Member 1', 'Member 2'].map(n => { const at = s.querySelector(`svg[_name="${n}"]`).getBoundingClientRect();
+            return [at.left - on.left - s.clientLeft, at.top - on.top - s.clientTop, at.width, at.height].map(Math.round); });
+    }""")
+    assert places == [[240, 288, 144, 96], [528, 288, 144, 96]]
+    outlined = page.evaluate("""() => [...document.querySelectorAll('#result .group')]
+        .filter(g => parseFloat(getComputedStyle(g).borderTopWidth) > 0).length""")
+    assert outlined == 0
 
 
 @pytest.mark.parametrize("withheld", ["metafile.mjs", "lib/emf/browser.mjs"])

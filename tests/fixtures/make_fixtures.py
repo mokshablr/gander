@@ -2447,9 +2447,12 @@ def metafiles() -> None:
     PowerPoint 2007 saved one, such as a formula from Office's old equation editor, which keep
     their picture only in the slide's VML drawing: one whose shape is there, with a WMF for
     its picture, and one whose shape is not. The third has a text box filled with a white
-    picture darkened to black, as a formula saved as a picture often is, and one filled with a
-    black and white picture under PowerPoint's Washout. The fourth has a picture of four
-    coloured quarters twice, cropped to its top right quarter and to its bottom right one.
+    picture darkened to black, as a formula saved as a picture often is, one filled with a
+    black and white picture under PowerPoint's Washout, and that picture on its own darkened
+    to black. The fourth has a picture of four coloured quarters twice, cropped to its top
+    right quarter and to its bottom right one, and a text box filled with it cropped to its
+    bottom left one. The fifth has two groups of one red rectangle each: one drawn in units a
+    tenth of an inch, the other moved down an inch from where its member says.
     """
     from pptx import Presentation
     from pptx.util import Inches
@@ -2493,6 +2496,8 @@ def metafiles() -> None:
     box._element.spPr.append(parse_xml(
         f'<a:blipFill {nsdecls("a", "r")} rotWithShape="0"><a:blip r:embed="{rid}">'
         '<a:lum bright="70000" contrast="-70000"/></a:blip><a:stretch><a:fillRect/></a:stretch></a:blipFill>'))
+    darkened = slide.shapes.add_picture(io.BytesIO(picture.getvalue()), Inches(1), Inches(4.5), Inches(3), Inches(2))
+    darkened._element.blipFill.find(qn("a:blip")).append(parse_xml(f'<a:lum {nsdecls("a")} bright="-100000"/>'))
 
     quarters = Image.new("RGB", (80, 60), (220, 40, 40))
     quarters.paste((40, 170, 70), (40, 0, 80, 30))
@@ -2505,6 +2510,33 @@ def metafiles() -> None:
     for x, (top, bottom) in ((Inches(1), (0, 0.5)), (Inches(5.5), (0.5, 0))):
         cropped = slide.shapes.add_picture(picture, x, Inches(2), Inches(3), Inches(2))
         cropped.crop_left, cropped.crop_top, cropped.crop_bottom = 0.5, top, bottom
+    box = slide.shapes.add_textbox(Inches(1), Inches(4.5), Inches(3), Inches(2))
+    _, rid = slide.part.get_or_add_image_part(picture)
+    for fill in box._element.spPr.findall(qn("a:noFill")):
+        box._element.spPr.remove(fill)
+    box._element.spPr.append(parse_xml(
+        f'<a:blipFill {nsdecls("a", "r")} rotWithShape="0"><a:blip r:embed="{rid}"/><a:srcRect r="50000" t="50000"/>'
+        '<a:stretch><a:fillRect/></a:stretch></a:blipFill>'))
+
+    # Groups whose own units are not the slide's, whose members PPTXjs drew unmoved and unscaled
+    slide = prs.slides.add_slide(prs.slide_layouts[5])
+    slide.shapes.title.text = "Groups"
+
+    def group(n, off, ext, ch_off, ch_ext, member_off, member_ext):
+        return parse_xml(
+            f'<p:grpSp {nsdecls("a", "p")}><p:nvGrpSpPr><p:cNvPr id="{40 + n}" name="Group {n}"/><p:cNvGrpSpPr/><p:nvPr/>'
+            f'</p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="{off[0]}" y="{off[1]}"/><a:ext cx="{ext[0]}" cy="{ext[1]}"/>'
+            f'<a:chOff x="{ch_off[0]}" y="{ch_off[1]}"/><a:chExt cx="{ch_ext[0]}" cy="{ch_ext[1]}"/></a:xfrm></p:grpSpPr>'
+            f'<p:sp><p:nvSpPr><p:cNvPr id="{50 + n}" name="Member {n}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm>'
+            f'<a:off x="{member_off[0]}" y="{member_off[1]}"/><a:ext cx="{member_ext[0]}" cy="{member_ext[1]}"/></a:xfrm>'
+            '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="DC2828"/></a:solidFill>'
+            '<a:ln><a:noFill/></a:ln></p:spPr></p:sp></p:grpSp>')
+    tree = slide.shapes._spTree
+    # 3 by 2 inches on the slide and 30 by 20 units inside: its member is 1.5 by 1 inches, at 2.5, 3
+    tree.append(group(1, (914400, 1828800), (2743200, 1828800), (0, 0), (30, 20), (15, 10), (15, 10)))
+    # Its member says 5.5, 2 inches, and the group is an inch lower than its own units say
+    tree.append(group(2, (5029200, 2743200), (2743200, 1828800), (5029200, 1828800), (2743200, 1828800),
+                      (5029200, 1828800), (1371600, 914400)))
     fix_core_properties(prs)
     path = OUT / "metafiles.pptx"
     prs.save(str(path))

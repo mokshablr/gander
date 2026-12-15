@@ -848,6 +848,7 @@
         }
 
         function processGroupSpNode(node, warpObj, source) {
+            groupInParentSpace(node);
             //console.log("processGroupSpNode: node: ", node)
             var xfrmNode = getTextByPathList(node, ["p:grpSpPr", "a:xfrm"]);
             if (xfrmNode !== undefined) {
@@ -907,7 +908,8 @@
             }
             var order = node["attrs"]["order"];
 
-            var result = "<div class='block group' style='z-index: " + order + ";" + grpStyle + " border:1px solid red;'>";
+            // Gander, #100: upstream outlined every group in red, a mark left from its own testing
+            var result = "<div class='block group' style='z-index: " + order + ";" + grpStyle + "'>";
 
             // Procsee all child nodes
             for (var nodeKey in node) {
@@ -923,6 +925,57 @@
             result += "</div>";
 
             return result;
+        }
+
+        // Gander, #100: a group's members are placed in the group's own units (a:chOff, a:chExt),
+        // which PowerPoint maps onto the group's place on the slide (a:off, a:ext). Upstream took
+        // the two as the same, so the members of a group that was moved or resized were drawn
+        // where they would be unmoved and at their unscaled size: decks from PowerPoint 97 keep a
+        // master's lines in groups of units hundreds of times smaller than the slide's, drawn as
+        // nothing. Each member's place and size is taken into the group's parent's units here,
+        // and the group's own units made those, so the rest of upstream's code is right as it is.
+        // Text and lines keep their sizes, as in PowerPoint. Doing it twice changes nothing.
+        var picLumCount = 0;
+
+        function groupInParentSpace(node) {
+            var xfrm = getTextByPathList(node, ["p:grpSpPr", "a:xfrm"]);
+            var num = function (n, key) {
+                return n === undefined || n["attrs"] === undefined ? NaN : parseInt(n["attrs"][key]);
+            };
+            if (xfrm === undefined) return;
+            var offX = num(xfrm["a:off"], "x"), offY = num(xfrm["a:off"], "y");
+            var extX = num(xfrm["a:ext"], "cx"), extY = num(xfrm["a:ext"], "cy");
+            var chX = num(xfrm["a:chOff"], "x"), chY = num(xfrm["a:chOff"], "y");
+            var chW = num(xfrm["a:chExt"], "cx"), chH = num(xfrm["a:chExt"], "cy");
+            if ([offX, offY, extX, extY, chX, chY, chW, chH].some(isNaN)) return;
+            if (offX == chX && offY == chY && extX == chW && extY == chH) return;
+            var sx = chW > 0 ? extX / chW : 1, sy = chH > 0 ? extY / chH : 1;
+            var place = function (member) {
+                if (member === undefined || member["a:off"] === undefined || member["a:off"]["attrs"] === undefined) return;
+                var at = member["a:off"]["attrs"];
+                var x = parseInt(at["x"]), y = parseInt(at["y"]);
+                if (!isNaN(x)) at["x"] = String(Math.round(offX + (x - chX) * sx));
+                if (!isNaN(y)) at["y"] = String(Math.round(offY + (y - chY) * sy));
+                var size = member["a:ext"] && member["a:ext"]["attrs"];
+                if (size === undefined) return;
+                var w = parseInt(size["cx"]), h = parseInt(size["cy"]);
+                if (!isNaN(w)) size["cx"] = String(Math.round(w * sx));
+                if (!isNaN(h)) size["cy"] = String(Math.round(h * sy));
+            };
+            ["p:sp", "p:cxnSp", "p:pic", "p:graphicFrame", "p:grpSp"].forEach(function (kind) {
+                var members = node[kind];
+                if (members === undefined) return;
+                if (members.constructor !== Array) members = [members];
+                members.forEach(function (member) {
+                    if (kind == "p:graphicFrame") place(member["p:xfrm"]);
+                    else if (kind == "p:grpSp") place(getTextByPathList(member, ["p:grpSpPr", "a:xfrm"]));
+                    else place(getTextByPathList(member, ["p:spPr", "a:xfrm"]));
+                });
+            });
+            xfrm["a:chOff"]["attrs"]["x"] = String(offX);
+            xfrm["a:chOff"]["attrs"]["y"] = String(offY);
+            xfrm["a:chExt"]["attrs"]["cx"] = String(extX);
+            xfrm["a:chExt"]["attrs"]["cy"] = String(extY);
         }
 
         function processSpNode(node, pNode, warpObj, source, sType) {
@@ -8519,13 +8572,19 @@
             //////////////////////////////////////////////////////////////////////////
             mimeType = getMimeType(imgFileExt);
             var cropStyle = picCropStyle(getTextByPathList(node, ["p:blipFill", "a:srcRect", "attrs"]));
+            // Gander, #100: a picture of its own takes its brightness and contrast through the
+            // same filter, kept beside it in an SVG of no size, as CSS has no sum of this shape
+            var lumId = "vw_pic_lum_" + (++picLumCount);
+            var lumFilter = pictureLumFilter(getTextByPathList(node, ["p:blipFill", "a:blip"]), lumId);
             rtrnData = "<div class='block content' style='" + (cropStyle.indexOf("position") == 0 ? "overflow: hidden; " : "") +
                 ((mediaProcess && audioPlayerFlag) ? getPosition(audioObjc, node, undefined, undefined) : getPosition(xfrmNode, node, undefined, undefined)) +
                 ((mediaProcess && audioPlayerFlag) ? getSize(audioObjc, undefined, undefined) : getSize(xfrmNode, undefined, undefined)) +
                 " z-index: " + order + ";" +
                 "transform: rotate(" + rotate + "deg);'>";
             if ((vdoNode === undefined && audioNode === undefined) || !mediaProcess || !mediaSupportFlag) {
-                rtrnData += "<img src='data:" + mimeType + ";base64," + base64ArrayBuffer(imgArrayBuffer) + "' style='" + cropStyle + "'/>";
+                rtrnData += "<img src='data:" + mimeType + ";base64," + base64ArrayBuffer(imgArrayBuffer) + "' style='" + cropStyle +
+                    (lumFilter ? "; filter: url(#" + lumId + ")" : "") + "'/>" +
+                    (lumFilter ? "<svg width='0' height='0' style='position: absolute'>" + lumFilter + "</svg>" : "");
             } else if ((vdoNode !== undefined || audioNode !== undefined) && mediaProcess && mediaSupportFlag) {
                 if (vdoNode !== undefined && !isVdeoLink) {
                     rtrnData += "<video  src='" + vdoBlob + "' controls style='width: 100%; height: 100%'>Your browser does not support the video tag.</video>";
@@ -8547,6 +8606,32 @@
             rtrnData += "</div>";
             //console.log(rtrnData)
             return rtrnData;
+        }
+
+        // Gander, #100: a picture's brightness and contrast (a:lum), as one straight line each
+        // channel goes through, or undefined where there is none. This is Office's own sum, as
+        // LibreOffice found it and draws it (Bitmap::Adjust, msoBrightness): half the brightness
+        // is added before contrast steepens or flattens the channel about its middle, and half
+        // after, and only the end is held to black and white. So -100% is black whatever the
+        // picture, Washout's +70% with -70% contrast is pale but there, and a scan given -12% and
+        // +72% to clean it has a white ground.
+        function pictureLum(blipNode) {
+            var lumNode = getTextByPathList(blipNode, ["a:lum", "attrs"]);
+            if (lumNode === undefined) return undefined;
+            var bright = Math.max(-1, Math.min(1, (parseInt(lumNode["bright"]) || 0) / 100000));
+            var contrast = Math.max(-1, Math.min(0.99, (parseInt(lumNode["contrast"]) || 0) / 100000));
+            if (bright == 0 && contrast == 0) return undefined;
+            var slope = contrast >= 0 ? 1 / (1 - contrast) : 1 + contrast;
+            return { slope: slope, intercept: (bright / 2 - 0.5) * slope + 0.5 + bright / 2 };
+        }
+
+        // The SVG filter that draws a picture's brightness and contrast, named [id]. "" if none.
+        function pictureLumFilter(blipNode, id) {
+            var lum = pictureLum(blipNode);
+            if (lum === undefined) return "";
+            var line = 'type="linear" slope="' + lum.slope + '" intercept="' + lum.intercept + '"';
+            return '<filter id="' + id + '" color-interpolation-filters="sRGB"><feComponentTransfer>' +
+                '<feFuncR ' + line + '/><feFuncG ' + line + '/><feFuncB ' + line + '/></feComponentTransfer></filter>';
         }
 
         // Gander, #100: a picture's crop, which upstream left out, so a cropped picture was drawn
@@ -13895,38 +13980,27 @@
             }
             // Gander, #100: a picture's brightness and contrast, which upstream left out. Formulas
             // saved as pictures are often white, and PowerPoint draws them black by taking the
-            // brightness to -100%, so they were drawn white on a white slide. Contrast first
-            // steepens or flattens each channel about the middle. Brightness then takes it that
-            // share of the way to white, or to black where it is below 0, as the standard says
-            // brightness "shifts all colors closer to white or black": -100% is black whatever
-            // the picture, and Washout's +70% with -70% contrast is pale but still there.
-            var lumNode = getTextByPathList(blipNode, ["a:lum", "attrs"]);
-            if (lumNode !== undefined && duotoneNode === undefined) {
-                var bright = Math.max(-1, Math.min(1, (parseInt(lumNode["bright"]) || 0) / 100000));
-                var contrast = Math.max(-1, Math.min(0.99, (parseInt(lumNode["contrast"]) || 0) / 100000));
-                var slope = contrast >= 0 ? 1 / (1 - contrast) : 1 + contrast;
-                var lumLine = function (k, m) {
-                    return 'type="linear" slope="' + k + '" intercept="' + m + '"';
-                };
-                var lumStep = function (line) {
-                    return '<feComponentTransfer><feFuncR ' + line + '/><feFuncG ' + line + '/><feFuncB ' + line + '/>' +
-                        '</feComponentTransfer>';
-                };
-                if (bright != 0 || contrast != 0) {
-                    // Two steps, so a channel contrast takes past white or black stops there first
-                    ptrn += '<filter id="svg_image_lum_' + shpId + '" color-interpolation-filters="sRGB">' +
-                        (contrast != 0 ? lumStep(lumLine(slope, 0.5 - 0.5 * slope)) : "") +
-                        (bright != 0 ? lumStep(lumLine(1 - Math.abs(bright), Math.max(bright, 0))) : "") +
-                        '</filter>';
-                    filterUrl = 'filter="url(#svg_image_lum_' + shpId + ')"';
-                }
+            // brightness to -100%, so they were drawn white on a white slide. See pictureLum.
+            if (duotoneNode === undefined && pictureLum(blipNode) !== undefined) {
+                ptrn += pictureLumFilter(blipNode, "svg_image_lum_" + shpId);
+                filterUrl = 'filter="url(#svg_image_lum_' + shpId + ')"';
             }
 
             fill = escapeHtml(fill);
             if (sx !== undefined && sx != 0) {
                 ptrn += '<image  xlink:href="' + fill + '" x="0" y="0" width="' + sx + '" height="' + sy + '" ' + imgOpacity + ' ' + filterUrl + '></image>';
             } else {
-                ptrn += '<image  xlink:href="' + fill + '" preserveAspectRatio="none" width="1" height="1" ' + imgOpacity + ' ' + filterUrl + '></image>';
+                // Gander, #100: the picture's crop, as picCropStyle takes it for a picture of its
+                // own. The pattern's tile cuts off what lies outside it.
+                var crop = getTextByPathList(blipFillNode, ["a:srcRect", "attrs"]) || {};
+                var cut = function (name) {
+                    return (parseInt(crop[name]) || 0) / 100000;
+                };
+                var cropW = 1 - cut("l") - cut("r"), cropH = 1 - cut("t") - cut("b");
+                if (cropW <= 0 || cropH <= 0) cropW = cropH = 1;
+                var place = cropW == 1 && cropH == 1 && cut("l") == 0 && cut("t") == 0 ? 'width="1" height="1"' :
+                    'x="' + (-cut("l") / cropW) + '" y="' + (-cut("t") / cropH) + '" width="' + 1 / cropW + '" height="' + 1 / cropH + '"';
+                ptrn += '<image  xlink:href="' + fill + '" preserveAspectRatio="none" ' + place + ' ' + imgOpacity + ' ' + filterUrl + '></image>';
             }
             ptrn += '</pattern>';
 

@@ -12,6 +12,11 @@
   they were white on a white slide and could not be seen (#100).
 - A cropped picture in a slide shows only the part kept, where it was drawn whole and squeezed
   into its frame, so a slide could show a table twice (#100).
+- A picture's brightness and contrast are drawn as PowerPoint draws them, so a scan cleaned up
+  in PowerPoint shows a white ground and a washed out picture stays pale.
+- Shapes in a group that was moved or resized are drawn where the group puts them, where lines
+  in many older decks' designs were left out or out of place. A thin red outline that framed
+  slides with grouped shapes is gone.
 
 ## 2.14 (2026-12-13)
 

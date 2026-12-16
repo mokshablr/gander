@@ -460,17 +460,19 @@ function vwReadPpt(buffer, container) {
     var named = slide.title.map(function (t) { return t.text; }).join("\n").replace(/^\s+|\s+$/g, "");
 
     // The slide's number over its title, or as its heading when it has none, so that a
-    // screen reader moving by heading moves slide by slide either way
+    // screen reader moving by heading moves slide by slide either way. Each is kept on a
+    // printed sheet with what follows it, where a number could end one sheet and its title
+    // start the next
     var head = document.createElement("h2");
     if (named) {
       var tag = document.createElement("p");
-      tag.className = s ? number : firstNumber;
+      tag.className = (s ? number : firstNumber) + " vw-keep-next";
       tag.textContent = label;
       body.appendChild(tag);
-      head.className = title;
+      head.className = title + " vw-keep-next";
       head.textContent = named;
     } else {
-      head.className = (s ? number : firstNumber) + " " + vwProseClass(prose, { bold: true });
+      head.className = (s ? number : firstNumber) + " " + vwProseClass(prose, { bold: true }) + " vw-keep-next";
       head.textContent = label;
     }
     body.appendChild(head);
@@ -498,7 +500,7 @@ function vwReadPpt(buffer, container) {
       var notes = document.createElement("div");
       notes.className = notesBox;
       var nh = document.createElement("p");
-      nh.className = notesHead;
+      nh.className = notesHead + " vw-keep-next";
       nh.textContent = "Notes";
       notes.appendChild(nh);
       paragraphs(notes, slide.notes, 12);

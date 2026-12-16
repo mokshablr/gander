@@ -159,6 +159,10 @@
   box-shadow: 0 1px 4px var(--vw-shadow);
 }
 .vw-outline-note p { margin: 0; white-space: normal; }
+
+/* A slide's number, its title and the head of its notes in an outline (prose-ppt.js) stay on
+   the printed sheet of what follows them, rather than ending one sheet alone */
+.vw-keep-next { break-after: avoid; }
 .vw-outline-note .vw-elsewhere-btn {
   display: block;
   width: 100%;

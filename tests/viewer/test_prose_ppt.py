@@ -137,6 +137,23 @@ def test_the_note_is_not_printed(viewer, page):
     assert page.evaluate("getComputedStyle(document.querySelector('.vw-outline-note')).display") == "none"
 
 
+def test_a_slides_number_title_and_notes_head_stay_with_what_follows_on_paper(viewer, page):
+    # On real decks a "Slide n" or "Notes" could end a printed sheet with its slide on the next
+    viewer("prose.html", "outline.ppt")
+    wait_for_outline(page)
+    page.emulate_media(media="print")
+    kept = page.evaluate(
+        """() => {
+          const sheet = document.querySelector('.vw-paper > section');
+          const labels = [...sheet.querySelectorAll('p')].filter(p => /^(Slide \\d+|Notes)$/.test(p.textContent));
+          return [...sheet.querySelectorAll('h2'), ...labels].map(e => [e.textContent, getComputedStyle(e).breakAfter]);
+        }"""
+    )
+    # Three headings, the numbers over the two titled slides, and the first slide's notes head
+    assert len(kept) == 6, kept
+    assert all(rule == "avoid" for _, rule in kept), kept
+
+
 def test_a_search_finds_words_in_the_slides_and_their_notes(viewer, page, port):
     viewer("prose.html", "outline.ppt")
     wait_for_outline(page)

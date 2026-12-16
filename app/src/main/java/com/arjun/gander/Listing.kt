@@ -118,7 +118,8 @@ internal fun badgeFor(name: String, mime: String?): Pair<String, Int> {
     val ext = name.substringAfterLast('.', "").lowercase()
     return when (FileKind.detect(ext, mime)) {
         FileKind.PDF, FileKind.PDF_SIMPLE -> PDF_BADGE
-        FileKind.DOCX, FileKind.PROSE, FileKind.EPUB -> DOC_BADGE
+        FileKind.PROSE -> if (FileKind.isLegacyDeck(ext, mime)) PPT_BADGE else DOC_BADGE
+        FileKind.DOCX, FileKind.EPUB -> DOC_BADGE
         FileKind.XLSX -> XLS_BADGE
         FileKind.PPTX -> PPT_BADGE
         FileKind.IMAGE, FileKind.IMAGE_WEB -> IMG_BADGE

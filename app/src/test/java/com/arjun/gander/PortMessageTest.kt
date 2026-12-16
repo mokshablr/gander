@@ -156,11 +156,12 @@ class PortMessageTest {
     fun theFailedCardAndItsButtonAreRead() {
         assertThat(parsePortMessage("failed")).isEqualTo(PortMessage.Failed)
         assertThat(parsePortMessage("elsewhere")).isEqualTo(PortMessage.OpenElsewhere)
+        assertThat(parsePortMessage("outline")).isEqualTo(PortMessage.Outline)
     }
 
     @Test
     fun onlyTheExactWordsAreRead() {
-        for (near in listOf("Failed", "failed ", "failed 1 0", "elsewhere 1", "Elsewhere", "else")) {
+        for (near in listOf("Failed", "failed ", "failed 1 0", "elsewhere 1", "Elsewhere", "else", "outline 1", "Outline")) {
             assertThat(parsePortMessage(near)).isNull()
         }
     }

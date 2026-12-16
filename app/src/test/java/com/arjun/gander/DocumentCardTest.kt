@@ -119,6 +119,26 @@ class DocumentCardTest {
         assertThat(shadowOf(viewer).nextStartedActivity).isNull()
     }
 
+    /** The note over a PowerPoint 97-2003 outline has the button too, once the prose page says it drew one. */
+    @Test
+    fun anOutlinesNoteOffersTheFileToTheOtherAppsThatOpenIt() {
+        val viewer = open("outline.ppt").get()
+        viewer.pageSays("outline", "elsewhere")
+
+        val chooser = shadowOf(viewer).nextStartedActivity
+        assertThat(chooser.action).isEqualTo(Intent.ACTION_CHOOSER)
+        val view = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertThat(view.data).isEqualTo(FixtureProvider.uriFor("outline.ppt"))
+    }
+
+    /** Only the prose page draws an outline, so no other page can claim one to send the file on. */
+    @Test
+    fun aPageThatIsNotTheProsePageCannotClaimAnOutline() {
+        val viewer = open("not-a-pdf.pdf").get()
+        viewer.pageSays("outline", "elsewhere")
+        assertThat(shadowOf(viewer).nextStartedActivity).isNull()
+    }
+
     @Test
     fun theUnknownFormatCardHasNothingToSearchUntilViewAsText() {
         // Not even while the card's page is still loading

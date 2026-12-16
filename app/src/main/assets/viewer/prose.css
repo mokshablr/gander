@@ -139,6 +139,43 @@
 }
 
 /*
+ * The note over a PowerPoint outline (prose-ppt.js): what the page is, and a way to an app
+ * that draws the slides. The app's card, in the flow above the sheet and as wide as it, so it
+ * scrolls away with the outline rather than covering it. Sized against --vw-zoom as the cards
+ * in app.css are, since this page is laid out at the paper's width and zoomed to the screen.
+ */
+.vw-paper > .vw-outline-note {
+  align-self: stretch;
+  box-sizing: border-box;
+  margin-bottom: 16px;
+  padding: calc(12px * var(--vw-zoom)) calc(16px * var(--vw-zoom));
+  border-radius: calc(10px * var(--vw-zoom));
+  background: #ffffff;
+  background: var(--vw-card);
+  color: #1E1B15;
+  color: var(--vw-ink);
+  font-size: calc(14px * var(--vw-zoom));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 1px 4px var(--vw-shadow);
+}
+.vw-outline-note p { margin: 0; white-space: normal; }
+.vw-outline-note .vw-elsewhere-btn {
+  display: block;
+  width: 100%;
+  margin-top: calc(12px * var(--vw-zoom));
+  min-height: calc(48px * var(--vw-zoom));
+  padding: 0 calc(16px * var(--vw-zoom));
+  border: 0;
+  border-radius: calc(6px * var(--vw-zoom));
+  font: inherit;
+  font-weight: 500;
+  background: #af2d18;
+  background: var(--vw-accent);
+  color: #ffffff;
+  color: var(--vw-accent-ink);
+}
+
+/*
  * Night mode (night.js and night.css), as docx.html has it: black paper on a black ground,
  * with a line at the top of each page and the foot of the last so the pages do not run
  * together. The greys of this page's own boxes are turned over by hand, with the same matrix.
@@ -156,6 +193,7 @@
   }
   html.vw-night .vw-paper .vw-nopicture { border-color: #514c40; color: #aca79c; }
   html.vw-night .vw-paper .vw-notes { border-top-color: #7f7a6d; }
+  html.vw-night .vw-paper > .vw-outline-note { background: #2D2A23; color: #E7E2D9; box-shadow: none; }
 }
 
 /* Print, as in docx.html: a sheet per page at its real size, with the document's own margins. */
@@ -176,4 +214,6 @@
     box-decoration-break: clone;
   }
   .vw-paper > section + section { break-before: page; }
+  /* The note is about the screen, and its button does nothing on paper */
+  .vw-paper > .vw-outline-note { display: none; }
 }

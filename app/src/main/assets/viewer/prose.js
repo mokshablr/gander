@@ -2,8 +2,9 @@
 
 /*
  * prose.html: OpenDocument text, Rich Text and Word 97-2003, the word processor formats
- * Gander reads with readers of its own. Each reader is a file beside this one and
- * prose-draw.js is the half they share; this is only the choosing between them.
+ * Gander reads with readers of its own, and PowerPoint 97-2003 read as an outline. Each
+ * reader is a file beside this one and prose-draw.js is the half they share; this is only
+ * the choosing between them.
  *
  * The file's first bytes choose, and its name does not. These three are the formats
  * whose names lie: a ".doc" is Rich Text about as often as not, because for twenty years
@@ -34,7 +35,24 @@ function vwProseSniff(bytes) {
   return null;
 }
 
-var VW_PROSE_READERS = { odt: vwReadOdt, rtf: vwReadRtf, doc: vwReadDoc };
+/*
+ * Whether an Office 97-2003 file is a Word document or a PowerPoint presentation. Both begin
+ * with the same bytes, those of any compound file, and only the streams inside say which. A
+ * file whose directory cannot be read, or that holds neither, goes by its name, so that its
+ * own reader is the one to say what is wrong with it.
+ */
+function vwCompoundKind(bytes) {
+  try {
+    var file = docCompound(bytes);
+    if (file.has("PowerPoint Document") || file.has("PP97_DUALSTORAGE/PowerPoint Document")) return "ppt";
+    if (file.has("WordDocument")) return "doc";
+  } catch (e) {
+    // Its reader will meet the same damage and say so
+  }
+  return vwExt === "ppt" || vwExt === "pps" || vwExt === "pot" ? "ppt" : "doc";
+}
+
+var VW_PROSE_READERS = { odt: vwReadOdt, rtf: vwReadRtf, doc: vwReadDoc, ppt: vwReadPpt };
 
 /* What the app sends besides search: "i1" and "i0" for night mode */
 window.vwPageCommand = function (msg) {
@@ -45,10 +63,11 @@ vwFetchDoc("buffer")
   .then(function (buffer) {
     var kind = vwProseSniff(new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 80)));
     if (!kind) {
-      throw new Error("It does not begin the way an OpenDocument, Rich Text or Word " +
-        "97-2003 file does. If it was saved by an older Word, Word 2 say, Gander cannot " +
-        "read it; re-saving it in any of those three formats will help.");
+      throw new Error("It does not begin the way an OpenDocument, Rich Text, Word " +
+        "97-2003 or PowerPoint 97-2003 file does. If it was saved by an older Word, Word 2 " +
+        "say, Gander cannot read it; re-saving it in any of those formats will help.");
     }
+    if (kind === "doc") kind = vwCompoundKind(new Uint8Array(buffer));
     return VW_PROSE_READERS[kind](buffer, document.getElementById("container"));
   })
   .then(function (prose) {

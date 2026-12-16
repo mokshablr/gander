@@ -164,7 +164,7 @@ class ListingTest {
     fun anythingUnrecognisedFallsBackToFile() {
         assertThat(badgeFor("backup.rar", null)).isEqualTo(FILE_BADGE)
         assertThat(badgeFor("noextension", null)).isEqualTo(FILE_BADGE)
-        assertThat(badgeFor("slides.ppt", null)).isEqualTo(FILE_BADGE)
+        assertThat(badgeFor("slides.key", null)).isEqualTo(FILE_BADGE)
     }
 
     @Test
@@ -172,6 +172,15 @@ class ListingTest {
         assertThat(badgeFor("legacy.doc", null)).isEqualTo(DOC_BADGE)
         assertThat(badgeFor("minutes.rtf", null)).isEqualTo(DOC_BADGE)
         assertThat(badgeFor("letter.odt", null)).isEqualTo(DOC_BADGE)
+    }
+
+    /** The prose page draws an old PowerPoint file as an outline, but in the list it is slides. */
+    @Test
+    fun anOlderPowerPointFileHasTheSlidesBadge() {
+        assertThat(badgeFor("survey.ppt", null)).isEqualTo(PPT_BADGE)
+        assertThat(badgeFor("survey.pps", null)).isEqualTo(PPT_BADGE)
+        assertThat(badgeFor("survey.pot", null)).isEqualTo(PPT_BADGE)
+        assertThat(badgeFor("survey", "application/vnd.ms-powerpoint")).isEqualTo(PPT_BADGE)
     }
 
     @Test

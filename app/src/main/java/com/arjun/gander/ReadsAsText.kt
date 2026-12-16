@@ -39,16 +39,23 @@ private fun dotReadsAsText(head: ByteArray): Boolean = isText(head) && !startsAs
  * Word can also save a document as one XML file holding every part of a .docx, and some systems
  * hand those out named .doc. The prose page would take it for a flat OpenDocument and fail, so
  * it goes to the Word page, which zips it back up. A .dot that reads as text is a Graphviz graph,
- * as [dotOpensAsText] says, and everything else is a Word 97-2003 file for the prose page.
+ * as [dotOpensAsText] says. A .ppt that is a zip is a .pptx under the old name, which the prose
+ * page would take for an OpenDocument and fail on, so it goes to the slides. Everything else is a
+ * Word or PowerPoint 97-2003 file for the prose page.
  */
 internal fun wordFileOpensAs(stream: InputStream, ext: String): FileKind {
     val head = head(stream)
     return when {
         startsAsWordXmlPackage(head) -> FileKind.DOCX
+        FileKind.isLegacyDeck(ext, null) && startsAsZip(head) -> FileKind.PPTX
         ext == "dot" && dotReadsAsText(head) -> FileKind.TEXT
         else -> FileKind.PROSE
     }
 }
+
+private fun startsAsZip(head: ByteArray): Boolean =
+    head.size >= 4 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte() &&
+        head[2] == 3.toByte() && head[3] == 4.toByte()
 
 /** The namespace a single-file Office package's root is in, which nothing else uses. */
 private const val XML_PACKAGE_NS = "http://schemas.microsoft.com/office/2006/xmlPackage"

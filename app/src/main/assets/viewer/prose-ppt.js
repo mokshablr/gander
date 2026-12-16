@@ -400,3 +400,134 @@ function pptSlide(doc, s, number, persisted, notesById, blip) {
   }
   return out;
 }
+
+/* ------------------------------------------------------------------------------------
+ * The page
+ * ---------------------------------------------------------------------------------- */
+
+/* A bullet for each indent level, as PowerPoint's default master gives them */
+var PPT_BULLETS = ["•", "–", "•", "–", "»"];
+
+/*
+ * Draws the presentation in buffer into container as an outline and answers the prose it
+ * drew, the way vwReadDoc does: one sheet, and on it each slide's number, title, text,
+ * pictures and speaker notes in turn. One sheet and not one a slide, because these sheets
+ * are paper: a slide of three bullets would be a page of white, and Print would print it so.
+ *
+ * A note above the sheet says what this is, since a reader expecting slides would otherwise
+ * take an outline for a broken rendering, and offers the file to an app that draws slides.
+ */
+function vwReadPpt(buffer, container) {
+  var deck = pptOpen(new Uint8Array(buffer));
+  if (!deck.slides.length) docFail("This presentation has no slides.");
+  var prose = vwProseOpen(container);
+  vwPptNote(prose);
+
+  prose.base = vwProseClass(prose, { font: vwProseFont("Arial", "swiss"), size: 14 });
+  vwProseSheet(prose, { width: 612, height: 792, top: 54, right: 54, bottom: 54, left: 54 });
+  var body = prose.body;
+
+  var number = vwProseClass(prose, { size: 10, color: "#6b6b6b", before: 20, after: 2 });
+  var firstNumber = vwProseClass(prose, { size: 10, color: "#6b6b6b", after: 2 });
+  var title = vwProseClass(prose, { size: 20, bold: true, after: 8 });
+  var picture = vwProseClass(prose, { before: 4, after: 8 });
+  var empty = vwProseClass(prose, { italic: true, color: "#6b6b6b" });
+  var notesBox = vwProseClass(prose, { before: 6, after: 4, left: 0, padLeft: 10,
+    borderLeft: { width: 2, color: "#b8b3a7" } });
+  var notesHead = vwProseClass(prose, { size: 10, bold: true, color: "#6b6b6b", after: 2 });
+
+  function paragraphs(into, list, size) {
+    for (var i = 0; i < list.length; i++) {
+      var para = list[i];
+      var level = Math.max(0, Math.min(para.level || 0, 4));
+      var p = document.createElement("p");
+      var bag = { after: 4, left: level * 18 };
+      if (size) bag.size = size;
+      if (para.bullet) {
+        bag.left += 18;
+        bag.first = -18;
+      }
+      p.className = vwProseClass(prose, bag);
+      p.appendChild(document.createTextNode(para.text));
+      if (para.bullet) vwProseLabel(prose, p, PPT_BULLETS[level], {}, 18);
+      into.appendChild(p);
+    }
+  }
+
+  for (var s = 0; s < deck.slides.length; s++) {
+    var slide = deck.slides[s];
+    var label = "Slide " + (s + 1);
+    var named = slide.title.map(function (t) { return t.text; }).join("\n").replace(/^\s+|\s+$/g, "");
+
+    // The slide's number over its title, or as its heading when it has none, so that a
+    // screen reader moving by heading moves slide by slide either way
+    var head = document.createElement("h2");
+    if (named) {
+      var tag = document.createElement("p");
+      tag.className = s ? number : firstNumber;
+      tag.textContent = label;
+      body.appendChild(tag);
+      head.className = title;
+      head.textContent = named;
+    } else {
+      head.className = (s ? number : firstNumber) + " " + vwProseClass(prose, { bold: true });
+      head.textContent = label;
+    }
+    body.appendChild(head);
+
+    var blocks = slide.blocks;
+    for (var b = 0; b < blocks.length; b++) {
+      if (blocks[b].paragraphs) {
+        paragraphs(body, blocks[b].paragraphs);
+      } else if (blocks[b].picture) {
+        var pic = blocks[b].picture;
+        var holder = document.createElement("p");
+        holder.className = picture;
+        holder.appendChild(vwProsePicture(prose, pic.bytes, pic.width, pic.height, "Picture on slide " + (s + 1)));
+        body.appendChild(holder);
+      }
+    }
+    if (!named && !blocks.length && !slide.notes.length) {
+      var none = document.createElement("p");
+      none.className = empty;
+      none.textContent = "No text or pictures on this slide";
+      body.appendChild(none);
+    }
+
+    if (slide.notes.length) {
+      var notes = document.createElement("div");
+      notes.className = notesBox;
+      var nh = document.createElement("p");
+      nh.className = notesHead;
+      nh.textContent = "Notes";
+      notes.appendChild(nh);
+      paragraphs(notes, slide.notes, 12);
+      body.appendChild(notes);
+    }
+  }
+  return Promise.resolve(prose);
+}
+
+/*
+ * The note above the outline. Its button asks the app to offer the file to another app,
+ * which the app allows this page once it has said "outline": see ViewerActivity. The button
+ * comes with the channel, as the error card's does, so a page with no app behind it has none.
+ */
+function vwPptNote(prose) {
+  var note = document.createElement("div");
+  note.className = "vw-outline-note";
+  var text = document.createElement("p");
+  text.textContent = "An outline of this presentation: the text and pictures of each slide, " +
+    "without their layout.";
+  note.appendChild(text);
+  prose.wrap.appendChild(note);
+  vwTellApp("outline");
+  vwOnAppPort(function () {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "vw-elsewhere-btn";
+    button.textContent = "Open in another app";
+    button.addEventListener("click", function () { vwTellApp("elsewhere"); });
+    note.appendChild(button);
+  });
+}

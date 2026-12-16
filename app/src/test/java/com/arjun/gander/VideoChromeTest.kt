@@ -105,7 +105,7 @@ class VideoChromeTest {
     }
 
     /** The card for a file Gander can't open, with its title bar above it: where a video that will not play ends up. */
-    private fun card(): ViewerActivity = open(FixtureProvider.uriNamed("opaque.xyz", "slides.ppt")).get()
+    private fun card(): ViewerActivity = open(FixtureProvider.uriNamed("opaque.xyz", "slides.key")).get()
 
     private val statusBar = Insets.of(0, 63, 0, 0)
     private val navigationBar = Insets.of(0, 0, 0, 126)

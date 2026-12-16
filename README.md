@@ -119,9 +119,10 @@ what is missing. The rest of the slide is drawn. EMF and WMF pictures, in decks,
 files, `.doc`, `.odt` and `.rtf` files and sheets alike, are drawn by emf-converter on Android
 System WebView 80 or newer, and get a box saying they cannot be shown on older ones.
 
-Legacy binary `.ppt` is not supported (no open-source renderer is both faithful and small
-enough to bundle); the app explains this and suggests re-saving as `.pptx`. Binary `.xls`
-works.
+PowerPoint 97-2003 `.ppt`, `.pps` and `.pot` open as an outline, read by code written for
+Gander too: each slide's title, text, pictures and speaker notes in order, without the slide's
+layout. A note at the top says so and offers the file to another app that draws the slides.
+Binary `.xls` works.
 
 ## Install
 
@@ -249,7 +250,6 @@ jQuery 1.11 (MIT), D3 3.x + NVD3 (BSD/Apache), marked (MIT), DOMPurify
 ## Roadmap
 
 - F-Droid listing
-- Legacy `.ppt` support if a usable offline renderer appears
 - iOS companion (thin QuickLook wrapper)
 
 ## Contributing

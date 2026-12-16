@@ -124,8 +124,14 @@ internal sealed interface PortMessage {
      */
     data object Failed : PortMessage
 
-    /** The reader tapped Open in another app on that card. */
+    /**
+     * The reader tapped Open in another app on that card, or on the note over a presentation
+     * drawn as an outline.
+     */
     data object OpenElsewhere : PortMessage
+
+    /** The prose page drew a PowerPoint 97-2003 file as an outline, under a note that offers [OpenElsewhere]. */
+    data object Outline : PortMessage
 
     /**
      * Whether a PDF's pages are pinched smaller than the screen's width, which the page draws
@@ -215,6 +221,7 @@ internal fun parsePortMessage(data: String?): PortMessage? {
         "simple" -> return PortMessage.SimpleView
         "failed" -> return PortMessage.Failed
         "elsewhere" -> return PortMessage.OpenElsewhere
+        "outline" -> return PortMessage.Outline
         "shrunk 1" -> return PortMessage.Shrunk(true)
         "shrunk 0" -> return PortMessage.Shrunk(false)
     }

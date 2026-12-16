@@ -123,6 +123,7 @@
                 <data android:mimeType="application/vnd.oasis.opendocument.text" />
                 <data android:mimeType="application/vnd.oasis.opendocument.text-template" />
                 <data android:mimeType="application/msword" />
+                <data android:mimeType="application/vnd.ms-powerpoint" />
                 <data android:mimeType="application/rtf" />
                 <data android:mimeType="application/epub+zip" />
                 <data android:mimeType="application/zip" />
@@ -181,6 +182,7 @@
                 <data android:mimeType="application/vnd.oasis.opendocument.text" />
                 <data android:mimeType="application/vnd.oasis.opendocument.text-template" />
                 <data android:mimeType="application/msword" />
+                <data android:mimeType="application/vnd.ms-powerpoint" />
                 <data android:mimeType="application/rtf" />
                 <data android:mimeType="application/epub+zip" />
                 <data android:mimeType="application/zip" />

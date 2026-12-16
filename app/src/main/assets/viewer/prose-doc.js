@@ -207,6 +207,11 @@ function docCompound(bytes, what) {
   }
 
   return {
+    // Whether there is such a stream, without reading it: how prose.js tells a
+    // presentation from a Word document
+    has: function (path) {
+      return !!find(path);
+    },
     stream: function (path) {
       var s = find(path);
       if (s) {

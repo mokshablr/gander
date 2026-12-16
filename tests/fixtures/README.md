@@ -108,6 +108,7 @@ should stay obviously so.
 | `release.nfo` | The notes that come with a download, as text. |
 | `pump.v` | A Verilog source, which goes to the text viewer by its extension. |
 | `legacy.doc` | A Word 97 file written by hand: a compound file with its text in UTF-16, a bold run and a two-by-two table. LibreOffice opens it. |
+| `outline.ppt` | A PowerPoint 97 deck written by hand for the prose page's outline: three slides, the first with a title, bullets at two levels held by shapes that refer to the slide list's text, a PNG and a speaker note, the second with its text in the slide list alone, the third empty. It has no Current User stream and no masters, so LibreOffice refuses it; how the reader does on real decks was measured on 400 of them. |
 | `word-package.doc` | A Word document saved as one XML file (Flat OPC, `pkg:package`) under a .doc name, as a user's file came: a Persian paragraph right to left, an English one and a base64 picture. The app sends it to `docx.html` (`wordFileOpensAs`), which zips its parts back up (`vwWordFromPackage`). |
 | `letter.odt` | The same document as OpenDocument: a heading style, a bold span, a bulleted list, a shaded table, a footnote, a picture, a page break and an A4 page with a header. |
 | `memo.rtf` | The same document as Rich Text, the way Word writes one: a code page, `\u` escapes for the Hindi, a Wingdings bullet, a footnote, a `\pngblip` picture and a page break. |

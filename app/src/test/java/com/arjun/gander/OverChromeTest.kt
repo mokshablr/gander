@@ -214,7 +214,7 @@ class OverChromeTest {
     @Test
     fun aFoldersPhotoCountKeepsClearOfTheBarsAtTheBottom() {
         // As the layout has it, read on the card for a file Gander can't open, where nothing floats
-        val card = open(FixtureProvider.uriNamed("opaque.xyz", "slides.ppt"))
+        val card = open(FixtureProvider.uriNamed("opaque.xyz", "slides.key"))
         val lift = (card.readout.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
         val viewer = folderPhoto()
 

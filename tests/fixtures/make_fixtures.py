@@ -4028,11 +4028,105 @@ def doc() -> None:
     written(OUT / "legacy.doc")
 
 
+PPT_TITLE = "Riverside Footbridge Survey"
+PPT_BULLETS = [("Deck boards and railings", 0), ("North span first", 1), ("Drainage outlets", 0)]
+PPT_NOTE = "Bring the moisture meter."
+PPT_SECOND_TITLE = "Timeline: Brücke Süd"
+PPT_SECOND_BODY = ["Week one: north span", "Week two: south span"]
+
+
+def legacy_ppt() -> None:
+    """outline.ppt: a PowerPoint 97 deck of three slides, for the prose page's outline.
+
+    Written by hand from MS-PPT, MS-ODRAW and MS-CFB, as legacy.doc is. The first slide has a
+    title and a body of bullets at two levels held by shapes that refer to the slide list's
+    text, a PNG picture after them and a speaker note; the second's text is in the slide list
+    alone, its body in the one-byte encoding; the third is empty. No Current User stream, so the
+    reader finds the last save by walking the stream, as it must for a file whose one is junk.
+    """
+    def rec(ver: int, inst: int, kind: int, body: bytes = b"") -> bytes:
+        return struct.pack("<HHI", ver | (inst << 4), kind, len(body)) + body
+
+    def chars(text: str) -> bytes:
+        return rec(0, 0, 0x0FA0, text.encode("utf-16-le"))
+
+    def header(text_type: int) -> bytes:
+        return rec(0, 0, 0x0F9F, struct.pack("<I", text_type))
+
+    def styles(paras) -> bytes:
+        # Each paragraph run counts its carriage return; the last counts the one PowerPoint adds
+        body = b""
+        for text, level, bullet in paras:
+            body += struct.pack("<IHIH", len(text) + 1, level, 0x1, 1 if bullet else 0)
+        body += struct.pack("<II", sum(len(t) + 1 for t, _, _ in paras), 0)
+        return rec(0, 0, 0x0FA1, body)
+
+    def persist_atom(ref: int, slide_id: int, texts: int) -> bytes:
+        return rec(0, 0, 0x03F3, struct.pack("<IIiII", ref, 0, texts, slide_id, 0))
+
+    # The picture, in the blip store
+    png = tiny_png(64, 32, (40, 120, 200))
+    blip = rec(0, 0x6E0, 0xF01E, bytes(16) + b"\xff" + png)
+    fbse = rec(2, 6, 0xF007, bytes([6, 6]) + bytes(16) + struct.pack("<HIIIBBBB", 0xFF, len(blip), 1, 0, 0, 0, 0, 0) + blip)
+    drawing_group = rec(0xF, 0, 0x040B, rec(0xF, 0, 0xF000, rec(0xF, 1, 0xF001, fbse)))
+
+    body_text = "\r".join(t for t, _ in PPT_BULLETS)
+    slides_list = rec(0xF, 0, 0x0FF0,
+        persist_atom(2, 256, 2) +
+        header(0) + chars(PPT_TITLE) +
+        header(1) + chars(body_text) + styles([(t, level, True) for t, level in PPT_BULLETS]) +
+        persist_atom(3, 257, 2) +
+        header(0) + chars(PPT_SECOND_TITLE) +
+        header(1) + rec(0, 0, 0x0FA8, "\r".join(PPT_SECOND_BODY).encode("latin-1")) +
+        persist_atom(4, 258, 0))
+    notes_list = rec(0xF, 2, 0x0FF0, persist_atom(9, 512, 1) + header(2) + chars(PPT_NOTE))
+    document = rec(0xF, 0, 0x03E8, drawing_group + slides_list + notes_list)
+
+    def shape(flags: int, *parts: bytes) -> bytes:
+        return rec(0xF, 0, 0xF004, rec(2, 0, 0xF00A, struct.pack("<II", 1024, flags)) + b"".join(parts))
+
+    def anchor(top: int, left: int, right: int, bottom: int) -> bytes:
+        # Master units, 576 to the inch
+        return rec(0, 0, 0xF010, struct.pack("<hhhh", top, left, right, bottom))
+
+    def refers(index: int) -> bytes:
+        return rec(0xF, 0, 0xF00D, rec(0, 0, 0x0F9E, struct.pack("<I", index)))
+
+    def slide_atom(notes_id: int) -> bytes:
+        return rec(2, 0, 0x03EF, struct.pack("<i8sIIHH", 0, bytes(8), 0, notes_id, 0, 0))
+
+    shapes = (
+        shape(0x5) +
+        shape(0xA00, anchor(288, 576, 5184, 864), refers(0)) +
+        shape(0xA00, anchor(1008, 576, 5184, 2304), refers(1)) +
+        # Two inches by one: a picture 144 points by 72
+        shape(0xA00, rec(3, 1, 0xF00B, struct.pack("<HI", 0x4104, 1)), anchor(2448, 576, 1728, 3024))
+    )
+    drawing = rec(0xF, 0, 0x040C, rec(0xF, 0, 0xF002, rec(0xF, 0, 0xF003, shapes)))
+    slides = [rec(0xF, 0, 0x03EE, slide_atom(512) + drawing),
+              rec(0xF, 0, 0x03EE, slide_atom(0)),
+              rec(0xF, 0, 0x03EE, slide_atom(0))]
+
+    stream = bytearray(document)
+    offsets = [0]
+    for slide in slides:
+        offsets.append(len(stream))
+        stream += slide
+    directory_at = len(stream)
+    stream += rec(0, 0, 0x1772, struct.pack("<I", 1 | (len(offsets) << 20)) + b"".join(struct.pack("<I", o) for o in offsets))
+    stream += rec(0, 0, 0x0FF5, struct.pack("<IHBBIIIIHH", 256, 0, 0, 3, 0, directory_at, 1, 5, 1, 0))
+
+    out = OUT / "outline.ppt"
+    out.write_bytes(one_stream_compound_file("PowerPoint Document", bytes(stream)))
+    written(out)
+
+
 def prose() -> None:
     odt()
     rtf()
     doc()
     word_package()
+    legacy_ppt()
 
 
 def tiny_png(w: int, h: int, rgb: tuple) -> bytes:

@@ -1003,19 +1003,25 @@ class ViewerActivityTest {
     /** The other files for the prose page still go to it, read the same way. */
     @Test
     fun theProsePageKeepsItsOwnFiles() {
-        for ((fixture, name) in listOf("legacy.doc" to "old.doc", "letter.odt" to "letter.odt", "memo.rtf" to "memo.rtf")) {
+        for ((fixture, name) in listOf(
+            "legacy.doc" to "old.doc", "letter.odt" to "letter.odt", "memo.rtf" to "memo.rtf", "outline.ppt" to "survey.ppt",
+        )) {
             assertWithMessage(name).that(view(FixtureProvider.uriNamed(fixture, name)).pageName())
                 .isEqualTo("prose.html")
         }
     }
 
-    /** A .ppt keeps its card though these bytes read as text, since the card says how to get it opened. */
+    /** A PowerPoint 97-2003 file goes to the prose page by its type alone, as a mail app may send one. */
     @Test
-    fun aLegacyPowerPointKeepsItsCard() {
-        val controller = view(FixtureProvider.uriNamed("unknown.xyz", "slides.ppt"))
-        assertThat(controller.pageName()).isEqualTo("unsupported.html")
-        assertThat(controller.loadedUrl()).contains("ext=ppt")
-        assertThat(controller.underTheName()).isNull()
+    fun anOlderPowerPointTypedAsOneOpensInTheProsePage() {
+        val uri = FixtureProvider.uriNamed("outline.ppt", "survey")
+        assertThat(view(uri, "application/vnd.ms-powerpoint").pageName()).isEqualTo("prose.html")
+    }
+
+    /** A .pptx renamed .ppt is a zip, which the prose page would take for an OpenDocument, so it goes to the slides. */
+    @Test
+    fun aPptxNamedPptOpensAsSlides() {
+        assertThat(view(FixtureProvider.uriNamed("deck.pptx", "deck.ppt")).pageName()).isEqualTo("pptx.html")
     }
 
     /** The line says how the page was shown, so it goes when the renderer under the page does. */

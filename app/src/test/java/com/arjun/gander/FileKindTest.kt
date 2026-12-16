@@ -63,6 +63,7 @@ class FileKindTest {
             // Read by Gander's own readers, issues #4 and #13; the page asks the bytes
             "odt" to PROSE, "ott" to PROSE, "fodt" to PROSE, "rtf" to PROSE,
             "doc" to PROSE, "dot" to PROSE,
+            "ppt" to PROSE, "pps" to PROSE, "pot" to PROSE,
 
             // Spreadsheets. csv is here and not in the text list: see
             // csvIsASpreadsheetBecauseSheetsAreCheckedFirst below.
@@ -131,8 +132,8 @@ class FileKindTest {
 
     /** A count, so a silently deleted table row is noticed. */
     @Test
-    fun theTableCoversOneHundredAndFiveExtensions() {
-        assertThat(EXPECTED).hasSize(105)
+    fun theTableCoversOneHundredAndEightExtensions() {
+        assertThat(EXPECTED).hasSize(108)
     }
 
     /**
@@ -226,6 +227,7 @@ class FileKindTest {
             "application/vnd.openxmlformats-officedocument.wordprocessingml.template" to DOCX,
             "application/vnd.oasis.opendocument.text" to PROSE,
             "application/msword" to PROSE,
+            "application/vnd.ms-powerpoint" to PROSE,
             "application/rtf" to PROSE,
             "text/rtf" to PROSE,
             MIME_XLSX to XLSX,
@@ -375,29 +377,22 @@ class FileKindTest {
     fun anythingElseIsUnsupported() {
         assertThat(FileKind.detect("", null)).isEqualTo(UNSUPPORTED)
         assertThat(FileKind.detect("xyz", null)).isEqualTo(UNSUPPORTED)
-        assertThat(FileKind.detect("ppt", null)).isEqualTo(UNSUPPORTED)
         assertThat(FileKind.detect("odp", null)).isEqualTo(UNSUPPORTED)
         assertThat(FileKind.detect("", "application/octet-stream")).isEqualTo(UNSUPPORTED)
     }
 
-    /** What may open as text unasked: a file with no viewer and no advice on the card. Issue #51. */
+    /** A PowerPoint 97-2003 file, which the file list badges as slides though the prose page draws it. */
     @Test
-    fun anUnknownFileHasNoViewerAndNoAdvice() {
-        assertThat(FileKind.isUnknown(UNSUPPORTED, "xyz")).isTrue()
-        assertThat(FileKind.isUnknown(UNSUPPORTED, "")).isTrue()
-        assertThat(FileKind.isUnknown(UNSUPPORTED, "ppt")).isFalse()
-        assertThat(FileKind.isUnknown(UNSUPPORTED, "pps")).isFalse()
-        assertThat(FileKind.isUnknown(UNSUPPORTED, "pot")).isFalse()
-        assertThat(FileKind.isUnknown(TEXT, "xyz")).isFalse()
-        assertThat(FileKind.isUnknown(PLAYER, "mp4")).isFalse()
-    }
-
-    /** The advice is written in the card's script, so its extensions and these are held together. */
-    @Test
-    fun theAdvisedExtensionsAreTheOnesTheCardHasWordsFor() {
-        val script = File("src/main/assets/viewer/unsupported.js").readText()
-        val named = Regex("""vwExt === "([a-z0-9]+)"""").findAll(script).map { it.groupValues[1] }.toSet()
-        assertThat(named).isEqualTo(FileKind.advisedExt)
+    fun aLegacyDeckIsKnownByItsNameOrByItsTypeAlone() {
+        for (ext in listOf("ppt", "pps", "pot")) {
+            assertThat(FileKind.isLegacyDeck(ext, null)).isTrue()
+        }
+        assertThat(FileKind.isLegacyDeck("", "application/vnd.ms-powerpoint")).isTrue()
+        assertThat(FileKind.isLegacyDeck("", "Application/VND.MS-PowerPoint")).isTrue()
+        // A prose format's name outranks the type, as it does in detect()
+        assertThat(FileKind.isLegacyDeck("doc", "application/vnd.ms-powerpoint")).isFalse()
+        assertThat(FileKind.isLegacyDeck("doc", null)).isFalse()
+        assertThat(FileKind.isLegacyDeck("pptx", null)).isFalse()
     }
 
     // ---------------------------------------------------------------

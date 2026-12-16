@@ -21,7 +21,9 @@ enum class FileKind(val page: String) {
     /**
      * OpenDocument text, Rich Text and Word 97-2003, read by Gander's own readers in one
      * page, which asks the file's first bytes which it is: a ".doc" is Rich Text about as
-     * often as not. Issues #4 and #13, and the README's oldest caveat.
+     * often as not. Issues #4 and #13, and the README's oldest caveat. PowerPoint 97-2003
+     * too, drawn there as an outline of its slides' text and pictures, since Word and
+     * PowerPoint files of those years begin with the same bytes and only their insides differ.
      */
     PROSE("prose.html"),
     XLSX("xlsx.html"),
@@ -110,7 +112,10 @@ enum class FileKind(val page: String) {
         // here runs. The renderers read them as they read the format itself, and
         // tests/viewer opens one of each to prove it.
         private val wordExt = setOf("docx", "docm", "dotx")
-        private val proseExt = setOf("odt", "ott", "fodt", "rtf", "doc", "dot")
+
+        // A PowerPoint 97-2003 deck, slide show and template, which the prose page draws as an outline
+        private val deckExt = setOf("ppt", "pps", "pot")
+        private val proseExt = setOf("odt", "ott", "fodt", "rtf", "doc", "dot") + deckExt
         private val sheetExt = setOf("xlsx", "xls", "xlsm", "xlsb", "xltx", "csv", "ods")
         private val slideExt = setOf("pptx", "ppsx", "pptm", "potx")
         private val mdExt = setOf("md", "markdown")
@@ -153,7 +158,8 @@ enum class FileKind(val page: String) {
         private const val MIME_ODT = "application/vnd.oasis.opendocument.text"
         private const val MIME_OTT = "application/vnd.oasis.opendocument.text-template"
         private const val MIME_DOC = "application/msword"
-        private val proseMimes = setOf(MIME_ODT, MIME_OTT, MIME_DOC, "application/rtf", "text/rtf")
+        private const val MIME_PPT = "application/vnd.ms-powerpoint"
+        private val proseMimes = setOf(MIME_ODT, MIME_OTT, MIME_DOC, MIME_PPT, "application/rtf", "text/rtf")
         private const val MIME_ZIP = "application/zip"
         private const val MIME_EPUB = "application/epub+zip"
 
@@ -232,16 +238,11 @@ enum class FileKind(val page: String) {
         fun isAudioExt(ext: String) = ext in audioExt
 
         /**
-         * Files with no viewer that the card has advice for, in unsupported.js: a .ppt, .pps
-         * or .pot is told to be saved as .pptx. Read as text they would lose it.
+         * Whether a file bound for the prose page is a PowerPoint 97-2003 one, by its name, or
+         * by its type when its name is not a prose format's. The file list badges it as slides.
          */
-        val advisedExt = setOf("ppt", "pps", "pot")
-
-        /**
-         * Whether a file is one Gander has no viewer for and nothing to say about. These
-         * open as text where their bytes read as text: see [readsAsText]. Issue #51.
-         */
-        fun isUnknown(kind: FileKind, ext: String): Boolean = kind == UNSUPPORTED && ext !in advisedExt
+        fun isLegacyDeck(ext: String, mime: String?): Boolean =
+            ext in deckExt || (ext !in proseExt && mime?.lowercase() == MIME_PPT)
 
         /**
          * Where a file goes: by its extension, and failing that by the type its provider gave.

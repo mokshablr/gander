@@ -193,6 +193,9 @@ open class ViewerActivity : AppCompatActivity() {
     /** Whether the page has put up its card saying the document could not be shown. */
     private var documentFailed = false
 
+    /** The prose page drew a presentation as an outline, whose note offers Open in another app. */
+    private var outlineShown = false
+
     /** Hands the file on show to another app, for that card's button. */
     private var openElsewhere: (() -> Unit)? = null
 
@@ -389,7 +392,7 @@ open class ViewerActivity : AppCompatActivity() {
                 }.getOrNull() ?: detected
             }
         }
-        if (!FileKind.isUnknown(detected, ext)) return show(detected)
+        if (detected != FileKind.UNSUPPORTED) return show(detected)
         // A file of no known format that reads as text opens as text, with no card to tap
         // through, and the line under its name says so. Issue #51.
         whetherText(uri) { text ->
@@ -945,7 +948,10 @@ open class ViewerActivity : AppCompatActivity() {
             is PortMessage.Shrunk -> if (kind == FileKind.PDF) doubleTapZoom?.leftToPage = said.on
             PortMessage.Failed -> onDocumentFailed()
             // Only once the card that has the button is up
-            PortMessage.OpenElsewhere -> if (documentFailed) openElsewhere?.invoke()
+            // The outline of a PowerPoint 97-2003 file has the button too. The prose page runs no
+            // script of the file's, so only Gander's own code there can have said "outline"
+            PortMessage.Outline -> if (kind == FileKind.PROSE) outlineShown = true
+            PortMessage.OpenElsewhere -> if (documentFailed || outlineShown) openElsewhere?.invoke()
             // Anything else came from the document rather than from
             // the renderer, and is dropped without a word.
             null -> Unit

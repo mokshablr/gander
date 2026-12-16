@@ -1,0 +1,161 @@
+"""prose.html's PowerPoint 97-2003 outline, on outline.ppt.
+
+The fixture is written by hand in make_fixtures.py: three slides, the first with a title,
+bullets at two levels, a picture and a speaker note, the second with its text in the slide
+list alone, the third empty. What is checked here is the page: that a compound file holding
+a presentation reaches the outline whatever it is named, that each slide arrives in order
+with its parts, and that the note over the outline says what it is and offers the file to
+another app. How faithfully the reader follows real decks was measured against LibreOffice
+over 400 of them when it was written.
+"""
+
+import pytest
+
+from test_cards import contrast
+
+TITLE = "Riverside Footbridge Survey"
+SECOND_TITLE = "Timeline: Brücke Süd"
+
+
+def wait_for_outline(page, timeout=20000):
+    page.wait_for_function(
+        "() => document.querySelector('.vw-paper > section') && "
+        "document.querySelector('#container').textContent.includes('No text or pictures')",
+        timeout=timeout,
+    )
+
+
+def sheet_text(page):
+    return page.evaluate("() => document.querySelector('.vw-paper > section').innerText")
+
+
+def test_each_slide_arrives_in_order_with_its_parts(viewer, page):
+    viewer("prose.html", "outline.ppt")
+    wait_for_outline(page)
+    text = sheet_text(page)
+    order = ["Slide 1", TITLE, "Deck boards and railings", "North span first", "Drainage outlets",
+             "Notes", "Bring the moisture meter.", "Slide 2", SECOND_TITLE, "Week one: north span",
+             "Week two: south span", "Slide 3", "No text or pictures on this slide"]
+    places = [text.index(part) for part in order]
+    assert places == sorted(places)
+
+
+def test_a_slide_is_a_heading_by_its_title_or_else_its_number(viewer, page):
+    viewer("prose.html", "outline.ppt")
+    wait_for_outline(page)
+    heads = page.evaluate("() => [...document.querySelectorAll('.vw-paper h2')].map(h => h.textContent)")
+    assert heads == [TITLE, SECOND_TITLE, "Slide 3"]
+
+
+def test_bullets_keep_their_levels(viewer, page):
+    viewer("prose.html", "outline.ppt")
+    wait_for_outline(page)
+    seen = page.evaluate("""() => {
+      const out = {};
+      for (const p of document.querySelectorAll('.vw-paper p')) {
+        const label = p.querySelector('.vw-label');
+        const text = p.textContent.slice(label ? label.textContent.length : 0);
+        out[text] = { label: label ? label.textContent.trim() : null,
+                      indent: parseFloat(getComputedStyle(p).marginLeft) };
+      }
+      return out;
+    }""")
+    top, deeper = seen["Deck boards and railings"], seen["North span first"]
+    assert top["label"] == "•" and deeper["label"] == "–"
+    assert deeper["indent"] > top["indent"]
+    # Text in the slide list alone, in the one-byte encoding, is a body's bullets too
+    assert seen["Week one: north span"]["label"] == "•"
+
+
+def test_the_picture_comes_after_the_text_at_its_size_on_the_slide(viewer, page):
+    viewer("prose.html", "outline.ppt")
+    wait_for_outline(page)
+    page.wait_for_function("() => { const i = document.querySelector('.vw-paper img'); return i && i.complete; }")
+    img = page.evaluate("""() => {
+      const i = document.querySelector('.vw-paper img');
+      const text = [...document.querySelectorAll('.vw-paper p')].find(p => p.textContent.includes('Drainage outlets'));
+      return { natural: i.naturalWidth, width: i.style.width, alt: i.alt,
+               after: !!(text.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING) };
+    }""")
+    assert img == {"natural": 64, "width": "144pt", "alt": "Picture on slide 1", "after": True}
+
+
+def test_the_note_says_it_is_an_outline_and_tells_the_app(viewer, page, port):
+    viewer("prose.html", "outline.ppt")
+    wait_for_outline(page)
+    channel = port()
+    assert channel.wait_for(r"outline") == "outline"
+    note = page.text_content(".vw-outline-note p")
+    assert "outline of this presentation" in note
+    button = page.wait_for_selector(".vw-outline-note .vw-elsewhere-btn", timeout=5000)
+    assert button.inner_text() == "Open in another app"
+
+    button.click()
+    assert channel.wait_for(r"elsewhere") == "elsewhere"
+
+
+def test_a_page_given_no_channel_has_a_note_but_no_button(viewer, page):
+    viewer("prose.html", "outline.ppt")
+    wait_for_outline(page)
+    page.wait_for_timeout(300)
+    assert page.query_selector(".vw-outline-note") is not None
+    assert page.query_selector(".vw-outline-note .vw-elsewhere-btn") is None
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_note_is_readable_on_either_phone(viewer, page, port, scheme):
+    page.emulate_media(color_scheme=scheme)
+    viewer("prose.html", "outline.ppt")
+    wait_for_outline(page)
+    port()
+    page.wait_for_selector(".vw-outline-note .vw-elsewhere-btn", timeout=5000)
+    assert contrast(page, ".vw-outline-note p") >= 4.5
+    assert contrast(page, ".vw-outline-note .vw-elsewhere-btn") >= 4.5
+
+
+def test_night_mode_turns_the_outline_and_its_note_over(viewer, page, port):
+    viewer("prose.html", "outline.ppt", night="1")
+    wait_for_outline(page)
+    page.wait_for_function("() => document.documentElement.classList.contains('vw-night-ready')")
+    port()
+    page.wait_for_selector(".vw-outline-note .vw-elsewhere-btn", timeout=5000)
+    seen = page.evaluate("""() => ({
+      paper: getComputedStyle(document.querySelector('.vw-paper > section')).backgroundColor,
+      note: getComputedStyle(document.querySelector('.vw-outline-note')).backgroundColor,
+    })""")
+    assert seen["paper"] == "rgb(0, 0, 0)"
+    assert seen["note"] == "rgb(45, 42, 35)"
+    for selector in (".vw-outline-note p", ".vw-outline-note .vw-elsewhere-btn", ".vw-paper h2",
+                     ".vw-paper > section .vw-body > p"):
+        assert contrast(page, selector) >= 4.5, selector
+
+
+def test_the_note_is_not_printed(viewer, page):
+    viewer("prose.html", "outline.ppt")
+    wait_for_outline(page)
+    page.emulate_media(media="print")
+    assert page.evaluate("getComputedStyle(document.querySelector('.vw-outline-note')).display") == "none"
+
+
+def test_a_search_finds_words_in_the_slides_and_their_notes(viewer, page, port):
+    viewer("prose.html", "outline.ppt")
+    wait_for_outline(page)
+    channel = port()
+    channel.query("moisture")
+    channel.wait_for_count(1, 1)
+    channel.clear_inbox()
+    channel.query("span")
+    channel.wait_for_count(1, 3)
+
+
+@pytest.mark.parametrize("fixture, name, expect", [
+    # The streams inside choose, not the name, in either direction
+    ("outline.ppt", "slides.doc", TITLE),
+    ("legacy.doc", "report.ppt", "Field Survey, Willowmere"),
+])
+def test_the_streams_choose_the_reader_whatever_the_name(viewer, page, fixture, name, expect):
+    viewer("prose.html", fixture, name=name, ext=name.rsplit(".", 1)[1])
+    page.wait_for_function(
+        "(t) => document.querySelector('#container').textContent.includes(t)", arg=expect, timeout=20000)
+    shown = page.query_selector(".vw-outline-note") is not None
+    assert shown == (fixture == "outline.ppt")

@@ -162,7 +162,7 @@ def test_a_file_none_of_the_readers_recognises_gets_the_card(viewer, page):
     page.wait_for_selector(".vw-error", timeout=15000)
     said = status_text(page)
     assert "Could not open this document" in said
-    assert "OpenDocument, Rich Text or Word" in said
+    assert "OpenDocument, Rich Text, Word 97-2003 or PowerPoint 97-2003" in said
 
 
 def test_the_sheet_is_the_paper_size_the_file_gives(viewer, page):

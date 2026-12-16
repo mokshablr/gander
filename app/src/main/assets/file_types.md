@@ -16,6 +16,7 @@
 ### Slides
 
 - PowerPoint `.pptx` `.ppsx` `.pptm` `.potx`
+- PowerPoint 97-2003 `.ppt` `.pps` `.pot`, as an outline of each slide's text and pictures
 
 ### Photos and images
 

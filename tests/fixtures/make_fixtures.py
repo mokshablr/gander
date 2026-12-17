@@ -2355,6 +2355,36 @@ def slices() -> None:
     written(path)
 
 
+def bars() -> None:
+    """
+    The same two series as a bar chart four ways: bars across side by side, columns stacked,
+    bars across stacked, and columns stacked to 100%. PPTXjs drew all four as columns side by
+    side, under a switch between side by side and stacked that no deck has.
+    """
+    from pptx import Presentation
+    from pptx.chart.data import CategoryChartData
+    from pptx.enum.chart import XL_CHART_TYPE
+    from pptx.util import Inches
+
+    prs = Presentation()
+    for kind, title in ((XL_CHART_TYPE.BAR_CLUSTERED, "Bars across"),
+                        (XL_CHART_TYPE.COLUMN_STACKED, "Columns stacked"),
+                        (XL_CHART_TYPE.BAR_STACKED, "Bars across stacked"),
+                        (XL_CHART_TYPE.COLUMN_STACKED_100, "Columns stacked to 100%")):
+        slide = prs.slides.add_slide(prs.slide_layouts[5])
+        slide.shapes.title.text = title
+        data = CategoryChartData()
+        data.categories = ["North", "South", "East"]
+        data.add_series("Visits", (1, 3, 2))
+        data.add_series("Calls", (3, 1, 6))
+        slide.shapes.add_chart(kind, Inches(1), Inches(2), Inches(8), Inches(5), data)
+    fix_core_properties(prs)
+    path = OUT / "bars.pptx"
+    prs.save(str(path))
+    normalize_zip(path)
+    written(path)
+
+
 def undrawn() -> None:
     """
     Pictures and a chart that PPTXjs puts on the slide and that never draw, though nothing
@@ -5246,7 +5276,7 @@ def main() -> int:
                  word_measured_tables, word_tabs_beside_float, word_colours, word_lines,
                  cell_directions, xlsx, sheet_colours, sheet_layout, pptx,
                  without_app_properties, freeforms, straight_lines, wrapping, weights, inherited_bold, line_breaks, slide_numbers, unwrapped,
-                 symbol_bullets, placed_by_design, unsized, unreadable, charted, slices, undrawn, metafiles, word_metafiles, grounds, relatives, texts, images, audio,
+                 symbol_bullets, placed_by_design, unsized, unreadable, charted, slices, bars, undrawn, metafiles, word_metafiles, grounds, relatives, texts, images, audio,
                  photo_formats, zips, prose, workbooks, models, drawings, epubs):
         step()
     total = sum(p.stat().st_size for p in OUT.iterdir() if p.is_file())

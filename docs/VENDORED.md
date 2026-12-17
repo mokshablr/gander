@@ -28,7 +28,7 @@ commit.
 | `purify.min.js` | DOMPurify | 3.4.17 | Apache-2.0 or MPL-2.0 dual | https://github.com/cure53/DOMPurify |
 | `katex/katex.min.js`, `katex/katex.min.css` | KaTeX | 0.19.1 | MIT | https://github.com/KaTeX/KaTeX |
 | `katex/fonts/` (12 of 20 files) | KaTeX fonts | 0.19.1 | SIL OFL 1.1 | https://github.com/KaTeX/katex-fonts |
-| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with nine changes (below) | MIT | https://github.com/meshesha/PPTXjs |
+| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with ten changes (below) | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/divs2slides.js` | divs2slides (PPTXjs) | 1.3.2 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/filereader.js` | FileReader.js (PPTXjs bundle) | 0.99 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/jquery.min.js` | jQuery | 1.11.3 | MIT | https://github.com/jquery/jquery |
@@ -255,9 +255,9 @@ an older engine's parser never reaches `window.onerror`, where its complaint wou
 error card up over the deck. Below 80 the import fails, and the pictures keep their boxes.
 `test_pptx.py` checks both.
 
-## PPTXjs's nine changes
+## PPTXjs's ten changes
 
-`pptx/pptxjs.js` is upstream's 1.21.1 with nine changes, all in `scripts/pptxjs.patch`, which
+`pptx/pptxjs.js` is upstream's 1.21.1 with ten changes, all in `scripts/pptxjs.patch`, which
 `fetch-viewer-libs.sh` applies after each fetch, stopping if upstream's file has moved under
 it. Everything else is still put right from outside, in `pptx.js`, as the package opens.
 
@@ -342,6 +342,15 @@ text and line widths keep their sizes, as in PowerPoint. Upstream also outlined 
 red, a mark from its own testing: a dot in the corner of most slides with a group, and around
 every slide of the deck of #100, whose master groups are resized. The outline is gone.
 `test_pptx.py` checks the fifth slide of `metafiles.pptx`.
+
+The tenth, marked `Gander:`, is in `genChart` and `processSingleMsg`. Upstream read a bar
+chart's series and nothing else of it, so every bar chart was drawn as columns side by side:
+bars running across came out standing up, stacked bars side by side, and each had nv.d3's own
+switch between side by side and stacked over it, which no deck has. The chart's `c:barDir` and
+`c:grouping` now choose nv.d3's chart across or up, stacked or not, and `vwShares` turns each
+value of a chart stacked to 100% into its share of its category. Bars across list their first
+category at the foot, as PowerPoint does, unless the category axis is reversed; within a
+category, nv.d3 still lists the series from the top. `test_pptx.py` checks `bars.pptx`.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's

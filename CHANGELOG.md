@@ -25,6 +25,9 @@
 - Shapes in a group that was moved or resized are drawn where the group puts them, where lines
   in many older decks' designs were left out or out of place. A thin red outline that framed
   slides with grouped shapes is gone.
+- Bar charts in slides are drawn as the deck lays them out: bars running across, stacked, or
+  stacked to 100%. Each was drawn as columns side by side, under a switch between side by side
+  and stacked that no deck has.
 
 ## 2.14 (2026-12-13)
 

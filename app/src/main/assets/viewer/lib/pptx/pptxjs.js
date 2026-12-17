@@ -10440,13 +10440,20 @@
                             }
                         };
                         break;
+                    // Gander: a bar chart keeps its direction and its grouping, which upstream
+                    // left out, so that bars across and stacked bars were drawn as columns side
+                    // by side. The schema's defaults are columns side by side. Bars across list
+                    // their first category at the foot, unless the category axis is reversed.
                     case "c:barChart":
                         chartData = {
                             "type": "createChart",
                             "data": {
                                 "chartID": "chart" + chartID,
                                 "chartType": "barChart",
-                                "chartData": extractChartData(plotArea[key]["c:ser"])
+                                "chartData": extractChartData(plotArea[key]["c:ser"]),
+                                "across": getTextByPathList(plotArea[key], ["c:barDir", "attrs", "val"]) === "bar",
+                                "grouping": getTextByPathList(plotArea[key], ["c:grouping", "attrs", "val"]) || "clustered",
+                                "reversed": getTextByPathList(plotArea, ["c:catAx", "c:scaling", "c:orientation", "attrs", "val"]) === "maxMin"
                             }
                         };
                         break;
@@ -10519,6 +10526,24 @@
 
             chartID++;
             return result;
+        }
+
+        // Gander: a bar chart stacked to 100% draws each value as its share of its category's
+        // total, as PowerPoint does. A category whose values add up to nothing has no bars.
+        function vwShares(series) {
+            var totals = {};
+            series.forEach(function (s) {
+                s.values.forEach(function (p) { totals[p.x] = (totals[p.x] || 0) + p.y; });
+            });
+            return series.map(function (s) {
+                return {
+                    key: s.key,
+                    values: s.values.map(function (p) {
+                        return { x: p.x, y: totals[p.x] === 0 ? 0 : p.y / totals[p.x] };
+                    }),
+                    xlabels: s.xlabels
+                };
+            });
         }
 
         // Gander, #86: what a pie or doughnut's slices are drawn in, from its first series.
@@ -14059,7 +14084,19 @@
                     break;
                 case "barChart":
                     data = chartData;
-                    chart = nv.models.multiBarChart();
+                    // Gander: drawn across or up, side by side, stacked or stacked to 100% as
+                    // the deck says, without nv.d3's switch between side by side and stacked,
+                    // which no deck has. nv.d3 lists bars across from the top, so their
+                    // categories go in backwards for the first to come out at the foot.
+                    if (d.grouping === "percentStacked") data = vwShares(data);
+                    if (d.across && !d.reversed) {
+                        data = data.map(function (s) {
+                            return { key: s.key, values: s.values.slice().reverse(), xlabels: s.xlabels };
+                        });
+                    }
+                    chart = d.across ? nv.models.multiBarHorizontalChart() : nv.models.multiBarChart();
+                    chart.stacked(d.grouping === "stacked" || d.grouping === "percentStacked").showControls(false);
+                    if (d.grouping === "percentStacked") chart.yAxis.tickFormat(d3.format(".0%"));
                     chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
                     break;
                 case "pieChart":

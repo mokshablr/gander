@@ -942,7 +942,61 @@ def test_a_pie_and_a_doughnut_are_drawn_with_their_names_and_colours(viewer, pag
     assert missing(page) == []
 
 
-@pytest.mark.parametrize("name", ["deck.pptx", "charted.pptx", "slices.pptx"])
+# ---------------------------------------------------------------------------
+# Bar charts: see the tenth change in docs/VENDORED.md
+# ---------------------------------------------------------------------------
+
+# Each chart's bars, by series, as [left, top, width, height], its categories in the order they
+# are drawn, from the left or from the top, its value axis's labels, and whether it has nv.d3's
+# switch between side by side and stacked.
+BARS = """
+[...document.querySelectorAll("#result [id^='chart']")].map(chart => ({
+  across: chart.querySelector('.nv-multiBarHorizontalChart') !== null,
+  bars: [...chart.querySelectorAll('.nv-group')].map(g => [...g.querySelectorAll('rect.nv-bar')]
+    .map(r => { const b = r.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round); })),
+  categories: [...chart.querySelectorAll('.nv-x .tick')]
+    .map(t => [t.getBoundingClientRect().top + t.getBoundingClientRect().left, t.textContent])
+    .sort((a, b) => a[0] - b[0]).map(t => t[1]),
+  values: [...chart.querySelectorAll('.nv-y .tick text')].map(t => t.textContent),
+  switch: chart.querySelectorAll('.nv-controlsWrap .nv-series').length,
+}))"""
+
+
+def test_a_bar_chart_is_drawn_across_or_up_and_stacked_as_the_deck_says(viewer, page):
+    """
+    PPTXjs read a bar chart's series and nothing else of it, so bars across, stacked bars and
+    bars stacked to 100% all came out as columns side by side, under nv.d3's switch between
+    side by side and stacked. Each is now drawn as its deck says, without the switch. Bars
+    across list their first category at the foot, as PowerPoint does.
+    """
+    viewer("pptx.html", "bars.pptx")
+    wait_for_deck(page, 4)
+    # nv.d3 eases each bar into place over 500 ms
+    page.wait_for_timeout(1000)
+    across, stacked, across_stacked, shares = page.evaluate(BARS)
+    assert [c["across"] for c in (across, stacked, across_stacked, shares)] == [True, False, True, False]
+    assert [c["switch"] for c in (across, stacked, across_stacked, shares)] == [0, 0, 0, 0]
+    assert across["categories"] == ["East", "South", "North"]
+    assert across_stacked["categories"] == ["East", "South", "North"]
+    assert stacked["categories"] == ["North", "South", "East"]
+
+    # Side by side: each category's two bars lie one beside the other
+    visits, calls = across["bars"]
+    assert all(v[1] != c[1] for v, c in zip(visits, calls))
+    # Stacked: each category's two bars share a line, one running on from the other
+    visits, calls = stacked["bars"]
+    assert all(v[0] == c[0] and abs(v[1] - (c[1] + c[3])) <= 1 for v, c in zip(visits, calls))
+    visits, calls = across_stacked["bars"]
+    assert all(v[1] == c[1] and abs(c[0] - (v[0] + v[2])) <= 1 for v, c in zip(visits, calls))
+    # Stacked to 100%: every category is as tall as the axis's 100%
+    visits, calls = shares["bars"]
+    heights = [v[3] + c[3] for v, c in zip(visits, calls)]
+    assert max(heights) - min(heights) <= 1
+    assert shares["values"][-1] == "100%"
+    assert missing(page) == []
+
+
+@pytest.mark.parametrize("name", ["deck.pptx", "charted.pptx", "slices.pptx", "bars.pptx"])
 def test_a_deck_drawn_whole_has_no_box(viewer, page, name):
     """A box goes only where something is missing: none on a deck whose pictures and chart draw."""
     viewer("pptx.html", name)

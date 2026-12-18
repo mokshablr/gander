@@ -347,10 +347,14 @@ The tenth, marked `Gander:`, is in `genChart` and `processSingleMsg`. Upstream r
 chart's series and nothing else of it, so every bar chart was drawn as columns side by side:
 bars running across came out standing up, stacked bars side by side, and each had nv.d3's own
 switch between side by side and stacked over it, which no deck has. The chart's `c:barDir` and
-`c:grouping` now choose nv.d3's chart across or up, stacked or not, and `vwShares` turns each
-value of a chart stacked to 100% into its share of its category. Bars across list their first
-category at the foot, as PowerPoint does, unless the category axis is reversed; within a
-category, nv.d3 still lists the series from the top. `test_pptx.py` checks `bars.pptx`.
+`c:grouping` now choose nv.d3's chart across or up, stacked or not. `vwWhole` gives every
+series a point for each category, 0 where a cell is empty or `#N/A`, which nv.d3 needs to stack
+them and keeps the categories in order. `vwShares` turns each value of a chart stacked to 100%
+into its share of its category's total of absolute values, so 3 and -1 are 75% and -25%. Bars
+across list their first category at the foot, as PowerPoint does, unless the category axis, or
+the date axis of a deck of dates, is reversed, and their left margin is the widest category
+name where nv.d3 leaves 60 px; within a category, nv.d3 still lists the series from the top.
+`test_pptx.py` checks `bars.pptx`.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's

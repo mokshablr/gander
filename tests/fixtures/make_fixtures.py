@@ -2359,25 +2359,51 @@ def bars() -> None:
     """
     The same two series as a bar chart four ways: bars across side by side, columns stacked,
     bars across stacked, and columns stacked to 100%. PPTXjs drew all four as columns side by
-    side, under a switch between side by side and stacked that no deck has.
+    side, under a switch between side by side and stacked that no deck has. Then four more:
+    bars across stacked with a cell empty and another #N/A, which blanked the whole chart;
+    columns stacked to 100% with a negative value and a category of zeros; bars across with
+    long names, which were cut off at the left; and bars across over dates in reverse order.
     """
+    from datetime import date
     from pptx import Presentation
     from pptx.chart.data import CategoryChartData
     from pptx.enum.chart import XL_CHART_TYPE
     from pptx.util import Inches
 
+    def chart(prs, kind, title, categories, series, reverse=False):
+        slide = prs.slides.add_slide(prs.slide_layouts[5])
+        slide.shapes.title.text = title
+        data = CategoryChartData()
+        data.categories = categories
+        for name, values in series:
+            data.add_series(name, values)
+        shape = slide.shapes.add_chart(kind, Inches(1), Inches(2), Inches(8), Inches(5), data)
+        if reverse:
+            shape.chart.category_axis.reverse_order = True
+        return shape.chart
+
     prs = Presentation()
+    names = ["North", "South", "East"]
     for kind, title in ((XL_CHART_TYPE.BAR_CLUSTERED, "Bars across"),
                         (XL_CHART_TYPE.COLUMN_STACKED, "Columns stacked"),
                         (XL_CHART_TYPE.BAR_STACKED, "Bars across stacked"),
                         (XL_CHART_TYPE.COLUMN_STACKED_100, "Columns stacked to 100%")):
-        slide = prs.slides.add_slide(prs.slide_layouts[5])
-        slide.shapes.title.text = title
-        data = CategoryChartData()
-        data.categories = ["North", "South", "East"]
-        data.add_series("Visits", (1, 3, 2))
-        data.add_series("Calls", (3, 1, 6))
-        slide.shapes.add_chart(kind, Inches(1), Inches(2), Inches(8), Inches(5), data)
+        chart(prs, kind, title, names, (("Visits", (1, 3, 2)), ("Calls", (3, 1, 6))))
+
+    # A cell left empty has no point in the chart, which leaves the first series a point short,
+    # and one that is #N/A has a point with that for its value
+    gaps = chart(prs, XL_CHART_TYPE.BAR_STACKED, "Bars across stacked with gaps", names,
+                 (("Visits", (1, 2, None)), ("Calls", (3, 1, 6))))
+    for pt in gaps._chartSpace.xpath('.//c:ser[2]/c:val//c:pt[@idx="1"]/c:v'):
+        pt.text = "#N/A"
+    chart(prs, XL_CHART_TYPE.COLUMN_STACKED_100, "Columns stacked to 100% with a negative",
+          ["Gain", "Loss", "None"], (("Up", (3, 1, 0)), ("Down", (-1, -3, 0))))
+    chart(prs, XL_CHART_TYPE.BAR_CLUSTERED, "Bars across with long names",
+          ["Research and development", "Sales and marketing", "General and administrative"],
+          (("Budget", (4, 2, 3)), ("Spent", (3, 3, 1))))
+    chart(prs, XL_CHART_TYPE.BAR_CLUSTERED, "Bars across over dates in reverse",
+          [date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1)],
+          (("Visits", (1, 3, 2)), ("Calls", (3, 1, 6))), reverse=True)
     fix_core_properties(prs)
     path = OUT / "bars.pptx"
     prs.save(str(path))

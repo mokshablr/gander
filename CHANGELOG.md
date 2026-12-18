@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- A `.dxf` sent through WhatsApp opens as the drawing, and an `.stl` as the model. WhatsApp can
-  pass one on without the end of its name, and Gander showed the text inside it, or said it could
-  not open it (thanks @raunak-1703).
+- A `.dxf` sent through WhatsApp opens as the drawing. WhatsApp can pass one on without `.dxf` on
+  its name, and Gander showed the text inside it (thanks @raunak-1703). An `.stl` that arrives
+  with neither its name nor its type opens as the model in the same way.
 - **Old PowerPoint files open**: a `.ppt`, `.pps` or `.pot` from PowerPoint 97 to 2003 opens as an
   outline, each slide's title, text and pictures in order with its speaker notes, without the
   slide's layout. A note at the top says so, with Open in another app for an app that draws the

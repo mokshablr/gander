@@ -953,6 +953,17 @@ class ViewerActivityTest {
         }
     }
 
+    /** So does a model, of either kind. */
+    @Test
+    fun anStlThatLostItsNameOpensAsAModel() {
+        for (fixture in listOf("bracket.stl", "bracket-ascii.stl")) {
+            val uri = FixtureProvider.install().add("DOC-20260818-WA0001.", Fixtures.file(fixture))
+            val controller = view(uri, "application/octet-stream")
+            assertWithMessage(fixture).that(controller.pageName()).isEqualTo("model.html")
+            assertWithMessage(fixture).that(controller.underTheName()).isNull()
+        }
+    }
+
     /** One that does not keeps the card, with nothing under its name and no channel. */
     @Test
     fun anUnknownFormatThatIsNotTextKeepsItsCard() {

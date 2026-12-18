@@ -9,7 +9,8 @@ import org.junit.Test
 /** Where a file goes by its first bytes, when its name and type don't settle it. Issue #51. */
 class ReadsAsTextTest {
 
-    private fun unknown(bytes: ByteArray): FileKind = unknownFileOpensAs(ByteArrayInputStream(bytes))
+    private fun unknown(bytes: ByteArray, length: Long = bytes.size.toLong()): FileKind =
+        unknownFileOpensAs(ByteArrayInputStream(bytes), length)
 
     private fun reads(bytes: ByteArray): Boolean = unknown(bytes) == FileKind.TEXT
 
@@ -71,7 +72,7 @@ class ReadsAsTextTest {
             override fun read(): Int = all.read()
             override fun read(b: ByteArray, off: Int, len: Int): Int = all.read(b, off, minOf(len, 7))
         }
-        assertThat(unknownFileOpensAs(trickle)).isEqualTo(FileKind.UNSUPPORTED)
+        assertThat(unknownFileOpensAs(trickle, bytes.size.toLong())).isEqualTo(FileKind.UNSUPPORTED)
     }
 
     /** A DXF is text too, so it has to be known for a drawing first. Discussion #104. */
@@ -99,6 +100,43 @@ class ReadsAsTextTest {
         )
         for (text in texts) {
             assertWithMessage(text).that(unknown(text.toByteArray())).isEqualTo(FileKind.TEXT)
+        }
+    }
+
+    /** Both kinds, and a binary one whose header begins as a text one does, as SolidWorks writes it. */
+    @Test
+    fun anStlIsAModel() {
+        val binary = Fixtures.bytes("bracket.stl")
+        val text = Fixtures.bytes("bracket-ascii.stl")
+        val solid = "solid bracket".toByteArray()
+        assertThat(unknown(binary)).isEqualTo(FileKind.MODEL)
+        assertThat(unknown(solid + binary.drop(solid.size))).isEqualTo(FileKind.MODEL)
+        assertThat(unknown(text)).isEqualTo(FileKind.MODEL)
+        val windows = String(text).replace("\n", "\r\n").uppercase()
+        assertThat(unknown(windows.toByteArray())).isEqualTo(FileKind.MODEL)
+        assertThat(unknown("\uFEFF${String(text)}".toByteArray())).isEqualTo(FileKind.MODEL)
+        // With no name for the solid
+        assertThat(unknown("solid\nfacet normal 0 0 1\n".toByteArray())).isEqualTo(FileKind.MODEL)
+    }
+
+    /** A binary STL is known by its length alone, so one cut short, or of no known length, is not. */
+    @Test
+    fun aFileOfAnotherLengthIsNotABinaryStl() {
+        val binary = Fixtures.bytes("bracket.stl")
+        assertThat(unknown(binary.copyOf(binary.size - 1))).isEqualTo(FileKind.UNSUPPORTED)
+        assertThat(unknown(binary, length = -1)).isEqualTo(FileKind.UNSUPPORTED)
+        assertThat(unknown(ByteArray(84))).isEqualTo(FileKind.UNSUPPORTED)
+        assertThat(unknown(binary.copyOf(83))).isEqualTo(FileKind.UNSUPPORTED)
+    }
+
+    @Test
+    fun wordsThatBeginWithSolidAreText() {
+        val texts = listOf(
+            "solid advice\nfor every day\n", "solid\n", "solidarity\nfacet normal\n",
+            "a solid bracket\nfacet normal 0 0 1\n", "solid facet normal\n",
+        )
+        for (words in texts) {
+            assertWithMessage(words).that(unknown(words.toByteArray())).isEqualTo(FileKind.TEXT)
         }
     }
 

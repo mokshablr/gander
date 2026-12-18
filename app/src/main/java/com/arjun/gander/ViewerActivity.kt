@@ -399,7 +399,7 @@ open class ViewerActivity : AppCompatActivity() {
             show(kind)
         }) { app ->
             runCatching {
-                app.contentResolver.openInputStream(uri)?.use(::unknownFileOpensAs)
+                app.contentResolver.openInputStream(uri)?.use { unknownFileOpensAs(it, documentLength(app, uri)) }
             }.getOrNull() ?: detected
         }
     }

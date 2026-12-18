@@ -1,6 +1,8 @@
 package com.arjun.gander
 
 import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /** How much of a file is read to tell whether it is text, which is what git reads to tell. */
 private const val TEXT_HEAD_BYTES = 8000
@@ -13,14 +15,17 @@ private const val MARK_FE = 0xFE.toByte()
 private val BLANKS = setOf(0x20, 0x09, 0x0A, 0x0D)
 
 /**
- * Where a file goes that neither its name nor its type places, from its first bytes.
+ * Where a file goes that neither its name nor its type places, from its first bytes and its
+ * [length], which is 0 or less when nobody can say.
  *
- * WhatsApp can hand a drawing over with no .dxf on its name, and a DXF is text, so it is looked
- * for first (discussion #104). Anything else that reads as text opens as text (issue #51).
+ * WhatsApp can hand a drawing or a model over with no .dxf or .stl on its name, and both can be
+ * text, so they are looked for first (discussion #104). Anything else that reads as text opens
+ * as text (issue #51).
  */
-internal fun unknownFileOpensAs(stream: InputStream): FileKind {
+internal fun unknownFileOpensAs(stream: InputStream, length: Long): FileKind {
     val head = head(stream)
     return when {
+        isBinaryStl(head, length) || startsAsTextStl(head) -> FileKind.MODEL
         startsAsDxf(head) -> FileKind.DRAWING
         isText(head) -> FileKind.TEXT
         else -> FileKind.UNSUPPORTED
@@ -33,13 +38,36 @@ internal fun unknownFileOpensAs(stream: InputStream): FileKind {
  * drawing page says what to do with one.
  */
 private fun startsAsDxf(head: ByteArray): Boolean {
-    val text = String(head, Charsets.ISO_8859_1).removePrefix("\u00EF\u00BB\u00BF")
+    val text = letters(head)
     if (text.startsWith("AutoCAD Binary DXF")) return true
     // Split as drawing-dxf.js splits it, or a file sent there could get its error instead
     val pairs = text.splitToSequence('\n').map { it.trim() }.chunked(2).dropWhile { it[0] == "999" }
     val (section, name) = pairs.take(2).toList().takeIf { it.size == 2 } ?: return false
     return section == listOf("0", "SECTION") && name[0] == "2"
 }
+
+/** A binary STL's header, its triangle count included, and what each triangle takes. */
+private const val STL_HEADER_BYTES = 84
+private const val STL_TRIANGLE_BYTES = 50L
+
+/**
+ * Whether a file is exactly as long as a binary STL with its count of triangles. Nothing else in
+ * one tells it apart: its header is free text.
+ */
+private fun isBinaryStl(head: ByteArray, length: Long): Boolean {
+    if (head.size < STL_HEADER_BYTES) return false
+    val count = ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN).getInt(STL_HEADER_BYTES - 4).toUInt().toLong()
+    return count > 0 && length == STL_HEADER_BYTES + STL_TRIANGLE_BYTES * count
+}
+
+/** A text STL's name line and its first facet, since plain writing can begin with "solid" too. */
+private val TEXT_STL_START = Regex("""^\s*solid\b[^\r\n]*[\r\n]\s*facet\s+normal\b""", RegexOption.IGNORE_CASE)
+
+private fun startsAsTextStl(head: ByteArray): Boolean = isText(head) && TEXT_STL_START.containsMatchIn(letters(head))
+
+/** The first bytes as letters, past a UTF-8 byte order mark. */
+private fun letters(head: ByteArray): String =
+    String(head, Charsets.ISO_8859_1).removePrefix("\u00EF\u00BB\u00BF")
 
 /**
  * Whether a .dot opens as text rather than in the prose page. Issue #58.

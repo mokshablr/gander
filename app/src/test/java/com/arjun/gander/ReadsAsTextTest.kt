@@ -1,14 +1,17 @@
 package com.arjun.gander
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 import org.junit.Test
 
-/** Whether a file of no known format reads as text, which decides if it opens as text. Issue #51. */
+/** Where a file goes by its first bytes, when its name and type don't settle it. Issue #51. */
 class ReadsAsTextTest {
 
-    private fun reads(bytes: ByteArray): Boolean = readsAsText(ByteArrayInputStream(bytes))
+    private fun unknown(bytes: ByteArray): FileKind = unknownFileOpensAs(ByteArrayInputStream(bytes))
+
+    private fun reads(bytes: ByteArray): Boolean = unknown(bytes) == FileKind.TEXT
 
     @Test
     fun plainLettersAreText() {
@@ -68,7 +71,35 @@ class ReadsAsTextTest {
             override fun read(): Int = all.read()
             override fun read(b: ByteArray, off: Int, len: Int): Int = all.read(b, off, minOf(len, 7))
         }
-        assertThat(readsAsText(trickle)).isFalse()
+        assertThat(unknownFileOpensAs(trickle)).isEqualTo(FileKind.UNSUPPORTED)
+    }
+
+    /** A DXF is text too, so it has to be known for a drawing first. Discussion #104. */
+    @Test
+    fun aDxfIsADrawing() {
+        val start = "  0\nSECTION\n  2\nHEADER\n  9\n\$ACADVER\n  1\nAC1032\n"
+        val drawings = mapOf(
+            "as ezdxf writes it" to start,
+            "with Windows line endings" to start.replace("\n", "\r\n"),
+            "with comments first" to "999\nmade by a laser cutter\n999\nSECTION\n$start",
+            "with no header" to "0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n",
+            "after a byte order mark" to "\uFEFF$start",
+            "binary, which the drawing page has a card for" to "AutoCAD Binary DXF\r\n\u001A\u0000",
+        )
+        for ((how, text) in drawings) {
+            assertWithMessage(how).that(unknown(text.toByteArray())).isEqualTo(FileKind.DRAWING)
+        }
+    }
+
+    @Test
+    fun textThatOnlyLooksLikeTheStartOfADxfIsText() {
+        val texts = listOf(
+            "0\n", "0\nSECTION\n", "0\nSECTION\n3\nHEADER\n", "0\nTABLE\n2\nLAYER\n",
+            "SECTION\n2\nHEADER\n", "999\nonly a comment\n", "1\n2\n3\n4\n",
+        )
+        for (text in texts) {
+            assertWithMessage(text).that(unknown(text.toByteArray())).isEqualTo(FileKind.TEXT)
+        }
     }
 
     private fun dotIsText(bytes: ByteArray): Boolean = dotOpensAsText(ByteArrayInputStream(bytes))

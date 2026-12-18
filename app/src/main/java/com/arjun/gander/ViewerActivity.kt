@@ -62,7 +62,6 @@ import androidx.webkit.WebViewFeature
 import com.arjun.gander.FileKind.Companion.detect
 import com.google.android.material.appbar.MaterialToolbar
 import java.io.File
-import java.io.InputStream
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
@@ -393,11 +392,15 @@ open class ViewerActivity : AppCompatActivity() {
             }
         }
         if (detected != FileKind.UNSUPPORTED) return show(detected)
-        // A file of no known format that reads as text opens as text, with no card to tap
-        // through, and the line under its name says so. Issue #51.
-        whetherText(uri) { text ->
-            if (text) toolbar.subtitle = getString(R.string.unknown_shown_as_text)
-            show(if (text) FileKind.TEXT else detected)
+        // What neither the name nor the type places goes by its first bytes. One opened as text
+        // has a line under its name saying so. One that can't be read gets the card.
+        offMain({ kind: FileKind ->
+            if (kind == FileKind.TEXT) toolbar.subtitle = getString(R.string.unknown_shown_as_text)
+            show(kind)
+        }) { app ->
+            runCatching {
+                app.contentResolver.openInputStream(uri)?.use(::unknownFileOpensAs)
+            }.getOrNull() ?: detected
         }
     }
 
@@ -481,20 +484,6 @@ open class ViewerActivity : AppCompatActivity() {
             recreate()
             true
         }
-    }
-
-    /**
-     * Tells [then] whether the file reads as text, which [test] decides from its first bytes.
-     * Those are read off the main thread, as a picture's are, since a provider can be slow to
-     * hand over even those. One that cannot be read is not text, and gets the page or card it
-     * always had.
-     */
-    private fun whetherText(
-        uri: Uri,
-        test: (InputStream) -> Boolean = ::readsAsText,
-        then: (Boolean) -> Unit,
-    ) = offMain(then) { app ->
-        runCatching { app.contentResolver.openInputStream(uri)?.use(test) }.getOrNull() == true
     }
 
     /**

@@ -13,13 +13,33 @@ private const val MARK_FE = 0xFE.toByte()
 private val BLANKS = setOf(0x20, 0x09, 0x0A, 0x0D)
 
 /**
- * Whether a file of no known format reads as text, from its first bytes. Issue #51.
+ * Where a file goes that neither its name nor its type places, from its first bytes.
  *
- * Text has no zero byte in it and nearly everything else has one early, which is how git and
- * most editors tell the two apart. UTF-16 is half zeros and still text, so a file that opens
- * with its byte order mark counts, since the text page reads those.
+ * WhatsApp can hand a drawing over with no .dxf on its name, and a DXF is text, so it is looked
+ * for first (discussion #104). Anything else that reads as text opens as text (issue #51).
  */
-internal fun readsAsText(stream: InputStream): Boolean = isText(head(stream))
+internal fun unknownFileOpensAs(stream: InputStream): FileKind {
+    val head = head(stream)
+    return when {
+        startsAsDxf(head) -> FileKind.DRAWING
+        isText(head) -> FileKind.TEXT
+        else -> FileKind.UNSUPPORTED
+    }
+}
+
+/**
+ * Whether a file starts as a DXF does: pairs of lines, a code and its value, the first of them
+ * opening a section once any comments, code 999, are past. A binary DXF counts too, since the
+ * drawing page says what to do with one.
+ */
+private fun startsAsDxf(head: ByteArray): Boolean {
+    val text = String(head, Charsets.ISO_8859_1).removePrefix("\u00EF\u00BB\u00BF")
+    if (text.startsWith("AutoCAD Binary DXF")) return true
+    // Split as drawing-dxf.js splits it, or a file sent there could get its error instead
+    val pairs = text.splitToSequence('\n').map { it.trim() }.chunked(2).dropWhile { it[0] == "999" }
+    val (section, name) = pairs.take(2).toList().takeIf { it.size == 2 } ?: return false
+    return section == listOf("0", "SECTION") && name[0] == "2"
+}
 
 /**
  * Whether a .dot opens as text rather than in the prose page. Issue #58.
@@ -74,6 +94,11 @@ private fun head(stream: InputStream): ByteArray {
     return head.copyOf(filled)
 }
 
+/**
+ * Text has no zero byte in it and nearly everything else has one early, which is how git and
+ * most editors tell the two apart. UTF-16 is half zeros and still text, so a file that opens
+ * with its byte order mark counts, since the text page reads those.
+ */
 private fun isText(head: ByteArray): Boolean {
     val utf16 = head.size >= 2 &&
         ((head[0] == MARK_FF && head[1] == MARK_FE) || (head[0] == MARK_FE && head[1] == MARK_FF))

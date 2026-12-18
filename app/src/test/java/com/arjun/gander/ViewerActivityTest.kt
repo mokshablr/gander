@@ -937,6 +937,22 @@ class ViewerActivityTest {
         assertThat(controller.channels()).isEqualTo(open("plain.txt").channels())
     }
 
+    /**
+     * WhatsApp hands a drawing over as a generic binary with no .dxf on its name. It opens as the
+     * drawing, with nothing under its name. Discussion #104.
+     */
+    @Test
+    fun aDxfThatLostItsNameOpensAsADrawing() {
+        val dxf = File(context.cacheDir, "lost-name").apply {
+            writeText("  0\nSECTION\n  2\nENTITIES\n  0\nENDSEC\n  0\nEOF\n")
+        }
+        for (name in listOf("DOC-20260818-WA0001.", "DOC-20260818-WA0001", "DOC-20260818-WA0001.bin")) {
+            val controller = view(FixtureProvider.install().add(name, dxf), "application/octet-stream")
+            assertWithMessage(name).that(controller.pageName()).isEqualTo("drawing.html")
+            assertWithMessage(name).that(controller.underTheName()).isNull()
+        }
+    }
+
     /** One that does not keeps the card, with nothing under its name and no channel. */
     @Test
     fun anUnknownFormatThatIsNotTextKeepsItsCard() {

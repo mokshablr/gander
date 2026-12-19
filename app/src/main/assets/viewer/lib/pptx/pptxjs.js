@@ -10440,13 +10440,22 @@
                             }
                         };
                         break;
+                    // Gander: a bar chart keeps its direction and its grouping, which upstream
+                    // left out, so that bars across and stacked bars were drawn as columns side
+                    // by side. The schema's defaults are columns side by side. Bars across list
+                    // their first category at the foot, unless the category axis, or the date
+                    // axis of a deck of dates, is reversed.
                     case "c:barChart":
                         chartData = {
                             "type": "createChart",
                             "data": {
                                 "chartID": "chart" + chartID,
                                 "chartType": "barChart",
-                                "chartData": extractChartData(plotArea[key]["c:ser"])
+                                "chartData": extractChartData(plotArea[key]["c:ser"]),
+                                "across": getTextByPathList(plotArea[key], ["c:barDir", "attrs", "val"]) === "bar",
+                                "grouping": getTextByPathList(plotArea[key], ["c:grouping", "attrs", "val"]) || "clustered",
+                                "reversed": [getTextByPathList(plotArea, ["c:catAx", "c:scaling", "c:orientation", "attrs", "val"]),
+                                    getTextByPathList(plotArea, ["c:dateAx", "c:scaling", "c:orientation", "attrs", "val"])].indexOf("maxMin") >= 0
                             }
                         };
                         break;
@@ -10519,6 +10528,45 @@
 
             chartID++;
             return result;
+        }
+
+        // Gander: a bar chart gives every series a point for each category, 0 where a cell is
+        // empty or #N/A, which nv.d3 needs to stack the series, and in the categories' order.
+        function vwWhole(series) {
+            var seen = {};
+            series.forEach(function (s) {
+                Object.keys(s.xlabels).forEach(function (x) { seen[x] = true; });
+                s.values.forEach(function (p) { seen[p.x] = true; });
+            });
+            var categories = Object.keys(seen).sort(function (a, b) { return a - b; });
+            return series.map(function (s) {
+                var cells = {};
+                s.values.forEach(function (p) { cells[p.x] = p.y; });
+                return {
+                    key: s.key,
+                    values: categories.map(function (x) { return { x: x, y: cells[x] || 0 }; }),
+                    xlabels: s.xlabels
+                };
+            });
+        }
+
+        // Gander: a bar chart stacked to 100% draws each value as its share of its category's
+        // total of absolute values, as PowerPoint does, so 3 and -1 are 75% and -25%. A
+        // category whose values add up to nothing has no bars.
+        function vwShares(series) {
+            var totals = {};
+            series.forEach(function (s) {
+                s.values.forEach(function (p) { totals[p.x] = (totals[p.x] || 0) + Math.abs(p.y); });
+            });
+            return series.map(function (s) {
+                return {
+                    key: s.key,
+                    values: s.values.map(function (p) {
+                        return { x: p.x, y: totals[p.x] === 0 ? 0 : p.y / totals[p.x] };
+                    }),
+                    xlabels: s.xlabels
+                };
+            });
         }
 
         // Gander, #86: what a pie or doughnut's slices are drawn in, from its first series.
@@ -14058,9 +14106,43 @@
                     chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
                     break;
                 case "barChart":
-                    data = chartData;
-                    chart = nv.models.multiBarChart();
+                    // Gander: drawn across or up, side by side, stacked or stacked to 100% as
+                    // the deck says, without nv.d3's switch between side by side and stacked,
+                    // which no deck has. nv.d3 lists bars across from the top, so their
+                    // categories go in backwards for the first to come out at the foot.
+                    data = vwWhole(chartData);
+                    if (d.grouping === "percentStacked") data = vwShares(data);
+                    if (d.across && !d.reversed) {
+                        data = data.map(function (s) {
+                            return { key: s.key, values: s.values.slice().reverse(), xlabels: s.xlabels };
+                        });
+                    }
+                    chart = d.across ? nv.models.multiBarHorizontalChart() : nv.models.multiBarChart();
+                    chart.stacked(d.grouping === "stacked" || d.grouping === "percentStacked").showControls(false);
+                    if (d.grouping === "percentStacked") chart.yAxis.tickFormat(d3.format(".0%"));
                     chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
+                    // nv.d3 leaves 60 px at the left of bars across for their names, which
+                    // a long one runs out of, so the margin is the widest name, in nv.d3's font,
+                    // but no more than half the chart. A name too long for the room left is cut
+                    // short with an ellipsis, so a narrow chart keeps its bars.
+                    if (d.across) {
+                        var ruler = document.createElement("canvas").getContext("2d");
+                        ruler.font = "400 12px Arial";
+                        var widest = Math.max.apply(null, data[0].values.map(function (p) {
+                            return ruler.measureText(chartData[0].xlabels[p.x] || p.x).width;
+                        }));
+                        var leftMargin = Math.min(Math.max(60, Math.ceil(widest) + 20), Math.floor($("#" + chartID).width() / 2));
+                        var fitName = function (name) {
+                            var text = String(name);
+                            if (ruler.measureText(text).width <= leftMargin - 20) return text;
+                            while (text.length > 1 && ruler.measureText(text + "\u2026").width > leftMargin - 20) {
+                                text = text.slice(0, -1);
+                            }
+                            return text + "\u2026";
+                        };
+                        chart.margin({ left: leftMargin });
+                        chart.xAxis.tickFormat(function (d) { return fitName(chartData[0].xlabels[d] || d); });
+                    }
                     break;
                 case "pieChart":
                 case "pie3DChart":

@@ -28,6 +28,12 @@
 - Shapes in a group that was moved or resized are drawn where the group puts them, where lines
   in many older decks' designs were left out or out of place. A thin red outline that framed
   slides with grouped shapes is gone.
+- Bar charts in slides are drawn as the deck lays them out: bars running across, stacked, or
+  stacked to 100%. Each was drawn as columns side by side, under a switch between side by side
+  and stacked that no deck has. A stacked chart with an empty or #N/A cell keeps its categories
+  in order, a chart stacked to 100% divides by the absolute values, and long names and dates in
+  reverse on bars running across are drawn whole and in order, and a long name in a narrow
+  chart is cut short with an ellipsis, so its bars are still drawn.
 
 ## 2.14 (2026-12-13)
 

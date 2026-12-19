@@ -1,5 +1,5 @@
 diff --git a/app/src/main/assets/viewer/lib/pptx/pptxjs.js b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-index e17e480..08f7bb4 100644
+index e17e480..38351a7 100644
 --- a/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 +++ b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 @@ -781,6 +781,11 @@
@@ -458,7 +458,7 @@ index e17e480..08f7bb4 100644
              }
          }
  
-@@ -13803,16 +14106,54 @@
+@@ -13803,16 +14106,66 @@
                      chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
                      break;
                  case "barChart":
@@ -480,14 +480,26 @@ index e17e480..08f7bb4 100644
 +                    if (d.grouping === "percentStacked") chart.yAxis.tickFormat(d3.format(".0%"));
                      chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
 +                    // nv.d3 leaves 60 px at the left of bars across for their names, which
-+                    // a long one runs out of, so the margin is the widest name, in nv.d3's font.
++                    // a long one runs out of, so the margin is the widest name, in nv.d3's font,
++                    // but no more than half the chart. A name too long for the room left is cut
++                    // short with an ellipsis, so a narrow chart keeps its bars.
 +                    if (d.across) {
 +                        var ruler = document.createElement("canvas").getContext("2d");
 +                        ruler.font = "400 12px Arial";
 +                        var widest = Math.max.apply(null, data[0].values.map(function (p) {
 +                            return ruler.measureText(chartData[0].xlabels[p.x] || p.x).width;
 +                        }));
-+                        chart.margin({ left: Math.max(60, Math.ceil(widest) + 20) });
++                        var leftMargin = Math.min(Math.max(60, Math.ceil(widest) + 20), Math.floor($("#" + chartID).width() / 2));
++                        var fitName = function (name) {
++                            var text = String(name);
++                            if (ruler.measureText(text).width <= leftMargin - 20) return text;
++                            while (text.length > 1 && ruler.measureText(text + "\u2026").width > leftMargin - 20) {
++                                text = text.slice(0, -1);
++                            }
++                            return text + "\u2026";
++                        };
++                        chart.margin({ left: leftMargin });
++                        chart.xAxis.tickFormat(function (d) { return fitName(chartData[0].xlabels[d] || d); });
 +                    }
                      break;
                  case "pieChart":
@@ -515,7 +527,7 @@ index e17e480..08f7bb4 100644
                      break;
                  case "areaChart":
                      data = chartData;
-@@ -14019,40 +14360,16 @@
+@@ -14019,40 +14372,16 @@
              }
              return aNum;
          }
@@ -552,14 +564,13 @@ index e17e480..08f7bb4 100644
 -                b = (chunk & 1008) >> 4;
 -                c = (chunk & 15) << 2;
 -                base64 += encodings[a] + encodings[b] + encodings[c] + '=';
--            }
--
--            return base64;
 +            var binary = [];
 +            // In 32 KB pieces, because apply passes each byte as an argument and engines cap how many.
 +            for (var i = 0; i < bytes.length; i += 0x8000) {
 +                binary.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)));
-+            }
+             }
+-
+-            return base64;
 +            return btoa(binary.join(""));
          }
  

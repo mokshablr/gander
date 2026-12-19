@@ -963,6 +963,8 @@ BARS = """
   labels: [...chart.querySelectorAll('.nv-y text')].map(t => [t.textContent, t.getBoundingClientRect().top]),
   names: Math.max(...[...chart.querySelectorAll('.nv-x .tick text')].map(t => t.getBoundingClientRect().width)),
   plot: chart.querySelector('.nv-barsWrap').getBoundingClientRect().left - chart.getBoundingClientRect().left,
+  left: chart.getBoundingClientRect().left,
+  width: chart.getBoundingClientRect().width,
   names_left: Math.min(...[...chart.querySelectorAll('.nv-x .tick text')].map(t => t.getBoundingClientRect().left))
     - chart.getBoundingClientRect().left,
   switch: chart.querySelectorAll('.nv-controlsWrap .nv-series').length,
@@ -977,7 +979,7 @@ def test_a_bar_chart_is_drawn_across_or_up_and_stacked_as_the_deck_says(viewer, 
     across list their first category at the foot, as PowerPoint does.
     """
     viewer("pptx.html", "bars.pptx")
-    wait_for_deck(page, 8)
+    wait_for_deck(page, 9)
     # nv.d3 eases each bar into place over 500 ms
     page.wait_for_timeout(1000)
     across, stacked, across_stacked, shares = page.evaluate(BARS)[:4]
@@ -1012,28 +1014,28 @@ def category_bars(chart):
 
 def test_a_stacked_chart_with_an_empty_cell_or_an_na_is_drawn_whole(viewer, page):
     """
-    A cell left empty has no point in the chart's series, so its series came out shorter than
-    the others, and nv.d3 could not stack them: the whole chart was left out. Every series has
-    a point for each category, 0 where a cell is empty or #N/A, and the categories stay in order.
+    A cell left empty has no point in a series, so a later series came out shorter than the
+    others, and nv.d3 could not stack them: the whole chart was left out. Every series has a
+    point for each category, 0 where a cell is empty or #N/A, and the categories stay in order.
     """
     viewer("pptx.html", "bars.pptx")
-    wait_for_deck(page, 8)
+    wait_for_deck(page, 9)
     page.wait_for_timeout(1000)
     gaps = page.evaluate(BARS)[4]
     assert gaps["across"] and gaps["categories"] == ["East", "South", "North"]
-    # Visits are 1, 2 and empty; Calls are 3, #N/A and 6, for North, South and East
+    # Visits are 1, 2 and 3; Calls are 3, empty and #N/A, for North, South and East
     east, south, north = category_bars(gaps)
-    assert [bar[0] > 0 for bar in east] == [False, True]
+    assert [bar[0] > 0 for bar in east] == [True, False]
     assert [bar[0] > 0 for bar in south] == [True, False]
     assert [bar[0] > 0 for bar in north] == [True, True]
-    assert east[1][0] > north[0][0] + north[1][0] > 0
+    assert east[0][0] > south[0][0] > north[0][0] > 0
     assert missing(page) == []
 
 
 def test_a_chart_stacked_to_100_divides_by_the_absolute_values(viewer, page):
     """3 and -1 are 75% and -25% of a category, not 150% and -50% of the 2 they add up to."""
     viewer("pptx.html", "bars.pptx")
-    wait_for_deck(page, 8)
+    wait_for_deck(page, 9)
     page.wait_for_timeout(1000)
     negative = page.evaluate(BARS)[5]
     up, down = negative["bars"]
@@ -1051,7 +1053,7 @@ def test_a_chart_stacked_to_100_divides_by_the_absolute_values(viewer, page):
 def test_bars_across_leave_room_for_long_names(viewer, page):
     """The names of bars across came out cut off at the left: "Research and development" was "velopment"."""
     viewer("pptx.html", "bars.pptx")
-    wait_for_deck(page, 8)
+    wait_for_deck(page, 9)
     page.wait_for_timeout(1000)
     long = page.evaluate(BARS)[6]
     assert long["names"] > 120
@@ -1060,10 +1062,32 @@ def test_bars_across_leave_room_for_long_names(viewer, page):
     assert missing(page) == []
 
 
+def test_a_narrow_chart_with_a_long_name_keeps_its_bars_and_cuts_the_name_short(viewer, page):
+    """
+    A name of 79 characters took all of a chart 4 inches wide, and no bar was drawn. The margin
+    now stops at half the chart's width, and a name too long for the room left ends in an ellipsis.
+    """
+    viewer("pptx.html", "bars.pptx")
+    wait_for_deck(page, 9)
+    page.wait_for_timeout(1000)
+    narrow = page.evaluate(BARS)[8]
+    assert narrow["across"]
+    drawn = [bar for series in narrow["bars"] for bar in series]
+    assert len(drawn) == 4 and all(bar[2] > 0 and bar[3] > 0 for bar in drawn)
+    # Every bar lies inside the chart, which the margin would push them out of
+    assert all(narrow["left"] <= bar[0] and bar[0] + bar[2] <= narrow["left"] + narrow["width"] + 1
+               for bar in drawn)
+    assert narrow["plot"] <= narrow["width"] / 2 + 1
+    names = [name for name in narrow["categories"] if name != "Sales"]
+    assert len(names) == 1 and names[0].endswith("\u2026") and len(names[0]) < 79
+    assert narrow["names_left"] >= 0 and narrow["names"] <= narrow["plot"]
+    assert missing(page) == []
+
+
 def test_bars_across_over_dates_in_reverse_list_the_first_date_at_the_top(viewer, page):
     """A reversed date axis is c:dateAx, where a reversed category axis is c:catAx."""
     viewer("pptx.html", "bars.pptx")
-    wait_for_deck(page, 8)
+    wait_for_deck(page, 9)
     page.wait_for_timeout(1000)
     reverse = page.evaluate(BARS)[7]
     assert reverse["across"]

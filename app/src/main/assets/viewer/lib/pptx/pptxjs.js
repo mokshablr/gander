@@ -14122,14 +14122,26 @@
                     if (d.grouping === "percentStacked") chart.yAxis.tickFormat(d3.format(".0%"));
                     chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
                     // nv.d3 leaves 60 px at the left of bars across for their names, which
-                    // a long one runs out of, so the margin is the widest name, in nv.d3's font.
+                    // a long one runs out of, so the margin is the widest name, in nv.d3's font,
+                    // but no more than half the chart. A name too long for the room left is cut
+                    // short with an ellipsis, so a narrow chart keeps its bars.
                     if (d.across) {
                         var ruler = document.createElement("canvas").getContext("2d");
                         ruler.font = "400 12px Arial";
                         var widest = Math.max.apply(null, data[0].values.map(function (p) {
                             return ruler.measureText(chartData[0].xlabels[p.x] || p.x).width;
                         }));
-                        chart.margin({ left: Math.max(60, Math.ceil(widest) + 20) });
+                        var leftMargin = Math.min(Math.max(60, Math.ceil(widest) + 20), Math.floor($("#" + chartID).width() / 2));
+                        var fitName = function (name) {
+                            var text = String(name);
+                            if (ruler.measureText(text).width <= leftMargin - 20) return text;
+                            while (text.length > 1 && ruler.measureText(text + "\u2026").width > leftMargin - 20) {
+                                text = text.slice(0, -1);
+                            }
+                            return text + "\u2026";
+                        };
+                        chart.margin({ left: leftMargin });
+                        chart.xAxis.tickFormat(function (d) { return fitName(chartData[0].xlabels[d] || d); });
                     }
                     break;
                 case "pieChart":

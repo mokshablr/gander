@@ -29,7 +29,8 @@
   stacked to 100%. Each was drawn as columns side by side, under a switch between side by side
   and stacked that no deck has. A stacked chart with an empty or #N/A cell keeps its categories
   in order, a chart stacked to 100% divides by the absolute values, and long names and dates in
-  reverse on bars running across are drawn whole and in order.
+  reverse on bars running across are drawn whole and in order, and a long name in a narrow
+  chart is cut short with an ellipsis, so its bars are still drawn.
 
 ## 2.14 (2026-12-13)
 

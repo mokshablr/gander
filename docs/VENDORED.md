@@ -353,7 +353,9 @@ them and keeps the categories in order. `vwShares` turns each value of a chart s
 into its share of its category's total of absolute values, so 3 and -1 are 75% and -25%. Bars
 across list their first category at the foot, as PowerPoint does, unless the category axis, or
 the date axis of a deck of dates, is reversed, and their left margin is the widest category
-name where nv.d3 leaves 60 px; within a category, nv.d3 still lists the series from the top.
+name where nv.d3 leaves 60 px, but no more than half the chart; a name still too long for the room
+left is cut short with an ellipsis, so a narrow chart keeps its bars. Within a category, nv.d3
+still lists the series from the top.
 `test_pptx.py` checks `bars.pptx`.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its

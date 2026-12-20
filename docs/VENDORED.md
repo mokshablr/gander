@@ -280,9 +280,9 @@ photos under a small JavaScript heap.
 
 The third, marked `Gander, #86`, is in how pies are drawn. Upstream drew no doughnut chart, and
 named a pie's slices by their numbers in nv.d3's own colours. A doughnut now goes to nv.d3's
-pie with its hole, and both are named by their categories, with the XML's entities turned back
-into text. `vwSlices` gives each slice the fill the deck gives it, else the theme's accents in
-turn as Office does, and the labels the chart asks for: percentages, values, names or none.
+pie with its hole, and both are named by their categories. `vwSlices` gives each slice the
+fill the deck gives it, else the theme's accents in turn as Office does, and the labels the
+chart asks for: percentages, values, names or none.
 `test_pptx.py` checks names, fills, holes and labels on `slices.pptx`.
 
 The fourth, marked `Gander:`, is in `genTextBody`. PPTXjs gathers a paragraph's runs and then
@@ -355,8 +355,9 @@ across list their first category at the foot, as PowerPoint does, unless the cat
 the date axis of a deck of dates, is reversed, and their left margin is the widest category
 name where nv.d3 leaves 60 px, but no more than half the chart; a name still too long for the room
 left is cut short with an ellipsis, so a narrow chart keeps its bars. Within a category, nv.d3
-still lists the series from the top.
-`test_pptx.py` checks `bars.pptx`.
+still lists the series from the top. `vwChartName`, in `extractChartData`, turns the XML's
+entities back into text in the categories and series of every chart, the third change's pies
+among them. `test_pptx.py` checks `bars.pptx`.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's

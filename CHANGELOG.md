@@ -32,6 +32,8 @@
   stacked to 100% (#106, thanks @PohpeDJH). Each was drawn as columns side by side, under a
   switch between side by side and stacked that no deck has. A bar chart with an empty cell keeps
   its categories in order.
+- A name with an ampersand in a slide's chart, such as "R&D", is drawn as it is, where it read
+  `R&amp;D`.
 
 ## 2.14 (2026-12-13)
 

@@ -968,6 +968,7 @@ BARS = """
   names_left: Math.min(...[...chart.querySelectorAll('.nv-x .tick text')].map(t => t.getBoundingClientRect().left))
     - chart.getBoundingClientRect().left,
   switch: chart.querySelectorAll('.nv-controlsWrap .nv-series').length,
+  legend: [...chart.querySelectorAll('.nv-legend-text')].map(t => t.textContent),
 }))"""
 
 
@@ -1059,6 +1060,17 @@ def test_bars_across_leave_room_for_long_names(viewer, page):
     assert long["names"] > 120
     assert long["names_left"] >= 0
     assert long["plot"] >= long["names"]
+    assert missing(page) == []
+
+
+def test_an_ampersand_in_a_bar_charts_names_is_drawn_as_one(viewer, page):
+    """The XML's own spelling was drawn: "Research & development" was "Research &amp; development"."""
+    viewer("pptx.html", "bars.pptx")
+    wait_for_deck(page, 9)
+    page.wait_for_timeout(1000)
+    long = page.evaluate(BARS)[6]
+    assert long["categories"] == ["General and administrative", "Sales and marketing", "Research & development"]
+    assert long["legend"] == ["Budget", "Spent & owed"]
     assert missing(page) == []
 
 

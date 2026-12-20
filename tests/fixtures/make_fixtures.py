@@ -2362,7 +2362,8 @@ def bars() -> None:
     side, under a switch between side by side and stacked that no deck has. Then four more:
     bars across stacked with a cell empty and another #N/A, which blanked the whole chart;
     columns stacked to 100% with a negative value and a category of zeros; bars across with
-    long names, which were cut off at the left; bars across over dates in reverse order; and
+    long names, one with an ampersand, which were cut off at the left; bars across over dates in
+    reverse order; and
     bars across in a narrow chart with a name of 79 characters, which took the whole chart.
     """
     from datetime import date
@@ -2400,8 +2401,8 @@ def bars() -> None:
     chart(prs, XL_CHART_TYPE.COLUMN_STACKED_100, "Columns stacked to 100% with a negative",
           ["Gain", "Loss", "None"], (("Up", (3, 1, 0)), ("Down", (-1, -3, 0))))
     chart(prs, XL_CHART_TYPE.BAR_CLUSTERED, "Bars across with long names",
-          ["Research and development", "Sales and marketing", "General and administrative"],
-          (("Budget", (4, 2, 3)), ("Spent", (3, 3, 1))))
+          ["Research & development", "Sales and marketing", "General and administrative"],
+          (("Budget", (4, 2, 3)), ("Spent & owed", (3, 3, 1))))
     chart(prs, XL_CHART_TYPE.BAR_CLUSTERED, "Bars across over dates in reverse",
           [date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1)],
           (("Visits", (1, 3, 2)), ("Calls", (3, 1, 6))), reverse=True)

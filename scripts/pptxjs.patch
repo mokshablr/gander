@@ -1,5 +1,5 @@
 diff --git a/app/src/main/assets/viewer/lib/pptx/pptxjs.js b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-index e17e480..38351a7 100644
+index e17e480..67a836e 100644
 --- a/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 +++ b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 @@ -781,6 +781,11 @@
@@ -411,7 +411,42 @@ index e17e480..38351a7 100644
          }
  
          function getFontColorPr(node, pNode, lstStyle, pFontStyle, lvl, idx, type, warpObj) {
-@@ -13748,12 +14026,29 @@
+@@ -13189,6 +13467,12 @@
+             return color;
+         }
+ 
++        // Gander: a chart's names come as the XML spells them, so "&amp;" is turned back into "&".
++        function vwChartName(name) {
++            if (typeof name !== "string" || name.indexOf("&") === -1) return name;
++            return new DOMParser().parseFromString("<a>" + name + "</a>", "text/html").body.textContent;
++        }
++
+         function extractChartData(serNode) {
+ 
+             var dataMat = new Array();
+@@ -13213,18 +13497,18 @@
+             } else {
+                 eachElement(serNode, function (innerNode, index) {
+                     var dataRow = new Array();
+-                    var colName = getTextByPathList(innerNode, ["c:tx", "c:strRef", "c:strCache", "c:pt", "c:v"]) || index;
++                    var colName = vwChartName(getTextByPathList(innerNode, ["c:tx", "c:strRef", "c:strCache", "c:pt", "c:v"])) || index;
+ 
+                     // Category (string or number)
+                     var rowNames = {};
+                     if (getTextByPathList(innerNode, ["c:cat", "c:strRef", "c:strCache", "c:pt"]) !== undefined) {
+                         eachElement(innerNode["c:cat"]["c:strRef"]["c:strCache"]["c:pt"], function (innerNode, index) {
+-                            rowNames[innerNode["attrs"]["idx"]] = innerNode["c:v"];
++                            rowNames[innerNode["attrs"]["idx"]] = vwChartName(innerNode["c:v"]);
+                             return "";
+                         });
+                     } else if (getTextByPathList(innerNode, ["c:cat", "c:numRef", "c:numCache", "c:pt"]) !== undefined) {
+                         eachElement(innerNode["c:cat"]["c:numRef"]["c:numCache"]["c:pt"], function (innerNode, index) {
+-                            rowNames[innerNode["attrs"]["idx"]] = innerNode["c:v"];
++                            rowNames[innerNode["attrs"]["idx"]] = vwChartName(innerNode["c:v"]);
+                             return "";
+                         });
+                     }
+@@ -13748,12 +14032,29 @@
  
                  ptrn += fillterNode;
              }
@@ -442,7 +477,7 @@ index e17e480..38351a7 100644
              }
              ptrn += '</pattern>';
  
-@@ -13782,7 +14077,15 @@
+@@ -13782,7 +14083,15 @@
  
          function processMsgQueue(queue) {
              for (var i = 0; i < queue.length; i++) {
@@ -458,7 +493,7 @@ index e17e480..38351a7 100644
              }
          }
  
-@@ -13803,16 +14106,66 @@
+@@ -13803,16 +14112,62 @@
                      chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
                      break;
                  case "barChart":
@@ -511,12 +546,8 @@ index e17e480..38351a7 100644
                      chart = nv.models.pieChart();
 +                    // Gander, #86: each slice is named by its category, where it was its
 +                    // number, and drawn in the deck's colours with the labels it asks for.
-+                    // The names come as the XML has them, so "&amp;" is turned back into "&".
 +                    var names = chartData.length > 0 ? chartData[0].xlabels : {};
-+                    chart.x(function (p) {
-+                        return names[p.x] === undefined ? p.x
-+                            : new DOMParser().parseFromString("<a>" + names[p.x] + "</a>", "text/html").body.textContent;
-+                    });
++                    chart.x(function (p) { return names[p.x] === undefined ? p.x : names[p.x]; });
 +                    if (d.slices) {
 +                        var colors = d.slices.colors;
 +                        if (colors.length > 0 && colors.every(Boolean)) chart.color(colors);
@@ -527,7 +558,7 @@ index e17e480..38351a7 100644
                      break;
                  case "areaChart":
                      data = chartData;
-@@ -14019,40 +14372,16 @@
+@@ -14019,40 +14374,16 @@
              }
              return aNum;
          }
@@ -564,13 +595,14 @@ index e17e480..38351a7 100644
 -                b = (chunk & 1008) >> 4;
 -                c = (chunk & 15) << 2;
 -                base64 += encodings[a] + encodings[b] + encodings[c] + '=';
+-            }
+-
+-            return base64;
 +            var binary = [];
 +            // In 32 KB pieces, because apply passes each byte as an argument and engines cap how many.
 +            for (var i = 0; i < bytes.length; i += 0x8000) {
 +                binary.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)));
-             }
--
--            return base64;
++            }
 +            return btoa(binary.join(""));
          }
  

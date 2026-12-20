@@ -13467,6 +13467,12 @@
             return color;
         }
 
+        // Gander: a chart's names come as the XML spells them, so "&amp;" is turned back into "&".
+        function vwChartName(name) {
+            if (typeof name !== "string" || name.indexOf("&") === -1) return name;
+            return new DOMParser().parseFromString("<a>" + name + "</a>", "text/html").body.textContent;
+        }
+
         function extractChartData(serNode) {
 
             var dataMat = new Array();
@@ -13491,18 +13497,18 @@
             } else {
                 eachElement(serNode, function (innerNode, index) {
                     var dataRow = new Array();
-                    var colName = getTextByPathList(innerNode, ["c:tx", "c:strRef", "c:strCache", "c:pt", "c:v"]) || index;
+                    var colName = vwChartName(getTextByPathList(innerNode, ["c:tx", "c:strRef", "c:strCache", "c:pt", "c:v"])) || index;
 
                     // Category (string or number)
                     var rowNames = {};
                     if (getTextByPathList(innerNode, ["c:cat", "c:strRef", "c:strCache", "c:pt"]) !== undefined) {
                         eachElement(innerNode["c:cat"]["c:strRef"]["c:strCache"]["c:pt"], function (innerNode, index) {
-                            rowNames[innerNode["attrs"]["idx"]] = innerNode["c:v"];
+                            rowNames[innerNode["attrs"]["idx"]] = vwChartName(innerNode["c:v"]);
                             return "";
                         });
                     } else if (getTextByPathList(innerNode, ["c:cat", "c:numRef", "c:numCache", "c:pt"]) !== undefined) {
                         eachElement(innerNode["c:cat"]["c:numRef"]["c:numCache"]["c:pt"], function (innerNode, index) {
-                            rowNames[innerNode["attrs"]["idx"]] = innerNode["c:v"];
+                            rowNames[innerNode["attrs"]["idx"]] = vwChartName(innerNode["c:v"]);
                             return "";
                         });
                     }
@@ -14153,12 +14159,8 @@
                     chart = nv.models.pieChart();
                     // Gander, #86: each slice is named by its category, where it was its
                     // number, and drawn in the deck's colours with the labels it asks for.
-                    // The names come as the XML has them, so "&amp;" is turned back into "&".
                     var names = chartData.length > 0 ? chartData[0].xlabels : {};
-                    chart.x(function (p) {
-                        return names[p.x] === undefined ? p.x
-                            : new DOMParser().parseFromString("<a>" + names[p.x] + "</a>", "text/html").body.textContent;
-                    });
+                    chart.x(function (p) { return names[p.x] === undefined ? p.x : names[p.x]; });
                     if (d.slices) {
                         var colors = d.slices.colors;
                         if (colors.length > 0 && colors.every(Boolean)) chart.color(colors);

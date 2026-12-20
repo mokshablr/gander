@@ -267,3 +267,89 @@ def test_windows_metafiles_and_an_old_equation_are_drawn(viewer, page):
     assert abs(sizes[1][0] - sizes[0][0]) <= 1 and abs(sizes[1][1] - sizes[0][1]) <= 1, sizes
     text = page.text_content("#container")
     assert text.index("old equation editor") < text.index("After the formula")
+
+
+def word_with(path, parts, add=None):
+    """word-metafiles.docx with some of its parts changed and others added."""
+    import io
+    import zipfile
+    out = io.BytesIO()
+    with zipfile.ZipFile(path) as old, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as new:
+        for name in old.namelist():
+            data = old.read(name)
+            if name in parts:
+                changed = parts[name](data.decode())
+                assert changed != data.decode(), f"{name} is as it was"
+                data = changed.encode()
+            new.writestr(name, data)
+        for name, data in (add or {}).items():
+            new.writestr(name, data)
+    return out.getvalue()
+
+
+def test_a_formula_in_a_sentence_stays_in_its_line(viewer, page, made, fixture_path):
+    """docx-preview draws a VML picture in a block, so a formula inside a sentence broke it in three."""
+    start = '<w:p><w:r><w:object '
+    doc = word_with(fixture_path("word-metafiles.docx"), {
+        "word/document.xml": lambda xml: xml.replace(start, '<w:p><w:r><w:t>where </w:t></w:r><w:r><w:object ')
+        .replace("width:216pt;height:144pt", "width:36pt;height:24pt")
+        .replace("</w:object></w:r></w:p>", "</w:object></w:r><w:r><w:t> is the mean</w:t></w:r></w:p>")})
+    viewer("docx.html", made("sentence.docx", doc))
+    wait_for_document(page)
+    page.wait_for_function("() => document.querySelectorAll('#container svg image').length === 1", timeout=15000)
+    ends = page.evaluate("""() => ['where ', ' is the mean'].map(words => {
+        const span = [...document.querySelectorAll('#container span')].find(s => s.textContent === words);
+        return Math.round(span.getBoundingClientRect().bottom); })""")
+    assert ends[0] == ends[1]
+
+
+def test_a_picture_in_a_header_that_names_none_leaves_the_document(viewer, page, made, fixture_path):
+    """
+    A header whose picture has no relationships part to be found by is a damaged file, and the
+    document opened without that picture until metafiles were looked for, which threw.
+    """
+    ns = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+          'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"')
+    header = (f'<w:hdr {ns}><w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" '
+              'style="width:36pt;height:24pt"><v:imagedata r:id="rId1"/></v:shape></w:pict></w:r></w:p></w:hdr>')
+    rel = ('<Relationship Id="rIdHead" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" '
+           'Target="header1.xml"/></Relationships>')
+    doc = word_with(fixture_path("word-metafiles.docx"), {
+        "word/document.xml": lambda xml: xml.replace('<w:pgSz ', f'<w:headerReference {ns} w:type="default" r:id="rIdHead"/><w:pgSz '),
+        "word/_rels/document.xml.rels": lambda xml: xml.replace("</Relationships>", rel),
+        "[Content_Types].xml": lambda xml: xml.replace("</Types>",
+            '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.'
+            'wordprocessingml.header+xml"/></Types>'),
+    }, {"word/header1.xml": header})
+    viewer("docx.html", made("header.docx", doc))
+    page.wait_for_function("() => document.querySelector('.vw-error') || document.querySelector('#container').textContent.includes('After the formula')",
+                           timeout=15000)
+    page.wait_for_timeout(500)
+    assert page.query_selector(".vw-error") is None
+    assert "After the formula" in page.text_content("#container")
+
+
+def test_a_damaged_object_leaves_the_document_and_its_formula(viewer, page, made, fixture_path):
+    """
+    Every file in the zip was inflated to put the formulas in, so one damaged embedding that
+    nothing shows took the document with it. Its size here is not the one the zip gives.
+    """
+    doc = bytearray(word_with(fixture_path("word-metafiles.docx"), {}, {"word/embeddings/unused.bin": b"x" * 5000}))
+    entry = doc.rindex(b"word/embeddings/unused.bin") - 46
+    assert doc[entry:entry + 4] == b"PK\x01\x02"
+    doc[entry + 24:entry + 28] = (4999).to_bytes(4, "little")
+    viewer("docx.html", made("damaged.docx", bytes(doc)))
+    wait_for_document(page)
+    page.wait_for_function("() => document.querySelector('.vw-error') || document.querySelectorAll('#container svg image').length === 1",
+                           timeout=15000)
+    assert page.query_selector(".vw-error") is None
+
+
+def test_text_made_to_look_like_many_objects_costs_one_reading(viewer, page):
+    """Eighty thousand openings of an object that never closes hung the page, at 40 KB zipped."""
+    viewer("docx.html", "word-metafiles.docx")
+    wait_for_document(page)
+    for text in ("<o:OLEObject ", "<o:OLEObject>", "<w:object "):
+        took = page.evaluate("t => { const s = t.repeat(80000), from = performance.now();"
+                             " vwObjectsAsPictures(s); return performance.now() - from; }", text)
+        assert took < 1000, f"{text}: {took:.0f} ms"

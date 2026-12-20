@@ -291,6 +291,7 @@ function vwDrawWord(buf) {
       var container = document.getElementById("container");
       container.innerHTML = "";
       nodes.forEach(function (node) { container.appendChild(node); });
+      vwPicturesInLine(container);
     });
 }
 
@@ -306,7 +307,12 @@ function vwWordMetafiles(doc) {
   var load = doc.loadDocumentImage;
   doc.loadDocumentImage = function (id, part) {
     var self = this, args = arguments;
-    var path = this.getPathById(part || this.documentPart, id);
+    var path = null;
+    try {
+      path = this.getPathById(part || this.documentPart, id);
+    } catch (e) {
+      // A part with no relationships of its own: the picture is missing, as it is for load
+    }
     if (!path || !/\.(wmf|emf)$/i.test(path)) return load.apply(this, args);
     return this._package.load(path, "arraybuffer")
       .then(function (bytes) {
@@ -337,18 +343,49 @@ function vwWordObjectsAsPictures(buf) {
       var objects = read.filter(function (part) { return part.xml.indexOf("<w:object") >= 0; });
       if (!objects.length) return buf;
       objects.forEach(function (part) { zip.file(part.name, vwObjectsAsPictures(part.xml)); });
-      // Stored, not deflated: the zip is read once, here, and deflating it again only costs time
+      // JSZip passes an entry on unread where it is asked for the method it already has, and
+      // otherwise inflates it, every picture and embedded file in the document at once. The
+      // parts changed here are stored: the zip is read once, and deflating them only costs time
+      zip.forEach(function (name, entry) {
+        var had = entry._data && entry._data.compression;
+        if (had && had.magic === "\x08\x00") entry.options.compression = "DEFLATE";
+      });
       return zip.generateAsync({ type: "arraybuffer", compression: "STORE" });
     });
-  }, function () { return buf; });
+  }).catch(function () { return buf; });
 }
 
+/* Read once from end to end, so that a file crafted to look like many objects costs no more */
 function vwObjectsAsPictures(xml) {
-  return xml
-    .replace(/<o:OLEObject\b[^>]*\/>/g, "")
-    .replace(/<o:OLEObject\b[\s\S]*?<\/o:OLEObject>/g, "")
-    .replace(/<w:object\b[^>]*?(\/?)>/g, "<w:pict$1>")
+  var kept = [], from = 0, at, end;
+  var open = "<o:OLEObject", close = "</o:OLEObject>";
+  while ((at = xml.indexOf(open, from)) >= 0) {
+    end = xml.indexOf(">", at);
+    if (end >= 0 && xml.charAt(end - 1) !== "/") {
+      end = xml.indexOf(close, end);
+      if (end >= 0) end += close.length - 1;
+    }
+    if (end < 0) break;
+    kept.push(xml.slice(from, at));
+    from = end + 1;
+  }
+  return (kept.join("") + xml.slice(from))
+    .replace(/<w:object\b([^<>]*)>/g, function (tag, rest) { return /\/$/.test(rest) ? "<w:pict/>" : "<w:pict>"; })
     .replace(/<\/w:object>/g, "</w:pict>");
+}
+
+/*
+ * docx-preview draws a VML picture in a div, which takes a line of its own, where Word sets one
+ * that does not float in its line as a letter is, such as a formula in a sentence.
+ */
+function vwPicturesInLine(container) {
+  [].forEach.call(container.querySelectorAll("svg image"), function (image) {
+    var svg = image.ownerSVGElement;
+    var box = svg.parentNode;
+    if (box && box.tagName === "DIV" && box.parentNode.tagName === "SPAN" && svg.style.position !== "absolute") {
+      box.style.display = "inline-block";
+    }
+  });
 }
 
 /*

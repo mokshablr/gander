@@ -49,6 +49,7 @@
 - Download notes `.nfo`
 - Verilog and VHDL `.v` `.vh` `.sv` `.svh` `.vhd` `.vhdl`
 - Graphviz graphs `.gv` `.dot`
+- Translation templates `.pot`
 
 ### Books
 

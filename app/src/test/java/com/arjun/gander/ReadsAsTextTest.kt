@@ -193,4 +193,12 @@ class ReadsAsTextTest {
         assertThat(opensAs("digraph G {\n  a -> b;\n}\n".toByteArray(), "dot")).isEqualTo(FileKind.TEXT)
         assertThat(opensAs("digraph G {\n  a -> b;\n}\n".toByteArray(), "doc")).isEqualTo(FileKind.PROSE)
     }
+
+    /** A .pot is a PowerPoint template, or the text a program's translators start from. */
+    @Test
+    fun aTranslationTemplatePotOpensAsText() {
+        val strings = "msgid \"\"\nmsgstr \"\"\n\nmsgid \"Open\"\nmsgstr \"\"\n"
+        assertThat(opensAs(strings.toByteArray(), "pot")).isEqualTo(FileKind.TEXT)
+        assertThat(opensAs(Fixtures.bytes("outline.ppt"), "pot")).isEqualTo(FileKind.PROSE)
+    }
 }

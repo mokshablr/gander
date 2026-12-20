@@ -87,16 +87,17 @@ private fun dotReadsAsText(head: ByteArray): Boolean = isText(head) && !startsAs
  * Word can also save a document as one XML file holding every part of a .docx, and some systems
  * hand those out named .doc. The prose page would take it for a flat OpenDocument and fail, so
  * it goes to the Word page, which zips it back up. A .dot that reads as text is a Graphviz graph,
- * as [dotOpensAsText] says. A .ppt that is a zip is a .pptx under the old name, which the prose
- * page would take for an OpenDocument and fail on, so it goes to the slides. Everything else is a
- * Word or PowerPoint 97-2003 file for the prose page.
+ * as [dotOpensAsText] says, and a .pot that does is a translation template, gettext's. A .ppt
+ * that is a zip is a .pptx under the old name, which the prose page would take for an
+ * OpenDocument and fail on, so it goes to the slides. Everything else is a Word or PowerPoint
+ * 97-2003 file for the prose page.
  */
 internal fun wordFileOpensAs(stream: InputStream, ext: String): FileKind {
     val head = head(stream)
     return when {
         startsAsWordXmlPackage(head) -> FileKind.DOCX
         FileKind.isLegacyDeck(ext, null) && startsAsZip(head) -> FileKind.PPTX
-        ext == "dot" && dotReadsAsText(head) -> FileKind.TEXT
+        (ext == "dot" || ext == "pot") && dotReadsAsText(head) -> FileKind.TEXT
         else -> FileKind.PROSE
     }
 }

@@ -9,7 +9,7 @@
   outline, each slide's title, text and pictures in order with its speaker notes, without the
   slide's layout. A note at the top says so, with Open in another app for an app that draws the
   slides. Gander used to ask for these to be saved again as `.pptx`. A `.pptx` that was renamed
-  `.ppt` opens as the slides it is.
+  `.ppt` opens as the slides it is, and a `.pot` that is a translation template opens as text.
 - Slides draw their Windows metafile pictures, WMF and EMF, the format of many diagrams pasted
   from older programs and of formulas made with Office's old equation editor (#100, thanks
   @raunak-1703). Each was a box saying it could not be shown. On a phone whose Android System

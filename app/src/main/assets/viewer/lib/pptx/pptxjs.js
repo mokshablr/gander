@@ -962,16 +962,28 @@
                 if (!isNaN(w)) size["cx"] = String(Math.round(w * sx));
                 if (!isNaN(h)) size["cy"] = String(Math.round(h * sy));
             };
-            ["p:sp", "p:cxnSp", "p:pic", "p:graphicFrame", "p:grpSp"].forEach(function (kind) {
-                var members = node[kind];
-                if (members === undefined) return;
-                if (members.constructor !== Array) members = [members];
-                members.forEach(function (member) {
-                    if (kind == "p:graphicFrame") place(member["p:xfrm"]);
-                    else if (kind == "p:grpSp") place(getTextByPathList(member, ["p:grpSpPr", "a:xfrm"]));
-                    else place(getTextByPathList(member, ["p:spPr", "a:xfrm"]));
+            // An equation's picture is in the fallback of an AlternateContent, and an embedded
+            // object's in its frame, each placed in the group's units too
+            var placeAll = function (holder) {
+                ["p:sp", "p:cxnSp", "p:pic", "p:graphicFrame", "p:grpSp", "mc:AlternateContent"].forEach(function (kind) {
+                    var members = holder && holder[kind];
+                    if (members === undefined) return;
+                    if (members.constructor !== Array) members = [members];
+                    members.forEach(function (member) {
+                        if (kind == "mc:AlternateContent") {
+                            placeAll(member["mc:Fallback"]);
+                        } else if (kind == "p:graphicFrame") {
+                            place(member["p:xfrm"]);
+                            var data = ["a:graphic", "a:graphicData"];
+                            placeAll(getTextByPathList(member, data.concat("mc:AlternateContent", "mc:Fallback", "p:oleObj"))
+                                || getTextByPathList(member, data.concat("p:oleObj")));
+                        } else {
+                            place(getTextByPathList(member, [kind == "p:grpSp" ? "p:grpSpPr" : "p:spPr", "a:xfrm"]));
+                        }
+                    });
                 });
-            });
+            };
+            placeAll(node);
             xfrm["a:chOff"]["attrs"]["x"] = String(offX);
             xfrm["a:chOff"]["attrs"]["y"] = String(offY);
             xfrm["a:chExt"]["attrs"]["cx"] = String(extX);
@@ -8710,7 +8722,7 @@
                     // Later versions name the shape by o:spid, earlier ones by its id
                     var head = shape.slice(0, shape.indexOf(">"));
                     if (head.indexOf('o:spid="' + spid + '"') < 0 && head.indexOf(' id="' + spid + '"') < 0) continue;
-                    var relid = /<v:imagedata\b[^>]*\bo:relid="([^"]+)"/.exec(shape);
+                    var relid = /<v:imagedata\b[^<>]*\bo:relid="([^"]+)"/.exec(shape);
                     var relsFile = zip.file(vmlPath.replace(/([^\/]+)$/, "_rels/$1.rels"));
                     if (!relid || !relsFile) return "";
                     var rel = relsFile.asText().split("<Relationship ").filter(function (r) {
@@ -14198,6 +14210,16 @@
             }
 
             if (chart !== null) {
+
+                // Gander: nv.d3 writes the names into the box a tapped point opens as HTML,
+                // where a deck's own name could put markup over the page
+                [chart.tooltip, chart.interactiveLayer && chart.interactiveLayer.tooltip].forEach(function (box) {
+                    if (!box) return;
+                    ["keyFormatter", "headerFormatter"].forEach(function (part) {
+                        var written = box[part]();
+                        box[part](function (name, i) { return escapeHtml(String(written(name, i))); });
+                    });
+                });
 
                 d3.select("#" + chartID)
                     .append("svg")

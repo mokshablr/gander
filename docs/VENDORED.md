@@ -338,7 +338,9 @@ were drawn unmoved and unscaled. Decks from PowerPoint 97 keep a master's lines 
 units hundreds of times smaller than the slide's, which came out a fraction of a pixel long.
 `groupInParentSpace` takes each member's place and size into the parent's units before the
 group is drawn, and makes the group's own units those, so upstream's code is right as it is;
-text and line widths keep their sizes, as in PowerPoint. Upstream also outlined every group in
+text and line widths keep their sizes, as in PowerPoint. An equation's picture, in an
+`mc:AlternateContent`'s fallback, and an embedded object's, inside its frame, are members too.
+Upstream also outlined every group in
 red, a mark from its own testing: a dot in the corner of most slides with a group, and around
 every slide of the deck of #100, whose master groups are resized. The outline is gone.
 `test_pptx.py` checks the fifth slide of `metafiles.pptx`.
@@ -357,7 +359,8 @@ name where nv.d3 leaves 60 px, but no more than half the chart; a name still too
 left is cut short with an ellipsis, so a narrow chart keeps its bars. Within a category, nv.d3
 still lists the series from the top. `vwChartName`, in `extractChartData`, turns the XML's
 entities back into text in the categories and series of every chart, the third change's pies
-among them. `test_pptx.py` checks `bars.pptx`.
+among them. nv.d3 writes those names as HTML into the box a tapped point opens, so
+`processSingleMsg` escapes them there. `test_pptx.py` checks `bars.pptx`.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's

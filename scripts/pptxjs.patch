@@ -1,5 +1,5 @@
 diff --git a/app/src/main/assets/viewer/lib/pptx/pptxjs.js b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-index e17e480..67a836e 100644
+index e17e480..0427659 100644
 --- a/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 +++ b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 @@ -781,6 +781,11 @@
@@ -70,7 +70,7 @@ index e17e480..67a836e 100644
  
              // Procsee all child nodes
              for (var nodeKey in node) {
-@@ -888,6 +927,57 @@
+@@ -888,6 +927,69 @@
              return result;
          }
  
@@ -109,16 +109,28 @@ index e17e480..67a836e 100644
 +                if (!isNaN(w)) size["cx"] = String(Math.round(w * sx));
 +                if (!isNaN(h)) size["cy"] = String(Math.round(h * sy));
 +            };
-+            ["p:sp", "p:cxnSp", "p:pic", "p:graphicFrame", "p:grpSp"].forEach(function (kind) {
-+                var members = node[kind];
-+                if (members === undefined) return;
-+                if (members.constructor !== Array) members = [members];
-+                members.forEach(function (member) {
-+                    if (kind == "p:graphicFrame") place(member["p:xfrm"]);
-+                    else if (kind == "p:grpSp") place(getTextByPathList(member, ["p:grpSpPr", "a:xfrm"]));
-+                    else place(getTextByPathList(member, ["p:spPr", "a:xfrm"]));
++            // An equation's picture is in the fallback of an AlternateContent, and an embedded
++            // object's in its frame, each placed in the group's units too
++            var placeAll = function (holder) {
++                ["p:sp", "p:cxnSp", "p:pic", "p:graphicFrame", "p:grpSp", "mc:AlternateContent"].forEach(function (kind) {
++                    var members = holder && holder[kind];
++                    if (members === undefined) return;
++                    if (members.constructor !== Array) members = [members];
++                    members.forEach(function (member) {
++                        if (kind == "mc:AlternateContent") {
++                            placeAll(member["mc:Fallback"]);
++                        } else if (kind == "p:graphicFrame") {
++                            place(member["p:xfrm"]);
++                            var data = ["a:graphic", "a:graphicData"];
++                            placeAll(getTextByPathList(member, data.concat("mc:AlternateContent", "mc:Fallback", "p:oleObj"))
++                                || getTextByPathList(member, data.concat("p:oleObj")));
++                        } else {
++                            place(getTextByPathList(member, [kind == "p:grpSp" ? "p:grpSpPr" : "p:spPr", "a:xfrm"]));
++                        }
++                    });
 +                });
-+            });
++            };
++            placeAll(node);
 +            xfrm["a:chOff"]["attrs"]["x"] = String(offX);
 +            xfrm["a:chOff"]["attrs"]["y"] = String(offY);
 +            xfrm["a:chExt"]["attrs"]["cx"] = String(extX);
@@ -128,7 +140,7 @@ index e17e480..67a836e 100644
          function processSpNode(node, pNode, warpObj, source, sType) {
  
              /*
-@@ -8481,13 +8571,20 @@
+@@ -8481,13 +8583,20 @@
              //console.log(node)
              //////////////////////////////////////////////////////////////////////////
              mimeType = getMimeType(imgFileExt);
@@ -151,7 +163,7 @@ index e17e480..67a836e 100644
              } else if ((vdoNode !== undefined || audioNode !== undefined) && mediaProcess && mediaSupportFlag) {
                  if (vdoNode !== undefined && !isVdeoLink) {
                      rtrnData += "<video  src='" + vdoBlob + "' controls style='width: 100%; height: 100%'>Your browser does not support the video tag.</video>";
-@@ -8511,6 +8608,50 @@
+@@ -8511,6 +8620,50 @@
              return rtrnData;
          }
  
@@ -202,7 +214,7 @@ index e17e480..67a836e 100644
          function processGraphicFrameNode(node, warpObj, source, sType) {
  
              var result = "";
-@@ -8534,7 +8675,12 @@
+@@ -8534,7 +8687,12 @@
                          oleObjNode = getTextByPathList(node, ["a:graphic", "a:graphicData", "p:oleObj"]);
                      }
                      //console.log("node:", node, "oleObjNode:", oleObjNode)
@@ -216,7 +228,7 @@ index e17e480..67a836e 100644
                          result = processGroupSpNode(oleObjNode, warpObj, source);
                      }
                      break;
-@@ -8544,6 +8690,45 @@
+@@ -8544,6 +8702,45 @@
              return result;
          }
  
@@ -240,7 +252,7 @@ index e17e480..67a836e 100644
 +                    // Later versions name the shape by o:spid, earlier ones by its id
 +                    var head = shape.slice(0, shape.indexOf(">"));
 +                    if (head.indexOf('o:spid="' + spid + '"') < 0 && head.indexOf(' id="' + spid + '"') < 0) continue;
-+                    var relid = /<v:imagedata\b[^>]*\bo:relid="([^"]+)"/.exec(shape);
++                    var relid = /<v:imagedata\b[^<>]*\bo:relid="([^"]+)"/.exec(shape);
 +                    var relsFile = zip.file(vmlPath.replace(/([^\/]+)$/, "_rels/$1.rels"));
 +                    if (!relid || !relsFile) return "";
 +                    var rel = relsFile.asText().split("<Relationship ").filter(function (r) {
@@ -262,7 +274,7 @@ index e17e480..67a836e 100644
          function processSpPrNode(node, warpObj) {
  
              /*
-@@ -8597,6 +8782,10 @@
+@@ -8597,6 +8794,10 @@
                  if (rNode !== undefined && fldNode !== undefined) {
                      fldNode = (fldNode.constructor === Array) ? fldNode : [fldNode];
                      rNode = rNode.concat(fldNode)
@@ -273,7 +285,7 @@ index e17e480..67a836e 100644
                  }
                  if (rNode !== undefined && brNode !== undefined) {
                      is_first_br = true;
-@@ -10251,13 +10440,22 @@
+@@ -10251,13 +10452,22 @@
                              }
                          };
                          break;
@@ -297,7 +309,7 @@ index e17e480..67a836e 100644
                              }
                          };
                          break;
-@@ -10267,7 +10465,8 @@
+@@ -10267,7 +10477,8 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pieChart",
@@ -307,7 +319,7 @@ index e17e480..67a836e 100644
                              }
                          };
                          break;
-@@ -10277,7 +10476,21 @@
+@@ -10277,7 +10488,21 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pie3DChart",
@@ -330,7 +342,7 @@ index e17e480..67a836e 100644
                              }
                          };
                          break;
-@@ -10317,6 +10530,69 @@
+@@ -10317,6 +10542,69 @@
              return result;
          }
  
@@ -400,7 +412,7 @@ index e17e480..67a836e 100644
          function genDiagram(node, warpObj, source, sType) {
              //console.log(warpObj)
              //readXmlFile(zip, sldFileName)
-@@ -10896,7 +11172,9 @@
+@@ -10896,7 +11184,9 @@
                  typeface = getTextByPathList(fontSchemeNode, [fontGrup, "a:latin", "attrs", "typeface"]);
              }
  
@@ -411,7 +423,7 @@ index e17e480..67a836e 100644
          }
  
          function getFontColorPr(node, pNode, lstStyle, pFontStyle, lvl, idx, type, warpObj) {
-@@ -13189,6 +13467,12 @@
+@@ -13189,6 +13479,12 @@
              return color;
          }
  
@@ -424,7 +436,7 @@ index e17e480..67a836e 100644
          function extractChartData(serNode) {
  
              var dataMat = new Array();
-@@ -13213,18 +13497,18 @@
+@@ -13213,18 +13509,18 @@
              } else {
                  eachElement(serNode, function (innerNode, index) {
                      var dataRow = new Array();
@@ -446,7 +458,7 @@ index e17e480..67a836e 100644
                              return "";
                          });
                      }
-@@ -13748,12 +14032,29 @@
+@@ -13748,12 +14044,29 @@
  
                  ptrn += fillterNode;
              }
@@ -477,7 +489,7 @@ index e17e480..67a836e 100644
              }
              ptrn += '</pattern>';
  
-@@ -13782,7 +14083,15 @@
+@@ -13782,7 +14095,15 @@
  
          function processMsgQueue(queue) {
              for (var i = 0; i < queue.length; i++) {
@@ -493,7 +505,7 @@ index e17e480..67a836e 100644
              }
          }
  
-@@ -13803,16 +14112,62 @@
+@@ -13803,16 +14124,62 @@
                      chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
                      break;
                  case "barChart":
@@ -558,7 +570,24 @@ index e17e480..67a836e 100644
                      break;
                  case "areaChart":
                      data = chartData;
-@@ -14019,40 +14374,16 @@
+@@ -13844,6 +14211,16 @@
+ 
+             if (chart !== null) {
+ 
++                // Gander: nv.d3 writes the names into the box a tapped point opens as HTML,
++                // where a deck's own name could put markup over the page
++                [chart.tooltip, chart.interactiveLayer && chart.interactiveLayer.tooltip].forEach(function (box) {
++                    if (!box) return;
++                    ["keyFormatter", "headerFormatter"].forEach(function (part) {
++                        var written = box[part]();
++                        box[part](function (name, i) { return escapeHtml(String(written(name, i))); });
++                    });
++                });
++
+                 d3.select("#" + chartID)
+                     .append("svg")
+                     .datum(data)
+@@ -14019,40 +14396,16 @@
              }
              return aNum;
          }

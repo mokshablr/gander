@@ -27,8 +27,15 @@ function vwDrawMetafile(bytes) {
     });
   }).then(function (url) {
     if (!url) throw new Error("not a metafile emf-converter can read");
-    return url;
+    return vwFillingItsFrame(url);
   });
+}
+
+/* An SVG keeps its own shape inside a frame of another, where Office stretches a picture to fill it. */
+function vwFillingItsFrame(url) {
+  var head = "data:image/svg+xml;base64,";
+  if (url.indexOf(head) !== 0) return url;
+  return head + btoa(atob(url.slice(head.length)).replace("<svg ", '<svg preserveAspectRatio="none" '));
 }
 
 /*

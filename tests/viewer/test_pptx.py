@@ -847,6 +847,72 @@ def test_a_groups_members_are_placed_in_its_own_units_and_no_group_is_outlined(v
     assert outlined == 0
 
 
+def rewritten(path, changes):
+    """The zip at path with some of its parts changed: {name: function of its text}."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(path) as old, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as new:
+        for name in old.namelist():
+            data = old.read(name)
+            if name in changes:
+                changed = changes[name](data.decode())
+                assert changed != data.decode(), f"{name} is as it was"
+                data = changed.encode()
+            new.writestr(name, data)
+    return out.getvalue()
+
+
+def test_an_equation_and_an_object_in_a_moved_group_are_placed_with_the_rest_of_it(viewer, page, made, fixture_path):
+    """
+    An equation's picture is in an AlternateContent's fallback and an embedded object's inside
+    its frame, and neither was taken into the slide's units with the group's other members, so
+    both were left where the group would be unmoved, apart from the diagram they belong to.
+    """
+    ns = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
+    place = '<a:off x="{0}" y="1828800"/><a:ext cx="914400" cy="914400"/>'
+    pic = ('<p:pic><p:nvPicPr><p:cNvPr id="{0}" name="{1}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill>'
+           '<a:blip r:embed="rId9"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm>{2}</a:xfrm>'
+           '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>')
+    equation = (f'<mc:AlternateContent {ns}><mc:Choice Requires="a14"/><mc:Fallback>'
+                + pic.format(61, "Equation", place.format(5029200)) + '</mc:Fallback></mc:AlternateContent>')
+    held = (f'<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="62" name="Object"/><p:cNvGraphicFramePr/><p:nvPr/>'
+            f'</p:nvGraphicFramePr><p:xfrm>{place.format(6858000)}</p:xfrm><a:graphic><a:graphicData '
+            f'uri="http://schemas.openxmlformats.org/presentationml/2006/ole"><mc:AlternateContent {ns}>'
+            '<mc:Choice Requires="v"/><mc:Fallback><p:oleObj progId="Equation.3">'
+            + pic.format(63, "Object", place.format(6858000))
+            + '</p:oleObj></mc:Fallback></mc:AlternateContent></a:graphicData></a:graphic></p:graphicFrame>')
+    end = "</p:sp></p:grpSp></p:spTree>"
+    deck = rewritten(fixture_path("metafiles.pptx"), {
+        "ppt/slides/slide5.xml": lambda xml: xml.replace(end, "</p:sp>" + equation + held + "</p:grpSp></p:spTree>"),
+        "ppt/slides/_rels/slide5.xml.rels": lambda xml: xml.replace("</Relationships>",
+            '<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"'
+            ' Target="../media/image4.png"/></Relationships>'),
+    })
+    viewer("pptx.html", made("grouped.pptx", deck))
+    wait_for_deck(page, 5)
+    places = page.evaluate("""() => {
+        const s = document.querySelectorAll('#result .slide')[4], on = s.getBoundingClientRect();
+        return [...s.querySelectorAll('img')].map(i => { const at = i.getBoundingClientRect();
+            return [at.left - on.left - s.clientLeft, at.top - on.top - s.clientTop, at.width, at.height].map(Math.round); });
+    }""")
+    # The group is moved an inch down, and so is everything in it
+    assert places == [[528, 288, 96, 96], [720, 288, 96, 96]]
+
+
+def test_a_metafile_fills_a_frame_of_another_shape(viewer, page, made, fixture_path):
+    """PowerPoint stretches a picture to its frame. A WMF kept its own shape in the middle of it."""
+    deck = rewritten(fixture_path("metafiles.pptx"), {
+        "ppt/slides/slide1.xml": lambda xml: xml.replace('<a:ext cx="2743200" cy="1828800"/>',
+                                                         '<a:ext cx="2743200" cy="457200"/>', 1)})
+    viewer("pptx.html", made("stretched.pptx", deck))
+    wait_for_deck(page, 2)
+    page.wait_for_function(f"() => ({METAFILES_DRAWN})() === 3", timeout=15000)
+    img = page.query_selector("#result img[src^='data:image/svg+xml']")
+    img.scroll_into_view_if_needed()
+    shot = Image.open(io.BytesIO(img.screenshot())).convert("RGB")
+    for fx in (0.05, 0.5, 0.95):
+        assert near(shot.getpixel((int(shot.width * fx), shot.height // 2)), (70, 130, 180)), fx
+
+
 @pytest.mark.parametrize("withheld", ["metafile.mjs", "lib/emf/browser.mjs"])
 def test_a_metafile_keeps_its_box_where_the_engine_cannot_draw_it(viewer, page, withheld):
     """
@@ -1072,6 +1138,32 @@ def test_an_ampersand_in_a_bar_charts_names_is_drawn_as_one(viewer, page):
     assert long["categories"] == ["General and administrative", "Sales and marketing", "Research & development"]
     assert long["legend"] == ["Budget", "Spent & owed"]
     assert missing(page) == []
+
+
+@pytest.mark.parametrize("fixture, name, slides, mark", [
+    ("bars.pptx", "Spent &amp; owed", 9, ".nv-series-1 .nv-bar"),
+    ("bars.pptx", "Research &amp; development", 9, ".nv-series-1 .nv-bar:last-child"),
+    ("slices.pptx", "Plant &amp; Machines", 2, ".nv-slice"),
+])
+def test_a_charts_names_are_text_in_the_box_a_tapped_point_opens(viewer, page, made, fixture_path, fixture, name, slides, mark):
+    """
+    nv.d3 writes a point's names into its box as HTML, so a name in a crafted deck could put
+    markup over the page, and a style of its own hid every slide.
+    """
+    with zipfile.ZipFile(fixture_path(fixture)) as deck:
+        part = next(n for n in deck.namelist() if n.startswith("ppt/charts/chart") and name in deck.read(n).decode())
+    crafted = "R&amp;D &lt;style&gt;.slide{display:none!important}&lt;/style&gt;"
+    viewer("pptx.html", made("crafted.pptx", rewritten(fixture_path(fixture), {part: lambda xml: xml.replace(name, crafted)})))
+    wait_for_deck(page, slides)
+    page.wait_for_timeout(1000)
+    chart = page.locator("#result [id^='chart']").nth(6 if fixture == "bars.pptx" else 1)
+    chart.scroll_into_view_if_needed()
+    # The first category of bars across is the last bar, at the foot
+    chart.locator(mark).first.dispatch_event("mouseover")
+    page.wait_for_function("() => [...document.querySelectorAll('.nvtooltip')].some(t => t.textContent.includes('R&D <style>'))",
+                           timeout=5000)
+    assert page.evaluate("() => document.querySelectorAll('.nvtooltip style').length") == 0
+    assert page.locator("#result .slide").first.evaluate("s => getComputedStyle(s).display") != "none"
 
 
 def test_a_narrow_chart_with_a_long_name_keeps_its_bars_and_cuts_the_name_short(viewer, page):

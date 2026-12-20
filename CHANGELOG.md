@@ -34,6 +34,8 @@
   its categories in order.
 - A name with an ampersand in a slide's chart, such as "R&D", is drawn as it is, where it read
   `R&amp;D`.
+- The box a tapped bar, point or slice opens in a slide's chart shows its names as they are. A
+  deck made to do harm could use one to put its own markup and styles over the page.
 
 ## 2.14 (2026-12-13)
 

@@ -412,13 +412,14 @@ class VideoChromeTest {
     /** Text under a video's name, which the player cannot read and gives up on. */
     private fun unplayable(): ViewerActivity {
         val viewer = open(FixtureProvider.uriNamed("plain.txt", "broken.mp4")).get()
-        // The player reads on a thread of its own and reports back on the main one
+        // The player reads on a thread of its own and reports back on the main one, at a turn it
+        // sets by the clock, so the clock has to move
         repeat(100) {
             if (viewer.findViewById<FrameLayout>(R.id.container).children.any { it is WebView }) {
                 return viewer
             }
             Thread.sleep(50)
-            shadowOf(Looper.getMainLooper()).idle()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
         }
         error("the player never gave up on broken.mp4")
     }

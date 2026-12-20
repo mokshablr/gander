@@ -307,8 +307,9 @@ class OverChromeTest {
     @Test
     fun aTrackThatWillNotPlayGetsItsTitleBarBackAboveTheCard() {
         val viewer = open(FixtureProvider.uriNamed("plain.txt", "broken.mp3"))
-        // The player reads on a thread of its own and reports back on the main one, slower on a
-        // machine doing other work, so the wait is long and ends as soon as it has given up
+        // The player reads on a thread of its own and reports back on the main one. It looks for
+        // a failed read at its next turn, which it sets by the clock, so the clock has to move:
+        // standing still, a read that failed after the first turn was never heard of
         val deadline = System.nanoTime() + 20_000_000_000L
         while (System.nanoTime() < deadline) {
             if (viewer.container.children.any { it is WebView }) {
@@ -317,18 +318,8 @@ class OverChromeTest {
                 return
             }
             Thread.sleep(50)
-            shadowOf(Looper.getMainLooper()).idle()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
         }
-        // It has failed now and then this way, on CI and once on a Mac, waiting the whole time
-        // where it passes in a tenth of a second, so the cause is unknown: say what the player
-        // was doing
-        val player = viewer.container.children.filterIsInstance<PlayerView>().singleOrNull()?.player
-        val threads = Thread.getAllStackTraces().entries
-            .filter { it.key.name.startsWith("ExoPlayer") }
-            .joinToString("") { (t, at) -> "\n${t.name} ${t.state}" + at.take(8).joinToString("") { "\n    at $it" } }
-        error(
-            "the player never gave up on broken.mp3: state ${player?.playbackState}, " +
-                "error ${player?.playerError}, loading ${player?.isLoading}$threads"
-        )
+        error("the player never gave up on broken.mp3")
     }
 }

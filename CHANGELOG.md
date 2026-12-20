@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.15 (2026-12-20)
 
 - A `.dxf` sent through WhatsApp opens as the drawing. WhatsApp can pass one on without `.dxf` on
   its name, and Gander showed the text inside it (thanks @raunak-1703). An `.stl` that arrives

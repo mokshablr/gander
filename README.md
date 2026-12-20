@@ -16,6 +16,10 @@ access at all**.
 
 Follow [@ArjunManiyani](https://x.com/ArjunManiyani) on X for announcements, or grab the APK from [Releases](../../releases/latest).
 
+**iPhone and iPad:** Gander is only on Android for now. If enough people
+[sponsor it](https://github.com/sponsors/mokshablr), I'll port it to iOS. That needs Apple's
+$99 a year developer membership, and an iPhone and an iPad to test on.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/mokshablr/gander)](../../releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/mokshablr/gander/total)](../../releases)
@@ -250,7 +254,7 @@ jQuery 1.11 (MIT), D3 3.x + NVD3 (BSD/Apache), marked (MIT), DOMPurify
 ## Roadmap
 
 - F-Droid listing
-- iOS companion (thin QuickLook wrapper)
+- iPhone and iPad, if enough people [sponsor it](https://github.com/sponsors/mokshablr)
 
 ## Contributing
 

@@ -194,12 +194,12 @@ function docCompound(bytes, what) {
 
   // A stream by its path; a bare name is the root's stream of that name, or failing
   // that the first of that name anywhere, as a damaged tree may leave it unplaced
-  function find(path) {
+  function find(path, placed) {
     var k;
     for (k = 1; k < entries.length; k++) {
       if (entries[k].type === 2 && entries[k].path === path) return entries[k];
     }
-    if (path.indexOf("/") >= 0) return null;
+    if (placed || path.indexOf("/") >= 0) return null;
     for (k = 1; k < entries.length; k++) {
       if (entries[k].type === 2 && entries[k].name === path) return entries[k];
     }
@@ -208,9 +208,9 @@ function docCompound(bytes, what) {
 
   return {
     // Whether there is such a stream, without reading it: how prose.js tells a
-    // presentation from a Word document
-    has: function (path) {
-      return !!find(path);
+    // presentation from a Word document. placed counts only one at that very path
+    has: function (path, placed) {
+      return !!find(path, placed);
     },
     stream: function (path) {
       var s = find(path);

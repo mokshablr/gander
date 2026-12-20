@@ -72,14 +72,17 @@ def dir_entry(name, kind, start=END, size=0, child=NOSTREAM, right=NOSTREAM):
     return bytes(e)
 
 
-def compound(streams):
+def compound(streams, stored=None):
     """
     A compound file around streams, in 512-byte sectors: the FAT, the directory, then
     each stream in a chain of its own. A stream shorter than 4,096 bytes is padded to
-    that, so that none belongs in the mini stream, which this does not write.
+    that, so that none belongs in the mini stream, which this does not write. Those in
+    stored go in a storage named ObjectPool, where Word keeps what a document embeds.
     """
-    blobs = [(name, data + bytes(max(0, 4096 - len(data)))) for name, data in streams.items()]
-    counts = [-(-128 * (len(blobs) + 1) // 512)] + [-(-len(data) // 512) for _, data in blobs]
+    stored = stored or {}
+    blobs = [(name, data + bytes(max(0, 4096 - len(data)))) for name, data in [*streams.items(), *stored.items()]]
+    entries = len(blobs) + (2 if stored else 1)
+    counts = [-(-128 * entries // 512)] + [-(-len(data) // 512) for _, data in blobs]
     fat_count = 1
     while 128 * fat_count < fat_count + sum(counts):
         fat_count += 1
@@ -93,8 +96,11 @@ def compound(streams):
 
     directory = dir_entry("Root Entry", 5, child=1)
     for i, (name, data) in enumerate(blobs):
-        last = i + 1 == len(blobs)
-        directory += dir_entry(name, 2, starts[i + 1], len(data), right=NOSTREAM if last else i + 2)
+        last = i + 1 in (len(streams), len(blobs))
+        after = len(blobs) + 1 if stored and i + 1 == len(streams) else NOSTREAM
+        directory += dir_entry(name, 2, starts[i + 1], len(data), right=after if last else i + 2)
+    if stored:
+        directory += dir_entry("ObjectPool", 1, child=len(streams) + 1)
     directory += dir_entry("", 0) * ((512 * counts[0] - len(directory)) // 128)
     body = b"".join(data + bytes(-len(data) % 512) for _, data in blobs)
     header = cfb_header(9, fat_count, starts[0], list(range(fat_count)))
@@ -202,6 +208,7 @@ class Word97:
         self.ahead = bytearray()        # WordDocument bytes between the FIB and the text
         self.table = {1: EMPTY_STSH, 15: ONE_FONT}
         self.data = None
+        self.embedded = None            # streams of an object the document holds, by name
         self.template = False           # fDot, which makes it a .dot
 
     def add(self, *runs, pap=b"", istd=0):
@@ -262,7 +269,7 @@ class Word97:
         streams = {"WordDocument": bytes(word), "1Table": bytes(table)}
         if self.data is not None:
             streams["Data"] = self.data
-        return compound(streams)
+        return compound(streams, self.embedded)
 
 
 def record(ver, inst, kind, body):
@@ -534,6 +541,21 @@ def test_a_compound_file_built_to_trap_its_reader_is_refused_at_once(viewer, pag
         list(data),
     )
     assert kind == "Error" and took < 100, f"{kind} after {took:.0f} ms"
+
+
+def test_a_document_holding_a_slide_opens_as_the_document(viewer, page, made):
+    """
+    Word keeps an embedded slide's own streams in a storage of the document's, and any stream
+    named as a presentation's was taken to say that the file is one, so the document opened as
+    the outline of its slide and its words were nowhere.
+    """
+    doc = Word97()
+    doc.add("Minutes of the meeting, with a slide below\r")
+    doc.embedded = {"PowerPoint Document": b"", "Current User": b""}
+    viewer("prose.html", made("minutes.doc", doc.build()))
+    page.wait_for_selector(".vw-paper > section, .vw-error", timeout=10000)
+    assert page.query_selector(".vw-error") is None
+    assert "Minutes of the meeting" in page.text_content("#container")
 
 
 def opened_reader(viewer, page):

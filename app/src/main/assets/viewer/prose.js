@@ -39,12 +39,16 @@ function vwProseSniff(bytes) {
  * Whether an Office 97-2003 file is a Word document or a PowerPoint presentation. Both begin
  * with the same bytes, those of any compound file, and only the streams inside say which. A
  * file whose directory cannot be read, or that holds neither, goes by its name, so that its
- * own reader is the one to say what is wrong with it.
+ * own reader is the one to say what is wrong with it. A document holding a slide, or a deck
+ * holding a document, has the other's streams too, in a storage, so the root's are asked
+ * first, and one anywhere counts only where the root has neither.
  */
 function vwCompoundKind(bytes) {
   try {
     var file = docCompound(bytes);
-    if (file.has("PowerPoint Document") || file.has("PP97_DUALSTORAGE/PowerPoint Document")) return "ppt";
+    if (file.has("PowerPoint Document", true) || file.has("PP97_DUALSTORAGE/PowerPoint Document")) return "ppt";
+    if (file.has("WordDocument", true)) return "doc";
+    if (file.has("PowerPoint Document")) return "ppt";
     if (file.has("WordDocument")) return "doc";
   } catch (e) {
     // Its reader will meet the same damage and say so

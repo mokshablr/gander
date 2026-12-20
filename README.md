@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/social-preview.png" alt="Gander: take a gander at any file. Open source Android file viewer for PDF, DOCX, XLSX, PPTX, JPG, MP4, MP3 and Markdown. 100% offline, 5 MB APK, zero permissions, no ads or trackers.">
+  <img src="docs/social-preview.png" alt="Gander: take a gander at any file. Open source Android file viewer for PDF, DOCX, XLSX, PPTX, JPG, MP4, MP3 and Markdown. 100% offline, 6 MB APK, zero permissions, no ads or trackers.">
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@ $99 a year developer membership, and an iPhone and an iPad to test on.
 ![Min API](https://img.shields.io/badge/minSdk-26%20(Android%208)-brightgreen)
 
 Every phone ships with a dozen half-viewers that bounce your documents to cloud services.
-Gander is the opposite: one small APK (about 5 MB) that renders everything **on the device**.
+Gander is the opposite: one small APK (about 6 MB) that renders everything **on the device**.
 It cannot phone home because it does not even hold the INTERNET permission.
 
 **[arjun.maniyani.com/gander](https://arjun.maniyani.com/gander/)** &middot;

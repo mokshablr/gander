@@ -40,12 +40,12 @@ Gemacht zum Lesen auf dem Smartphone
 
 Klein und ein Download für alle Smartphones
 
-Rund 5 MB, ein einziges Paket, das auf jedem Prozessor läuft, ganz ohne native Bibliotheken, ab Android 8.0.
+Rund 6 MB, ein einziges Paket, das auf jedem Prozessor läuft, ganz ohne native Bibliotheken, ab Android 8.0.
 
 Ganz ehrlich: Was Gander nicht ist
 
 - Gander ist ein Viewer, kein Editor
-- Alte binäre .ppt-Dateien werden nicht unterstützt. Binäre .xls- und .doc-Dateien schon
+- Alte .ppt-Dateien öffnen sich als Gliederung mit Text und Bildern, ohne das Folienlayout
 - Komplexe PowerPoint-Präsentationen werden nur annähernd dargestellt, und Diagramme in Tabellenkalkulationen werden nicht angezeigt
 - Für alle PDF-Funktionen ist Android System WebView 125 oder neuer nötig. Mit einer älteren Version kann Gander ab Android 9 die Seiten als Bilder anzeigen, ohne Suche und Textauswahl
 - Die App selbst ist auf Englisch

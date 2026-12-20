@@ -40,12 +40,12 @@ Built for reading on a phone
 
 Small, and one download for every phone
 
-About 5 MB, a single build that runs on every processor with no native libraries at all, on Android 8.0 and newer.
+About 6 MB, a single build that runs on every processor with no native libraries at all, on Android 8.0 and newer.
 
 Honest about what it is not
 
 - Gander is a viewer, not an editor
-- Legacy binary .ppt is not supported. Binary .xls and .doc are
+- Old binary .ppt files open as an outline of their text and pictures, without the slide layout
 - Complex PowerPoint decks render approximately, and spreadsheet charts are not drawn
 - Viewing PDFs in full needs Android System WebView 125 or newer. With an older one, on Android 9 and later, Gander can show the pages as pictures, without search or text selection
 

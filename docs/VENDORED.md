@@ -363,18 +363,25 @@ among them. nv.d3 writes those names as HTML into the box a tapped point opens, 
 `processSingleMsg` escapes them there. `test_pptx.py` checks `bars.pptx`.
 
 The eleventh, marked `Gander:`, is also in `genChart` and `processSingleMsg`, for combo charts:
-columns with a line, as PowerPoint makes them, which keep a group for each in one plot. Upstream
-drew only the last group it read, so the columns went and the line was left. The columns are now
-drawn as the tenth change draws them, and `vwLinesOverColumns` draws each line over them with the
-bar chart's own scales, each point at the middle of its category. nv.d3's own chart of bars and
-lines was not used: it puts the bars on a scale of their own, so its lines and category names
-missed the bars. A line on the columns' axis stretches that axis to take it in, and a line whose
-group names other axes gets an axis of its own at the right. A point with no number, such as
-`#N/A`, leaves a gap. The legend names the lines after the columns, and a tap there hides a line.
-The lines are drawn again whenever nv.d3 draws the columns again, straight after a redraw on a
-resize and again when its animation ends. Bars across with a line are drawn as before,
-as only the last group, since PowerPoint does not make that combination. `test_pptx.py` checks
-`combos.pptx`.
+columns with a line or an area, as PowerPoint makes them, which keep a group for each in one plot.
+Upstream drew only the last group it read, so the columns went and the line was left. The columns
+are now drawn as the tenth change draws them, and `vwLinesOverColumns` draws each line and area
+with them on the bar chart's own scales, each point at the middle of its category. nv.d3's own
+chart of bars and lines was not used: it puts the bars on a scale of their own, so its lines and
+category names missed the bars. A line on the columns' axis stretches that axis to take it in, and
+a line whose group names other axes gets an axis of its own on the other side, unless the deck
+hides it. Areas go behind the columns and lines over them, as Office draws them; a group the deck
+stacks is stacked, and one stacked to 100% on the columns' axis is stacked as it is, as LibreOffice
+draws it. A blank cell leaves a gap, is 0 or is passed over, as the chart's `dispBlanksAs` says, and
+a line runs on across an `#N/A`, as Office draws one, unless the chart's `dispNaAsBlank` asks for
+it to be drawn as a blank. Of two groups of columns, one on each axis, the first is drawn, where
+upstream read neither and said the chart had no data. nv.d3's legend is drawn in place of its own,
+which made room for the columns' names alone: it names the lines and areas after the columns, a tap
+there hides one and takes it off its axis, and the columns all come back when the last would go. A
+tapped point of a line opens a box with its name and value, escaped as the tenth change escapes
+them. The lines are drawn again straight after nv.d3 draws the columns again, on a resize or a tap,
+and again when its animation ends. Bars across with a line are drawn as before, as only the last
+group, since PowerPoint does not make that combination. `test_pptx.py` checks `combos.pptx`.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's

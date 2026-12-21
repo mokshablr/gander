@@ -1140,12 +1140,13 @@ def test_an_ampersand_in_a_bar_charts_names_is_drawn_as_one(viewer, page):
     assert missing(page) == []
 
 
-@pytest.mark.parametrize("fixture, name, slides, mark", [
-    ("bars.pptx", "Spent &amp; owed", 9, ".nv-series-1 .nv-bar"),
-    ("bars.pptx", "Research &amp; development", 9, ".nv-series-1 .nv-bar:last-child"),
-    ("slices.pptx", "Plant &amp; Machines", 2, ".nv-slice"),
+@pytest.mark.parametrize("fixture, name, slides, at, mark", [
+    ("bars.pptx", "Spent &amp; owed", 9, 6, ".nv-series-1 .nv-bar"),
+    ("bars.pptx", "Research &amp; development", 9, 6, ".nv-series-1 .nv-bar:last-child"),
+    ("slices.pptx", "Plant &amp; Machines", 2, 1, ".nv-slice"),
+    ("combos.pptx", "What last year came to", 9, 8, ".vw-line-1 .vw-hit"),
 ])
-def test_a_charts_names_are_text_in_the_box_a_tapped_point_opens(viewer, page, made, fixture_path, fixture, name, slides, mark):
+def test_a_charts_names_are_text_in_the_box_a_tapped_point_opens(viewer, page, made, fixture_path, fixture, name, slides, at, mark):
     """
     nv.d3 writes a point's names into its box as HTML, so a name in a crafted deck could put
     markup over the page, and a style of its own hid every slide.
@@ -1156,7 +1157,7 @@ def test_a_charts_names_are_text_in_the_box_a_tapped_point_opens(viewer, page, m
     viewer("pptx.html", made("crafted.pptx", rewritten(fixture_path(fixture), {part: lambda xml: xml.replace(name, crafted)})))
     wait_for_deck(page, slides)
     page.wait_for_timeout(1000)
-    chart = page.locator("#result [id^='chart']").nth(6 if fixture == "bars.pptx" else 1)
+    chart = page.locator("#result [id^='chart']").nth(at)
     chart.scroll_into_view_if_needed()
     # The first category of bars across is the last bar, at the foot
     chart.locator(mark).first.dispatch_event("mouseover")
@@ -1364,21 +1365,34 @@ def test_a_font_name_cannot_carry_markup_or_styles_onto_the_slide(viewer, page, 
 # ---------------------------------------------------------------------------
 
 # Each chart's columns, as [middle, top], by series; its lines' points, as [x, y], and whether
-# each has a gap; the names along each value axis, the right one for a line on an axis of its
-# own; and its legend
+# each has a gap; its areas' tops; the names along each value axis, as [text, y], and where
+# across each stands; its legend's names and their rows; where its plot starts and its legend
+# ends; and whether nv.d3 said it had no data
 COMBO = """
 [...document.querySelectorAll("#result [id^='chart']")].map(chart => {
   const at = e => { const b = e.getBoundingClientRect(); return [Math.round(b.left + b.width / 2), Math.round(b.top)]; };
+  const centre = e => { const b = e.getBoundingClientRect(); return [Math.round(b.left + b.width / 2), Math.round(b.top + b.height / 2)]; };
+  const ticks = s => [...chart.querySelectorAll(s + ' .tick text')].map(t => [t.textContent, centre(t)[1]]);
+  const across = s => { const t = [...chart.querySelectorAll(s + ' .tick text')].map(t => centre(t)[0]); return t.length ? Math.min(...t) : null; };
+  const wrap = chart.querySelector('g.nv-multiBarWithLegend');
   return {
     columns: [...chart.querySelectorAll('.nv-barsWrap .nv-group')].map(g => [...g.querySelectorAll('rect.nv-bar')].map(at)),
     lines: [...chart.querySelectorAll('.vw-line')].map(g => ({
-      points: [...g.querySelectorAll('circle')].map(c => { const b = c.getBoundingClientRect(); return [Math.round(b.left + b.width / 2), Math.round(b.top + b.height / 2)]; }),
+      points: [...g.querySelectorAll('circle.vw-point')].map(centre),
       gap: (g.querySelector('path').getAttribute('d').match(/M/g) || []).length > 1,
       stroke: g.querySelector('path').style.stroke,
     })),
-    left: [...chart.querySelectorAll('.nv-y .tick text')].map(t => [t.textContent, Math.round(t.getBoundingClientRect().top + t.getBoundingClientRect().height / 2)]),
-    right: [...chart.querySelectorAll('.vw-y2 .tick text')].map(t => [t.textContent, Math.round(t.getBoundingClientRect().top + t.getBoundingClientRect().height / 2)]),
+    areas: [...chart.querySelectorAll('.vw-area')].map(a => Math.round(a.getBoundingClientRect().top)),
+    areasFirst: !!chart.querySelector('.vw-areas') && !!(chart.querySelector('.vw-areas').compareDocumentPosition(chart.querySelector('.nv-barsWrap')) & Node.DOCUMENT_POSITION_FOLLOWING),
+    left: ticks('.nv-y'),
+    right: ticks('.vw-y2'),
+    leftX: across('.nv-y'),
+    rightX: across('.vw-y2'),
     legend: [...chart.querySelectorAll('.nv-legend-text')].map(t => t.textContent),
+    rows: new Set([...chart.querySelectorAll('.nv-legend .nv-series')].map(s => Math.round(s.getBoundingClientRect().top))).size,
+    legendFoot: chart.querySelector('.nv-legendWrap').getBoundingClientRect().bottom,
+    plotTop: wrap ? chart.querySelector('svg').getBoundingClientRect().top + wrap.transform.baseVal.consolidate().matrix.f : null,
+    noData: !!chart.querySelector('.nv-noData'),
   };
 })"""
 
@@ -1390,6 +1404,18 @@ def value_at(axis, value):
     return low_y + (value - low) * (high_y - low_y) / (high - low)
 
 
+def combos(page):
+    """combos.pptx's charts, once they have settled."""
+    wait_for_deck(page, 9)
+    page.wait_for_timeout(1000)
+    return page.evaluate(COMBO)
+
+
+def tap_legend(page, chart, name):
+    """A tap on the legend entry of a series by its name, in the chart-th chart."""
+    page.locator("#result [id^='chart']").nth(chart).locator(".nv-legend .nv-series", has_text=name).dispatch_event("click")
+
+
 def test_a_combo_chart_draws_its_columns_and_its_line(viewer, page):
     """
     PowerPoint's combo chart, columns with a line, has a group for each, and PPTXjs drew only
@@ -1398,9 +1424,7 @@ def test_a_combo_chart_draws_its_columns_and_its_line(viewer, page):
     stretches to take it in. The legend names the line after the columns.
     """
     viewer("pptx.html", "combos.pptx")
-    wait_for_deck(page, 3)
-    page.wait_for_timeout(1000)
-    chart = page.evaluate(COMBO)[0]
+    chart = combos(page)[0]
     visits, calls = chart["columns"]
     assert len(visits) == len(calls) == 3
     (line,) = chart["lines"]
@@ -1424,12 +1448,11 @@ def test_a_combo_charts_line_on_an_axis_of_its_own_gets_one_at_the_right(viewer,
     at the right. Drawn on the columns' axis it would lie flat along the foot.
     """
     viewer("pptx.html", "combos.pptx")
-    wait_for_deck(page, 3)
-    page.wait_for_timeout(1000)
-    chart = page.evaluate(COMBO)[1]
+    chart = combos(page)[1]
     (visits,) = chart["columns"]
     (line,) = chart["lines"]
     assert chart["right"], "no axis at the right"
+    assert chart["rightX"] > visits[-1][0] > chart["leftX"]
     assert max(float(t) for t, _ in chart["right"] if t) < 1
     for (x, y), column, value in zip(line["points"], visits, (0.2, 0.5, 0.3)):
         assert abs(x - column[0]) <= 2
@@ -1440,28 +1463,155 @@ def test_a_combo_charts_line_on_an_axis_of_its_own_gets_one_at_the_right(viewer,
     assert missing(page) == []
 
 
-def test_a_combo_charts_line_leaves_a_gap_for_a_point_with_no_number(viewer, page):
-    """A #N/A in the line's series leaves a gap in it, as PowerPoint draws it, not a point at 0."""
+def test_a_combo_charts_line_runs_across_an_na_and_leaves_a_gap_at_a_blank(viewer, page):
+    """
+    Target is 2, #N/A, 4, a blank cell and 3. Office draws a line on across an #N/A, and leaves
+    a gap at a blank cell where the chart says so, as PowerPoint's own charts do.
+    """
     viewer("pptx.html", "combos.pptx")
-    wait_for_deck(page, 3)
-    page.wait_for_timeout(1000)
-    chart = page.evaluate(COMBO)[2]
+    chart = combos(page)[2]
     (line,) = chart["lines"]
-    assert len(line["points"]) == 2
+    assert len(line["points"]) == 3
+    # One run from North to East, over South, and Centre on its own after the gap
     assert line["gap"]
+    visits = chart["columns"][0]
+    assert [x for x, _ in line["points"]] == [visits[0][0], visits[2][0], visits[4][0]]
     assert missing(page) == []
+
+
+def test_a_combo_chart_can_draw_an_na_as_a_blank_and_a_blank_as_0(viewer, page):
+    """
+    The same line, in a chart told to draw an #N/A as a blank cell, as Office 2019 can be,
+    and a blank cell as 0: both are points at 0, with no gap.
+    """
+    viewer("pptx.html", "combos.pptx")
+    chart = combos(page)[3]
+    (line,) = chart["lines"]
+    assert len(line["points"]) == 5 and not line["gap"]
+    for (_, y), value in zip(line["points"], (2, 0, 4, 0, 3)):
+        assert abs(y - value_at(chart["left"], value)) <= 2
+
+
+def test_a_combo_chart_with_columns_on_both_axes_draws_the_first_and_its_line(viewer, page):
+    """
+    Columns on each axis come as two groups of columns, which PPTXjs read as none, so the
+    chart said it had no data. The first group is drawn, and the line with it.
+    """
+    viewer("pptx.html", "combos.pptx")
+    chart = combos(page)[4]
+    assert not chart["noData"]
+    (visits,) = chart["columns"]
+    assert len(visits) == 3
+    (line,) = chart["lines"]
+    assert len(line["points"]) == 3
+    assert chart["legend"] == ["Visits", "Target"]
+
+
+def test_a_combo_chart_with_its_columns_on_the_right_axis_puts_the_lines_at_the_left(viewer, page):
+    """
+    Columns on the second axis, at the right, and a line on the first, at the left. Both
+    axes were put at the right, the line's on its far side, as if the columns' were the first.
+    """
+    viewer("pptx.html", "combos.pptx")
+    chart = combos(page)[5]
+    (visits,) = chart["columns"]
+    (line,) = chart["lines"]
+    assert chart["leftX"] > visits[-1][0], "the columns' axis is not at the right"
+    assert chart["rightX"] < visits[0][0], "the line's axis is not at the left"
+    for (_, y), value in zip(line["points"], (0.2, 0.5, 0.3)):
+        assert abs(y - value_at(chart["right"], value)) <= 2
+    assert abs(visits[1][1] - value_at(chart["left"], 300)) <= 2
+
+
+def test_a_combo_charts_line_on_a_hidden_axis_of_its_own_keeps_its_scale(viewer, page):
+    """The deck hides the line's own axis: no axis is drawn for it, and the line keeps its scale."""
+    viewer("pptx.html", "combos.pptx")
+    chart = combos(page)[6]
+    assert chart["right"] == []
+    (line,) = chart["lines"]
+    foot = value_at(chart["left"], 0)
+    (_, low), (_, high), _ = line["points"]
+    # 0.5 stands two and a half times as high as 0.2, and not along the foot
+    assert foot - high > 100
+    assert abs((foot - high) / (foot - low) - 2.5) < 0.1
+
+
+def test_a_combo_charts_area_is_drawn_behind_its_columns(viewer, page):
+    """Columns with an area: the area is drawn, behind the columns as Office draws it, up to 4."""
+    viewer("pptx.html", "combos.pptx")
+    chart = combos(page)[7]
+    assert len(chart["columns"][0]) == 3
+    (top,) = chart["areas"]
+    assert chart["areasFirst"]
+    assert abs(top - value_at(chart["left"], 4)) <= 2
+    assert chart["legend"] == ["Visits", "Plan"]
+
+
+def test_a_combo_charts_legend_of_two_rows_stays_above_the_plot(viewer, page):
+    """
+    nv.d3 made room above the plot for the columns' names alone, so when the lines' names took
+    the legend to a second row it ran over the top of the plot.
+    """
+    viewer("pptx.html", "combos.pptx")
+    chart = combos(page)[8]
+    assert len(chart["legend"]) == 4
+    assert chart["rows"] >= 2
+    assert chart["legendFoot"] <= chart["plotTop"] + 1
+
+
+def test_a_combo_charts_columns_come_back_when_the_last_is_hidden(viewer, page):
+    """
+    nv.d3 brings a chart's series back when the last is hidden, and counted the line among
+    them, so hiding both columns left none, and the line lost its categories and went too.
+    """
+    viewer("pptx.html", "combos.pptx")
+    combos(page)
+    tap_legend(page, 0, "Visits")
+    tap_legend(page, 0, "Calls")
+    page.wait_for_timeout(1000)
+    chart = page.evaluate(COMBO)[0]
+    visits, calls = chart["columns"]
+    assert len(visits) == len(calls) == 3
+    (line,) = chart["lines"]
+    assert len(line["points"]) == 3
+
+
+def test_a_combo_charts_hidden_line_leaves_its_axis(viewer, page):
+    """A line hidden from the legend no longer stretches the axis it was on."""
+    viewer("pptx.html", "combos.pptx")
+    # Visits' tallest column is 3, under a line that runs to 9; with the line hidden the axis
+    # runs to 3, and the column stands three times as tall
+    tallest = lambda chart: value_at(chart["left"], 0) - chart["columns"][0][1][1]
+    before = combos(page)[8]
+    tap_legend(page, 8, "Target for the year")
+    page.wait_for_timeout(1000)
+    after = page.evaluate(COMBO)[8]
+    assert len(after["lines"]) == 1
+    assert tallest(after) > 2.5 * tallest(before)
+
+
+def test_a_combo_charts_tapped_line_point_opens_a_box_with_its_value(viewer, page):
+    """A line's points opened nothing when tapped, where a column opens its name and value."""
+    viewer("pptx.html", "combos.pptx")
+    combos(page)
+    chart = page.locator("#result [id^='chart']").first
+    chart.scroll_into_view_if_needed()
+    chart.locator(".vw-line .vw-hit").nth(2).dispatch_event("mouseover")
+    page.wait_for_function("() => [...document.querySelectorAll('.nvtooltip')].some(t => t.textContent.includes('Target'))",
+                           timeout=5000)
+    text = page.evaluate("() => [...document.querySelectorAll('.nvtooltip')].map(t => t.textContent).join(' ')")
+    assert "East" in text and "4" in text
 
 
 def test_a_combo_charts_lines_and_legend_follow_a_resize_at_once(viewer, page):
     """
     nv.d3 draws the columns again on a resize, which on a phone comes with every slide of the
-    title bar, and its legend then named the columns alone until its animation ended. The lines
-    and the legend are drawn again straight after, the points at their categories' new middles.
+    title bar, and its legend then named the columns alone until its animation ended, and on a
+    tap after a resize too. The lines and the legend are drawn again straight after, the points
+    at their categories' new middles.
     """
     viewer("pptx.html", "combos.pptx")
-    wait_for_deck(page, 3)
-    page.wait_for_timeout(1000)
-    before = page.evaluate(COMBO)[0]
+    before = combos(page)[0]
     page.set_viewport_size({"width": 700, "height": 900})
     page.wait_for_timeout(100)
     after = page.evaluate(COMBO)[0]
@@ -1473,3 +1623,7 @@ def test_a_combo_charts_lines_and_legend_follow_a_resize_at_once(viewer, page):
     for (x, _), v, c in zip(settled["lines"][0]["points"], visits, calls):
         assert abs(x - (v[0] + c[0]) / 2) <= 2
     assert settled["legend"] == ["Visits", "Calls", "Target"]
+    tap_legend(page, 0, "Calls")
+    tapped = page.evaluate(COMBO)[0]
+    assert tapped["legend"] == ["Visits", "Calls", "Target"]
+    assert len(tapped["lines"]) == 1

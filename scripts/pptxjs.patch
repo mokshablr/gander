@@ -1,5 +1,5 @@
 diff --git a/app/src/main/assets/viewer/lib/pptx/pptxjs.js b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-index e17e480..2a9e7d7 100644
+index e17e480..2ed2e59 100644
 --- a/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 +++ b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 @@ -781,6 +781,11 @@
@@ -289,16 +289,16 @@ index e17e480..2a9e7d7 100644
              var plotArea = getTextByPathList(content, ["c:chartSpace", "c:chart", "c:plotArea"]);
  
              var chartData = null;
-+            // Gander: the column group of a combo chart, and its line groups (see below)
-+            var columns = null, lineGroups = [];
++            // Gander: the column group of a combo chart, and its line and area groups (see below)
++            var columns = null, overGroups = [];
              for (var key in plotArea) {
                  switch (key) {
                      case "c:lineChart":
-+                        eachElement(plotArea[key], function (group) { lineGroups.push(group); return ""; });
++                        eachElement(plotArea[key], function (group) { overGroups.push({ group: group, area: false }); return ""; });
                          chartData = {
                              "type": "createChart",
                              "data": {
-@@ -10251,15 +10455,25 @@
+@@ -10251,15 +10455,27 @@
                              }
                          };
                          break;
@@ -306,17 +306,19 @@ index e17e480..2a9e7d7 100644
 +                    // left out, so that bars across and stacked bars were drawn as columns side
 +                    // by side. The schema's defaults are columns side by side. Bars across list
 +                    // their first category at the foot, unless the category axis, or the date
-+                    // axis of a deck of dates, is reversed.
++                    // axis of a deck of dates, is reversed. Of two groups of columns, as one on
++                    // each axis, the first is drawn, where upstream read neither and drew nothing.
                      case "c:barChart":
++                        var barGroup = plotArea[key].constructor === Array ? plotArea[key][0] : plotArea[key];
                          chartData = {
                              "type": "createChart",
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "barChart",
 -                                "chartData": extractChartData(plotArea[key]["c:ser"])
-+                                "chartData": extractChartData(plotArea[key]["c:ser"]),
-+                                "across": getTextByPathList(plotArea[key], ["c:barDir", "attrs", "val"]) === "bar",
-+                                "grouping": getTextByPathList(plotArea[key], ["c:grouping", "attrs", "val"]) || "clustered",
++                                "chartData": extractChartData(barGroup["c:ser"]),
++                                "across": getTextByPathList(barGroup, ["c:barDir", "attrs", "val"]) === "bar",
++                                "grouping": getTextByPathList(barGroup, ["c:grouping", "attrs", "val"]) || "clustered",
 +                                "reversed": [getTextByPathList(plotArea, ["c:catAx", "c:scaling", "c:orientation", "attrs", "val"]),
 +                                    getTextByPathList(plotArea, ["c:dateAx", "c:scaling", "c:orientation", "attrs", "val"])].indexOf("maxMin") >= 0
                              }
@@ -325,7 +327,7 @@ index e17e480..2a9e7d7 100644
                          break;
                      case "c:pieChart":
                          chartData = {
-@@ -10267,7 +10481,8 @@
+@@ -10267,7 +10483,8 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pieChart",
@@ -335,7 +337,7 @@ index e17e480..2a9e7d7 100644
                              }
                          };
                          break;
-@@ -10277,7 +10492,21 @@
+@@ -10277,11 +10494,26 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pie3DChart",
@@ -358,27 +360,61 @@ index e17e480..2a9e7d7 100644
                              }
                          };
                          break;
-@@ -10309,6 +10538,28 @@
+                     case "c:areaChart":
++                        eachElement(plotArea[key], function (group) { overGroups.push({ group: group, area: true }); return ""; });
+                         chartData = {
+                             "type": "createChart",
+                             "data": {
+@@ -10309,6 +10541,57 @@
                  }
              }
  
-+            // Gander: a combo chart, columns with a line as PowerPoint makes it, has a group for
-+            // each in its plot, and upstream drew only the last group it read, so the columns
-+            // went and the line was left. The columns are drawn as their own chart, and each
-+            // line over them, on the columns' axis or on one of its own at the right where its
-+            // group names other axes. PowerPoint does not put bars across with a line.
-+            if (columns !== null && lineGroups.length > 0 && !columns.data.across) {
++            // Gander: a combo chart, columns with a line or an area as PowerPoint makes it, has a
++            // group for each in its plot, and upstream drew only the last group it read, so the
++            // columns went and the line was left. The columns are drawn as their own chart, and
++            // each line and area with them (vwLinesOverColumns), on the columns' axis or, where
++            // its group names other axes, on one of its own on the other side. PowerPoint does
++            // not put bars across with a line.
++            if (columns !== null && overGroups.length > 0 && !columns.data.across && columns.data.chartData.length > 0) {
++                var chartNode = getTextByPathList(content, ["c:chartSpace", "c:chart"]);
++                // A blank cell leaves a gap unless the chart says otherwise, as Office draws a
++                // line, and Office has always drawn a line on across an #N/A
++                var blanks = getTextByPathList(chartNode, ["c:dispBlanksAs", "attrs", "val"]) || "gap";
++                var naBlank = vwNaAsBlank(chartNode);
 +                var axes = function (group) {
 +                    var ids = [];
 +                    eachElement(getTextByPathList(group, ["c:axId"]), function (id) { ids.push(id["attrs"]["val"]); return ""; });
-+                    return ids.join(" ");
++                    return ids;
 +                };
-+                var barGroup = plotArea["c:barChart"].constructor === Array ? plotArea["c:barChart"][0] : plotArea["c:barChart"];
-+                columns.data.lines = [];
-+                lineGroups.forEach(function (group) {
-+                    var right = axes(group) !== axes(barGroup);
-+                    extractChartData(group["c:ser"]).forEach(function (series) {
-+                        columns.data.lines.push({ key: series.key, values: series.values, right: right });
++                var valueAxis = function (group) {
++                    var ids = axes(group), found;
++                    eachElement(plotArea["c:valAx"], function (ax) {
++                        if (ids.indexOf(getTextByPathList(ax, ["c:axId", "attrs", "val"])) >= 0) found = ax;
++                        return "";
++                    });
++                    return found;
++                };
++                var columnAxis = valueAxis(barGroup);
++                columns.data.columnsRight = getTextByPathList(columnAxis, ["c:axPos", "attrs", "val"]) === "r";
++                columns.data.ownAxisShown = false;
++                columns.data.over = [];
++                overGroups.forEach(function (o, n) {
++                    var own = axes(o.group).join(" ") !== axes(barGroup).join(" ");
++                    if (own && getTextByPathList(valueAxis(o.group), ["c:delete", "attrs", "val"]) !== "1") columns.data.ownAxisShown = true;
++                    var grouping = getTextByPathList(o.group, ["c:grouping", "attrs", "val"]) || "standard";
++                    // The columns' axis is in percent only where the columns are, so a group
++                    // stacked to 100% on it is stacked as it is, as LibreOffice draws one
++                    if (!own && grouping === "percentStacked" && columns.data.grouping !== "percentStacked") grouping = "stacked";
++                    // Office draws a blank in a stack as 0
++                    var stacked = grouping === "stacked" || grouping === "percentStacked";
++                    var names = extractChartData(o.group["c:ser"]);
++                    eachElement(o.group["c:ser"], function (ser, i) {
++                        columns.data.over.push({
++                            key: names[i].key,
++                            values: vwPoints(ser, stacked ? "zero" : blanks, naBlank),
++                            own: own, area: o.area, group: n, grouping: grouping
++                        });
++                        return "";
 +                    });
 +                });
 +                chartData = columns;
@@ -387,71 +423,220 @@ index e17e480..2a9e7d7 100644
              if (chartData !== null) {
                  MsgQueue.push(chartData);
              }
-@@ -10317,6 +10568,132 @@
+@@ -10317,6 +10600,281 @@
              return result;
          }
  
-+        // Gander: a combo chart's lines, drawn over its columns once nv.d3 has placed them, and
-+        // again each time it draws them anew, as on a resize or a tap on the legend. nv.d3's
-+        // own chart of bars and lines puts the bars on a scale of their own, so its lines and
-+        // category names missed the bars; here each point is at the middle of its category.
-+        // A line on the columns' axis stretches that axis to take it in, and one on an axis of
-+        // its own gets one at the right. A point with no number, as #N/A, leaves a gap. The
-+        // legend names the lines after the columns, and a tap there hides a line as a column.
-+        function vwLinesOverColumns(chart, lines, columns, chartID) {
++        // Gander: a combo chart's lines and areas, drawn with its columns once nv.d3 has placed
++        // them, and again each time it draws them anew, as on a resize or a tap on the legend.
++        // nv.d3's own chart of bars and lines puts the bars on a scale of their own, so its
++        // lines and category names missed the bars; here each point is at the middle of its
++        // category. A line on the columns' axis stretches that axis to take it in, and one on
++        // an axis of its own gets that axis on the other side, unless the deck hides it. Areas
++        // go behind the columns and lines over them, as Office draws them, and a group the
++        // deck stacks is stacked. nv.d3's legend is drawn here in place of its own, which made
++        // room for the columns' names alone, so a legend of more rows ran over the plot. It
++        // names the lines and areas after the columns, a tap there hides one and takes it off
++        // its axis, and the columns all come back when the last would go, as nv.d3 brings a
++        // chart's series back. A tapped point of a line opens a box with its value.
++        function vwLinesOverColumns(chart, d, columns, chartID) {
++            var over = d.over;
 +            // nv.d3's colours, in the order the columns take them, which its defaultColor
 +            // hands out in the order it is asked
 +            var palette = d3.scale.category20().range();
-+            var numbers = function (series) {
-+                return series.values.map(function (p) { return p.y; }).filter(function (y) { return !isNaN(y); });
-+            };
-+            var left = [], right = [];
-+            lines.forEach(function (line, i) {
-+                line.color = palette[(columns.length + i) % palette.length];
-+                var axis = line.right ? right : left;
-+                axis.push.apply(axis, numbers(line));
-+            });
-+            if (left.length > 0) chart.forceY([Math.min.apply(null, left.concat(0)), Math.max.apply(null, left.concat(0))]);
-+            if (right.length > 0) chart.margin({ right: 60 });
++            over.forEach(function (s, i) { s.color = palette[(columns.length + i) % palette.length]; });
++            var legendOn = chart.showLegend();
++            chart.showLegend(false);
++            var legend = nv.models.legend().color(function (s, i) { return s.color || palette[i % palette.length]; });
++            var tip = nv.models.tooltip().duration(0)
++                .headerFormatter(function (x) { return chart.xAxis.tickFormat()(x); })
++                .valueFormatter(function (v) { return String(Math.round(v * 10000) / 10000); });
++            chart.vwTooltip = tip;
++            if (d.columnsRight) chart.rightAlignYAxis(true);
++            if (d.columnsRight || d.ownAxisShown) chart.margin({ right: 60 });
 +
++            // Where each shown point is drawn, p.top, and the foot of its area, p.base: stacked
++            // on the shown series before it in its group where the deck stacks the group
++            var stackUp = function () {
++                var groups = {};
++                over.forEach(function (s) {
++                    if (!s.disabled) (groups[s.group] = groups[s.group] || []).push(s);
++                });
++                Object.keys(groups).forEach(function (g) {
++                    var list = groups[g], grouping = list[0].grouping;
++                    var stacked = grouping === "stacked" || grouping === "percentStacked";
++                    var total = {}, base = {};
++                    list.forEach(function (s) {
++                        s.values.forEach(function (p) { total[p.x] = (total[p.x] || 0) + Math.abs(p.y || 0); });
++                    });
++                    list.forEach(function (s) {
++                        s.values.forEach(function (p) {
++                            if (!stacked) {
++                                p.base = 0;
++                                p.top = p.y;
++                                return;
++                            }
++                            var y = p.y || 0;
++                            if (grouping === "percentStacked") y = total[p.x] ? y / total[p.x] : 0;
++                            p.base = base[p.x] || 0;
++                            p.top = p.base + y;
++                            base[p.x] = p.top;
++                        });
++                    });
++                });
++            };
++            // What an axis must reach, from 0, for the shown series on it
++            var reach = function (own) {
++                var values = [0];
++                over.forEach(function (s) {
++                    if (s.disabled || s.own !== own) return;
++                    s.values.forEach(function (p) {
++                        if (!isNaN(p.top)) values.push(p.top);
++                        if (s.area) values.push(p.base);
++                    });
++                });
++                return d3.extent(values);
++            };
++            var stretch = function () {
++                stackUp();
++                chart.forceY(reach(false));
++            };
++
++            var settling = false;
 +            var draw = function () {
 +                var box = d3.select("#" + chartID + " svg");
 +                var bars = box.select(".nv-barsWrap");
 +                if (bars.empty()) return;
 +                var plot = d3.select(bars.node().parentNode);
-+                plot.selectAll(".vw-lines, .vw-y2").remove();
 +                var x = chart.multibar.xScale(), y = chart.multibar.yScale();
 +                var width = x.rangeExtent()[1], height = y.range()[0];
-+                var y2 = null;
-+                if (right.length > 0) {
-+                    y2 = d3.scale.linear()
-+                        .domain([Math.min.apply(null, right.concat(0)), Math.max.apply(null, right.concat(0))])
-+                        .range([height, 0]).nice();
-+                    plot.append("g").attr("class", "nv-axis vw-y2")
-+                        .attr("transform", "translate(" + width + ",0)")
-+                        .call(d3.svg.axis().scale(y2).orient("right").ticks(Math.max(2, Math.floor(height / 36))));
++                if (legendOn) {
++                    legend.width(width);
++                    var key = box.select(".nv-legendWrap").datum(columns.concat(over)).call(legend);
++                    if (legend.height() !== chart.margin().top && !settling) {
++                        settling = true;
++                        chart.margin({ top: legend.height() });
++                        chart.update();
++                        settling = false;
++                        return draw();
++                    }
++                    key.attr("transform", "translate(0," + -chart.margin().top + ")");
 +                }
++                plot.selectAll(".vw-lines, .vw-areas, .vw-y2").remove();
++                stackUp();
++                var y2 = null;
++                if (over.some(function (s) { return s.own && !s.disabled; })) {
++                    y2 = d3.scale.linear().domain(reach(true)).range([height, 0]).nice();
++                    if (d.ownAxisShown) {
++                        plot.append("g").attr("class", "nv-axis vw-y2")
++                            .attr("transform", "translate(" + (d.columnsRight ? 0 : width) + ",0)")
++                            .call(d3.svg.axis().scale(y2).orient(d.columnsRight ? "left" : "right")
++                                .ticks(Math.max(2, Math.floor(height / 36))));
++                    }
++                }
++                // d3's ordinal scale takes a category it does not know into its domain, so one
++                // the columns do not have is left out before the scale is asked
++                var categories = x.domain();
++                var at = function (p) { return x(p.x) + x.rangeBand() / 2; };
++                var shown = function (p) { return !isNaN(p.y); };
++                var under = plot.insert("g", ".nv-barsWrap").attr("class", "vw-areas");
++                // nv.d3's columns let what is behind them show through, which over an area
++                // muddies both, and Office draws them whole
++                var areas = over.some(function (s) { return s.area && !s.disabled; });
++                bars.selectAll("rect.nv-bar").style("fill-opacity", areas ? 1 : null);
 +                var wrap = plot.append("g").attr("class", "vw-lines");
-+                lines.forEach(function (line, i) {
-+                    if (line.disabled) return;
-+                    var scale = line.right ? y2 : y;
-+                    var at = function (p) { return x(p.x) + x.rangeBand() / 2; };
++                over.forEach(function (s, i) {
++                    if (s.disabled) return;
++                    var scale = s.own ? y2 : y;
++                    var top = function (p) { return scale(p.top); };
++                    var points = s.values.filter(function (p) { return categories.indexOf(p.x) >= 0; });
++                    if (s.area) {
++                        under.append("path").attr("class", "vw-area vw-area-" + i)
++                            .attr("d", d3.svg.area().defined(shown).x(at).y0(function (p) { return scale(p.base); }).y1(top)(points))
++                            .style({ fill: s.color, stroke: s.color });
++                        return;
++                    }
 +                    var g = wrap.append("g").attr("class", "vw-line vw-line-" + i);
 +                    g.append("path")
-+                        .attr("d", d3.svg.line().defined(function (p) { return !isNaN(p.y); })
-+                            .x(at).y(function (p) { return scale(p.y); })(line.values))
-+                        .style({ fill: "none", stroke: line.color, "stroke-width": 2 });
-+                    g.selectAll("circle").data(line.values.filter(function (p) { return !isNaN(p.y); }))
++                        .attr("d", d3.svg.line().defined(shown).x(at).y(top)(points))
++                        .style({ fill: "none", stroke: s.color, "stroke-width": 2 });
++                    var marks = points.filter(shown);
++                    g.selectAll("circle.vw-point").data(marks)
 +                        .enter().append("circle")
-+                        .attr({ cx: at, cy: function (p) { return scale(p.y); }, r: 3 })
-+                        .style({ fill: line.color, stroke: line.color });
++                        .attr({ "class": "vw-point", cx: at, cy: top, r: 3 })
++                        .style({ fill: s.color, stroke: s.color });
++                    // A point is small for a finger, so each has a wider ring that takes the tap
++                    g.selectAll("circle.vw-hit").data(marks)
++                        .enter().append("circle")
++                        .attr({ "class": "vw-hit", cx: at, cy: top, r: 12 })
++                        .style({ fill: "transparent", stroke: "none", "pointer-events": "all" })
++                        .on("mouseover", function (p) {
++                            tip.data({ value: p.x, series: { key: s.key, value: p.y, color: s.color } }).hidden(false);
++                        })
++                        .on("mousemove", function () { tip(); })
++                        .on("mouseout", function () { tip.hidden(true); });
 +                });
-+                if (chart.showLegend()) {
-+                    box.select(".nv-legendWrap").datum(columns.concat(lines)).call(chart.legend);
-+                }
 +            };
++            var refresh = function () {
++                stretch();
++                chart.update();
++                draw();
++            };
++            legend.dispatch.on("stateChange", function () {
++                if (columns.every(function (s) { return s.disabled; })) {
++                    columns.forEach(function (s) { s.disabled = false; });
++                }
++                tip.hidden(true);
++                refresh();
++            });
++            stretch();
 +            chart.dispatch.on("renderEnd.vwLines", draw);
 +            chart.vwDrawLines = draw;
++            chart.vwRefresh = refresh;
++        }
++
++        // Gander: the points of a line or an area over a combo chart's columns, one for each of
++        // its categories. A blank cell leaves a gap, is 0 or is passed over, as the chart's
++        // dispBlanksAs says. An #N/A is passed over, so a line runs on across it, unless the
++        // chart asks for it to be drawn as a blank cell.
++        function vwPoints(ser, blanks, naBlank) {
++            var cache = getTextByPathList(ser, ["c:val", "c:numRef", "c:numCache"]);
++            var cells = {}, count = parseInt(getTextByPathList(cache, ["c:ptCount", "attrs", "val"])) || 0;
++            eachElement(getTextByPathList(cache, ["c:pt"]), function (pt) {
++                var idx = parseInt(pt["attrs"]["idx"]);
++                cells[idx] = pt["c:v"];
++                count = Math.max(count, idx + 1);
++                return "";
++            });
++            var points = [];
++            for (var i = 0; i < count; i++) {
++                var y = parseFloat(cells[i]);
++                if (cells[i] !== undefined && !isNaN(y)) {
++                    points.push({ x: String(i), y: y });
++                } else if ((cells[i] === undefined || naBlank) && blanks !== "span") {
++                    points.push({ x: String(i), y: blanks === "zero" ? 0 : NaN });
++                }
++            }
++            return points;
++        }
++
++        // Gander: whether a chart draws an #N/A as a blank cell, which Office 2019 can be told
++        // to do, in an extension of its own; by default it does not
++        function vwNaAsBlank(chartNode) {
++            var found = false;
++            eachElement(getTextByPathList(chartNode, ["c:extLst", "c:ext"]), function (ext) {
++                if (typeof ext !== "object") return "";
++                Object.keys(ext).forEach(function (k) {
++                    if (!/:dataDisplayOptions16$/.test(k) || typeof ext[k] !== "object") return;
++                    Object.keys(ext[k]).forEach(function (j) {
++                        if (!/:dispNaAsBlank$/.test(j)) return;
++                        var val = getTextByPathList(ext[k][j], ["attrs", "val"]);
++                        found = val === "1" || val === "true";
++                    });
++                });
++                return "";
++            });
++            return found;
 +        }
 +
 +        // Gander: a bar chart gives every series a point for each category, 0 where a cell is
@@ -520,7 +705,7 @@ index e17e480..2a9e7d7 100644
          function genDiagram(node, warpObj, source, sType) {
              //console.log(warpObj)
              //readXmlFile(zip, sldFileName)
-@@ -10896,7 +11273,9 @@
+@@ -10896,7 +11454,9 @@
                  typeface = getTextByPathList(fontSchemeNode, [fontGrup, "a:latin", "attrs", "typeface"]);
              }
  
@@ -531,7 +716,7 @@ index e17e480..2a9e7d7 100644
          }
  
          function getFontColorPr(node, pNode, lstStyle, pFontStyle, lvl, idx, type, warpObj) {
-@@ -13189,6 +13568,12 @@
+@@ -13189,6 +13749,12 @@
              return color;
          }
  
@@ -544,7 +729,7 @@ index e17e480..2a9e7d7 100644
          function extractChartData(serNode) {
  
              var dataMat = new Array();
-@@ -13213,18 +13598,18 @@
+@@ -13213,18 +13779,18 @@
              } else {
                  eachElement(serNode, function (innerNode, index) {
                      var dataRow = new Array();
@@ -566,7 +751,7 @@ index e17e480..2a9e7d7 100644
                              return "";
                          });
                      }
-@@ -13748,12 +14133,29 @@
+@@ -13748,12 +14314,29 @@
  
                  ptrn += fillterNode;
              }
@@ -597,7 +782,7 @@ index e17e480..2a9e7d7 100644
              }
              ptrn += '</pattern>';
  
-@@ -13782,7 +14184,15 @@
+@@ -13782,7 +14365,15 @@
  
          function processMsgQueue(queue) {
              for (var i = 0; i < queue.length; i++) {
@@ -613,7 +798,7 @@ index e17e480..2a9e7d7 100644
              }
          }
  
-@@ -13803,16 +14213,63 @@
+@@ -13803,16 +14394,63 @@
                      chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
                      break;
                  case "barChart":
@@ -656,7 +841,7 @@ index e17e480..2a9e7d7 100644
 +                        chart.margin({ left: leftMargin });
 +                        chart.xAxis.tickFormat(function (d) { return fitName(chartData[0].xlabels[d] || d); });
 +                    }
-+                    if (d.lines) vwLinesOverColumns(chart, d.lines, data, chartID);
++                    if (d.over) vwLinesOverColumns(chart, d, data, chartID);
                      break;
                  case "pieChart":
                  case "pie3DChart":
@@ -679,13 +864,13 @@ index e17e480..2a9e7d7 100644
                      break;
                  case "areaChart":
                      data = chartData;
-@@ -13844,11 +14301,29 @@
+@@ -13844,13 +14482,30 @@
  
              if (chart !== null) {
  
 +                // Gander: nv.d3 writes the names into the box a tapped point opens as HTML,
 +                // where a deck's own name could put markup over the page
-+                [chart.tooltip, chart.interactiveLayer && chart.interactiveLayer.tooltip].forEach(function (box) {
++                [chart.tooltip, chart.interactiveLayer && chart.interactiveLayer.tooltip, chart.vwTooltip].forEach(function (box) {
 +                    if (!box) return;
 +                    ["keyFormatter", "headerFormatter"].forEach(function (part) {
 +                        var written = box[part]();
@@ -698,18 +883,21 @@ index e17e480..2a9e7d7 100644
                      .datum(data)
                      .transition().duration(500)
                      .call(chart);
-+                // Gander: a combo chart's lines, which nv.d3 does not draw (vwLinesOverColumns),
-+                // drawn again straight after each redraw on a resize, which on a phone comes with
-+                // every slide of the title bar, so the legend never shows the columns alone
-+                if (chart.vwDrawLines) {
+-
+-                nv.utils.windowResize(chart.update);
++                // Gander: a combo chart's lines and areas, which nv.d3 does not draw
++                // (vwLinesOverColumns), drawn again straight after each redraw on a resize, which
++                // on a phone comes with every slide of the title bar
++                if (chart.vwRefresh) {
 +                    chart.vwDrawLines();
-+                    var redraw = chart.update;
-+                    chart.update = function () { redraw(); chart.vwDrawLines(); };
++                    nv.utils.windowResize(chart.vwRefresh);
++                } else {
++                    nv.utils.windowResize(chart.update);
 +                }
- 
-                 nv.utils.windowResize(chart.update);
                  isDone = true;
-@@ -14019,40 +14494,16 @@
+             }
+ 
+@@ -14019,40 +14674,16 @@
              }
              return aNum;
          }

@@ -2,8 +2,10 @@
 
 ## Unreleased
 
-- A slide's combo chart, columns with a line, draws both. Only the line was drawn and the columns
-  were left out. A line on an axis of its own gets that axis at the right.
+- A slide's combo chart, columns with a line or an area, draws them all. Only the last was drawn,
+  so the columns were left out. A line on an axis of its own gets that axis on the other side, a
+  line runs on across an #N/A and leaves a gap at a blank cell as PowerPoint draws it, and a tap
+  on a point of the line shows its value.
 
 ## 2.15 (2026-12-20)
 

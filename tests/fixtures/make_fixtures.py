@@ -2420,11 +2420,16 @@ def bars() -> None:
 
 def combos() -> None:
     """
-    Columns with a line in the same chart, as PowerPoint's combo charts are: a line on the
-    columns' own axis, a line on an axis of its own at the right, and a line with a gap in it.
-    PPTXjs drew each chart's last group alone, so the columns went and only the line was left.
-    python-pptx writes no combo chart, so the line's series is moved out of a column chart's
-    group into a line group of its own, as PowerPoint writes it.
+    Columns with lines and areas in the same chart, as PowerPoint's combo charts are. PPTXjs drew
+    each chart's last group alone, so the columns went and only the line was left. python-pptx
+    writes no combo chart, so series are moved out of a column chart's group into groups of
+    their own, as PowerPoint writes them. In turn: a line on the columns' own axis; a line on an
+    axis of its own at the right; a line across an #N/A, with a gap at a blank cell, as Office
+    draws them; the same chart told to draw an #N/A as a blank and a blank as 0; columns on both
+    axes, the second group's left out, with a line; columns on the axis at the right with a
+    line on the axis at the left; a line on an axis of its own that the deck hides; columns
+    with an area behind them; and a chart 4 inches wide whose long names take two rows of
+    legend, with a line far above the columns.
     """
     from lxml import etree
     from pptx import Presentation
@@ -2436,61 +2441,110 @@ def combos() -> None:
     def sub(parent, tag, **attrs):
         return etree.SubElement(parent, qn(tag), {k: str(v) for k, v in attrs.items()})
 
-    def combo(prs, title, series, right=False):
+    def combo(prs, title, series, kinds, categories=("North", "South", "East"), width=8,
+              columns_second=False, hide_second=False):
+        """
+        kinds names each series' group: bar, bar2, line, line2 or area, a 2 for the axes of
+        their own. columns_second puts the columns on those, and the line on the first.
+        """
         slide = prs.slides.add_slide(prs.slide_layouts[5])
         slide.shapes.title.text = title
         data = CategoryChartData()
-        data.categories = ["North", "South", "East"]
+        data.categories = categories
         for name, values in series:
             data.add_series(name, values)
         shape = slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(1), Inches(2),
-                                       Inches(8), Inches(5), data)
+                                       Inches(width), Inches(5), data)
         plot = shape.chart._chartSpace.find(".//" + qn("c:plotArea"))
         bars = plot.find(qn("c:barChart"))
-        cat_id, val_id = [a.get("val") for a in bars.findall(qn("c:axId"))]
-        line = etree.Element(qn("c:lineChart"))
-        sub(line, "c:grouping", val="standard")
-        sub(line, "c:varyColors", val="0")
-        ser = bars.findall(qn("c:ser"))[-1]
-        bars.remove(ser)
-        for flag in ser.findall(qn("c:invertIfNegative")):
-            ser.remove(flag)
-        line.append(ser)
-        sub(line, "c:marker", val="1")
-        if right:
-            cat_id, val_id = "70000001", "70000002"
-        sub(line, "c:axId", val=cat_id)
-        sub(line, "c:axId", val=val_id)
-        bars.addnext(line)
-        if right:
-            # A category axis of its own that is not shown, and a value axis at the right
-            # that crosses the categories at their end, as PowerPoint writes a secondary axis
+        first = [a.get("val") for a in bars.findall(qn("c:axId"))]
+        second = ["70000001", "70000002"]
+        groups, after = {}, bars
+        for ser, kind in zip(bars.findall(qn("c:ser")), kinds):
+            if kind == "bar":
+                continue
+            if kind not in groups:
+                tag = "c:barChart" if kind == "bar2" else "c:areaChart" if kind == "area" else "c:lineChart"
+                group = etree.Element(qn(tag))
+                if kind == "bar2":
+                    sub(group, "c:barDir", val="col")
+                    sub(group, "c:grouping", val="clustered")
+                else:
+                    sub(group, "c:grouping", val="standard")
+                sub(group, "c:varyColors", val="0")
+                after.addnext(group)
+                groups[kind], after = group, group
+            bars.remove(ser)
+            if kind != "bar2":
+                for flag in ser.findall(qn("c:invertIfNegative")):
+                    ser.remove(flag)
+            groups[kind].append(ser)
+        for kind, group in groups.items():
+            if kind.startswith("line"):
+                sub(group, "c:marker", val="1")
+            ids = second if kind.endswith("2") else first
+            for axis in ids:
+                sub(group, "c:axId", val=axis)
+        if columns_second:
+            for axis, id_ in zip(bars.findall(qn("c:axId")), second):
+                axis.set("val", id_)
+        if columns_second or any(kind.endswith("2") for kind in kinds):
+            # A category axis of its own that is not shown, and a value axis at the right that
+            # crosses the categories at their end, as PowerPoint writes a secondary axis
             last = plot.findall(qn("c:valAx"))[-1]
             cat = etree.Element(qn("c:catAx"))
-            sub(cat, "c:axId", val=cat_id)
+            sub(cat, "c:axId", val=second[0])
             sub(sub(cat, "c:scaling"), "c:orientation", val="minMax")
             sub(cat, "c:delete", val="1")
             sub(cat, "c:axPos", val="b")
-            sub(cat, "c:crossAx", val=val_id)
+            sub(cat, "c:crossAx", val=second[1])
             sub(cat, "c:crosses", val="autoZero")
             val = etree.Element(qn("c:valAx"))
-            sub(val, "c:axId", val=val_id)
+            sub(val, "c:axId", val=second[1])
             sub(sub(val, "c:scaling"), "c:orientation", val="minMax")
-            sub(val, "c:delete", val="0")
+            sub(val, "c:delete", val="1" if hide_second else "0")
             sub(val, "c:axPos", val="r")
-            sub(val, "c:crossAx", val=cat_id)
+            sub(val, "c:crossAx", val=second[0])
             sub(val, "c:crosses", val="max")
             last.addnext(cat)
             cat.addnext(val)
-        return shape.chart
+        return shape.chart._chartSpace
 
     prs = Presentation()
-    combo(prs, "Columns with a line", (("Visits", (1, 3, 2)), ("Calls", (3, 1, 6)), ("Target", (2, 2, 4))))
+    combo(prs, "Columns with a line", (("Visits", (1, 3, 2)), ("Calls", (3, 1, 6)), ("Target", (2, 2, 4))),
+          ("bar", "bar", "line"))
     combo(prs, "Columns with a line at the right", (("Visits", (100, 300, 200)), ("Share", (0.2, 0.5, 0.3))),
-          right=True)
-    gap = combo(prs, "A line with a gap", (("Visits", (1, 3, 2)), ("Target", (2, 2, 4))))
-    for pt in gap._chartSpace.xpath('.//c:lineChart/c:ser/c:val//c:pt[@idx="1"]/c:v'):
-        pt.text = "#N/A"
+          ("bar", "line2"))
+    five = ("North", "South", "East", "West", "Centre")
+    for title, blanks, na_blank in (("A line across an #N/A, with a gap at a blank", None, False),
+                                    ("An #N/A drawn as a blank, and a blank as 0", "zero", True)):
+        space = combo(prs, title, (("Visits", (1, 3, 2, 4, 2)), ("Target", (2, 2, 4, None, 3))),
+                      ("bar", "line"), categories=five)
+        for pt in space.xpath('.//c:lineChart/c:ser/c:val//c:pt[@idx="1"]/c:v'):
+            pt.text = "#N/A"
+        chart = space.find(qn("c:chart"))
+        if blanks:
+            shown = chart.find(qn("c:dispBlanksAs"))
+            if shown is None:
+                shown = sub(chart, "c:dispBlanksAs")
+            shown.set("val", blanks)
+        if na_blank:
+            c16r3 = "http://schemas.microsoft.com/office/drawing/2017/03/chart"
+            ext = sub(chart.find(qn("c:extLst")) if chart.find(qn("c:extLst")) is not None else sub(chart, "c:extLst"),
+                      "c:ext", uri="{56B9EC1D-385E-4148-901F-78D8002777C0}")
+            options = etree.SubElement(ext, "{%s}dataDisplayOptions16" % c16r3, nsmap={"c16r3": c16r3})
+            etree.SubElement(options, "{%s}dispNaAsBlank" % c16r3, {"val": "1"})
+    combo(prs, "Columns on both axes, with a line",
+          (("Visits", (1, 3, 2)), ("Calls", (30, 10, 60)), ("Target", (2, 2, 4))), ("bar", "bar2", "line"))
+    combo(prs, "Columns on the axis at the right, a line on the left",
+          (("Visits", (100, 300, 200)), ("Share", (0.2, 0.5, 0.3))), ("bar", "line"), columns_second=True)
+    combo(prs, "A line on an axis of its own that is hidden",
+          (("Visits", (100, 300, 200)), ("Share", (0.2, 0.5, 0.3))), ("bar", "line2"), hide_second=True)
+    combo(prs, "Columns with an area", (("Visits", (1, 3, 2)), ("Plan", (2, 4, 3))), ("bar", "area"))
+    combo(prs, "A narrow chart with long names",
+          (("Visits from the north", (1, 3, 2)), ("Calls from the south", (3, 1, 2)),
+           ("Target for the year", (2, 2, 9)), ("What last year came to", (1, 2, 2))),
+          ("bar", "bar", "line", "line"), width=4)
     fix_core_properties(prs)
     path = OUT / "combos.pptx"
     prs.save(str(path))

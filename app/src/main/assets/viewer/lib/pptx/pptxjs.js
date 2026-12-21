@@ -10440,9 +10440,12 @@
             var plotArea = getTextByPathList(content, ["c:chartSpace", "c:chart", "c:plotArea"]);
 
             var chartData = null;
+            // Gander: the column group of a combo chart, and its line groups (see below)
+            var columns = null, lineGroups = [];
             for (var key in plotArea) {
                 switch (key) {
                     case "c:lineChart":
+                        eachElement(plotArea[key], function (group) { lineGroups.push(group); return ""; });
                         chartData = {
                             "type": "createChart",
                             "data": {
@@ -10470,6 +10473,7 @@
                                     getTextByPathList(plotArea, ["c:dateAx", "c:scaling", "c:orientation", "attrs", "val"])].indexOf("maxMin") >= 0
                             }
                         };
+                        columns = chartData;
                         break;
                     case "c:pieChart":
                         chartData = {
@@ -10534,12 +10538,97 @@
                 }
             }
 
+            // Gander: a combo chart, columns with a line as PowerPoint makes it, has a group for
+            // each in its plot, and upstream drew only the last group it read, so the columns
+            // went and the line was left. The columns are drawn as their own chart, and each
+            // line over them, on the columns' axis or on one of its own at the right where its
+            // group names other axes. PowerPoint does not put bars across with a line.
+            if (columns !== null && lineGroups.length > 0 && !columns.data.across) {
+                var axes = function (group) {
+                    var ids = [];
+                    eachElement(getTextByPathList(group, ["c:axId"]), function (id) { ids.push(id["attrs"]["val"]); return ""; });
+                    return ids.join(" ");
+                };
+                var barGroup = plotArea["c:barChart"].constructor === Array ? plotArea["c:barChart"][0] : plotArea["c:barChart"];
+                columns.data.lines = [];
+                lineGroups.forEach(function (group) {
+                    var right = axes(group) !== axes(barGroup);
+                    extractChartData(group["c:ser"]).forEach(function (series) {
+                        columns.data.lines.push({ key: series.key, values: series.values, right: right });
+                    });
+                });
+                chartData = columns;
+            }
+
             if (chartData !== null) {
                 MsgQueue.push(chartData);
             }
 
             chartID++;
             return result;
+        }
+
+        // Gander: a combo chart's lines, drawn over its columns once nv.d3 has placed them, and
+        // again each time it draws them anew, as on a resize or a tap on the legend. nv.d3's
+        // own chart of bars and lines puts the bars on a scale of their own, so its lines and
+        // category names missed the bars; here each point is at the middle of its category.
+        // A line on the columns' axis stretches that axis to take it in, and one on an axis of
+        // its own gets one at the right. A point with no number, as #N/A, leaves a gap. The
+        // legend names the lines after the columns, and a tap there hides a line as a column.
+        function vwLinesOverColumns(chart, lines, columns, chartID) {
+            // nv.d3's colours, in the order the columns take them, which its defaultColor
+            // hands out in the order it is asked
+            var palette = d3.scale.category20().range();
+            var numbers = function (series) {
+                return series.values.map(function (p) { return p.y; }).filter(function (y) { return !isNaN(y); });
+            };
+            var left = [], right = [];
+            lines.forEach(function (line, i) {
+                line.color = palette[(columns.length + i) % palette.length];
+                var axis = line.right ? right : left;
+                axis.push.apply(axis, numbers(line));
+            });
+            if (left.length > 0) chart.forceY([Math.min.apply(null, left.concat(0)), Math.max.apply(null, left.concat(0))]);
+            if (right.length > 0) chart.margin({ right: 60 });
+
+            var draw = function () {
+                var box = d3.select("#" + chartID + " svg");
+                var bars = box.select(".nv-barsWrap");
+                if (bars.empty()) return;
+                var plot = d3.select(bars.node().parentNode);
+                plot.selectAll(".vw-lines, .vw-y2").remove();
+                var x = chart.multibar.xScale(), y = chart.multibar.yScale();
+                var width = x.rangeExtent()[1], height = y.range()[0];
+                var y2 = null;
+                if (right.length > 0) {
+                    y2 = d3.scale.linear()
+                        .domain([Math.min.apply(null, right.concat(0)), Math.max.apply(null, right.concat(0))])
+                        .range([height, 0]).nice();
+                    plot.append("g").attr("class", "nv-axis vw-y2")
+                        .attr("transform", "translate(" + width + ",0)")
+                        .call(d3.svg.axis().scale(y2).orient("right").ticks(Math.max(2, Math.floor(height / 36))));
+                }
+                var wrap = plot.append("g").attr("class", "vw-lines");
+                lines.forEach(function (line, i) {
+                    if (line.disabled) return;
+                    var scale = line.right ? y2 : y;
+                    var at = function (p) { return x(p.x) + x.rangeBand() / 2; };
+                    var g = wrap.append("g").attr("class", "vw-line vw-line-" + i);
+                    g.append("path")
+                        .attr("d", d3.svg.line().defined(function (p) { return !isNaN(p.y); })
+                            .x(at).y(function (p) { return scale(p.y); })(line.values))
+                        .style({ fill: "none", stroke: line.color, "stroke-width": 2 });
+                    g.selectAll("circle").data(line.values.filter(function (p) { return !isNaN(p.y); }))
+                        .enter().append("circle")
+                        .attr({ cx: at, cy: function (p) { return scale(p.y); }, r: 3 })
+                        .style({ fill: line.color, stroke: line.color });
+                });
+                if (chart.showLegend()) {
+                    box.select(".nv-legendWrap").datum(columns.concat(lines)).call(chart.legend);
+                }
+            };
+            chart.dispatch.on("renderEnd.vwLines", draw);
+            chart.vwDrawLines = draw;
         }
 
         // Gander: a bar chart gives every series a point for each category, 0 where a cell is
@@ -14161,6 +14250,7 @@
                         chart.margin({ left: leftMargin });
                         chart.xAxis.tickFormat(function (d) { return fitName(chartData[0].xlabels[d] || d); });
                     }
+                    if (d.lines) vwLinesOverColumns(chart, d.lines, data, chartID);
                     break;
                 case "pieChart":
                 case "pie3DChart":
@@ -14226,6 +14316,8 @@
                     .datum(data)
                     .transition().duration(500)
                     .call(chart);
+                // Gander: a combo chart's lines, which nv.d3 does not draw (vwLinesOverColumns)
+                if (chart.vwDrawLines) chart.vwDrawLines();
 
                 nv.utils.windowResize(chart.update);
                 isDone = true;

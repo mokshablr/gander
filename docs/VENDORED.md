@@ -28,7 +28,7 @@ commit.
 | `purify.min.js` | DOMPurify | 3.4.17 | Apache-2.0 or MPL-2.0 dual | https://github.com/cure53/DOMPurify |
 | `katex/katex.min.js`, `katex/katex.min.css` | KaTeX | 0.19.1 | MIT | https://github.com/KaTeX/KaTeX |
 | `katex/fonts/` (12 of 20 files) | KaTeX fonts | 0.19.1 | SIL OFL 1.1 | https://github.com/KaTeX/katex-fonts |
-| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with ten changes (below) | MIT | https://github.com/meshesha/PPTXjs |
+| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with eleven changes (below) | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/divs2slides.js` | divs2slides (PPTXjs) | 1.3.2 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/filereader.js` | FileReader.js (PPTXjs bundle) | 0.99 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/jquery.min.js` | jQuery | 1.11.3 | MIT | https://github.com/jquery/jquery |
@@ -255,9 +255,9 @@ an older engine's parser never reaches `window.onerror`, where its complaint wou
 error card up over the deck. Below 80 the import fails, and the pictures keep their boxes.
 `test_pptx.py` checks both.
 
-## PPTXjs's ten changes
+## PPTXjs's eleven changes
 
-`pptx/pptxjs.js` is upstream's 1.21.1 with ten changes, all in `scripts/pptxjs.patch`, which
+`pptx/pptxjs.js` is upstream's 1.21.1 with eleven changes, all in `scripts/pptxjs.patch`, which
 `fetch-viewer-libs.sh` applies after each fetch, stopping if upstream's file has moved under
 it. Everything else is still put right from outside, in `pptx.js`, as the package opens.
 
@@ -361,6 +361,20 @@ still lists the series from the top. `vwChartName`, in `extractChartData`, turns
 entities back into text in the categories and series of every chart, the third change's pies
 among them. nv.d3 writes those names as HTML into the box a tapped point opens, so
 `processSingleMsg` escapes them there. `test_pptx.py` checks `bars.pptx`.
+
+The eleventh, marked `Gander:`, is also in `genChart` and `processSingleMsg`, for combo charts:
+columns with a line, as PowerPoint makes them, which keep a group for each in one plot. Upstream
+drew only the last group it read, so the columns went and the line was left. The columns are now
+drawn as the tenth change draws them, and `vwLinesOverColumns` draws each line over them with the
+bar chart's own scales, each point at the middle of its category. nv.d3's own chart of bars and
+lines was not used: it puts the bars on a scale of their own, so its lines and category names
+missed the bars. A line on the columns' axis stretches that axis to take it in, and a line whose
+group names other axes gets an axis of its own at the right. A point with no number, such as
+`#N/A`, leaves a gap. The legend names the lines after the columns, and a tap there hides a line.
+The lines are drawn again whenever nv.d3 draws the columns again, as on a resize; for the half
+second that takes, the legend shows only the columns. Bars across with a line are drawn as before,
+as only the last group, since PowerPoint does not make that combination. `test_pptx.py` checks
+`combos.pptx`.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's

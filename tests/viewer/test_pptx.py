@@ -1357,3 +1357,96 @@ def test_a_font_name_cannot_carry_markup_or_styles_onto_the_slide(viewer, page, 
         "() => [...document.querySelectorAll('#result sapn')].find(e => e.textContent.startsWith('An arrowhead'))"
         ".style.fontFamily")
     assert "Times New Roman" in family
+
+
+# ---------------------------------------------------------------------------
+# Combo charts, columns with a line: see the eleventh change in docs/VENDORED.md
+# ---------------------------------------------------------------------------
+
+# Each chart's columns, as [middle, top], by series; its lines' points, as [x, y], and whether
+# each has a gap; the names along each value axis, the right one for a line on an axis of its
+# own; and its legend
+COMBO = """
+[...document.querySelectorAll("#result [id^='chart']")].map(chart => {
+  const at = e => { const b = e.getBoundingClientRect(); return [Math.round(b.left + b.width / 2), Math.round(b.top)]; };
+  return {
+    columns: [...chart.querySelectorAll('.nv-barsWrap .nv-group')].map(g => [...g.querySelectorAll('rect.nv-bar')].map(at)),
+    lines: [...chart.querySelectorAll('.vw-line')].map(g => ({
+      points: [...g.querySelectorAll('circle')].map(c => { const b = c.getBoundingClientRect(); return [Math.round(b.left + b.width / 2), Math.round(b.top + b.height / 2)]; }),
+      gap: (g.querySelector('path').getAttribute('d').match(/M/g) || []).length > 1,
+      stroke: g.querySelector('path').style.stroke,
+    })),
+    left: [...chart.querySelectorAll('.nv-y .tick text')].map(t => [t.textContent, Math.round(t.getBoundingClientRect().top + t.getBoundingClientRect().height / 2)]),
+    right: [...chart.querySelectorAll('.vw-y2 .tick text')].map(t => [t.textContent, Math.round(t.getBoundingClientRect().top + t.getBoundingClientRect().height / 2)]),
+    legend: [...chart.querySelectorAll('.nv-legend-text')].map(t => t.textContent),
+  };
+})"""
+
+
+def value_at(axis, value):
+    """Where a value falls on an axis, from the two farthest of its labels: [[text, y], ...]."""
+    marks = sorted((float(text.replace(",", "")), y) for text, y in axis if text)
+    (low, low_y), (high, high_y) = marks[0], marks[-1]
+    return low_y + (value - low) * (high_y - low_y) / (high - low)
+
+
+def test_a_combo_chart_draws_its_columns_and_its_line(viewer, page):
+    """
+    PowerPoint's combo chart, columns with a line, has a group for each, and PPTXjs drew only
+    the last: the columns went and the line was left. The columns are drawn, and the line over
+    them, each point at the middle of its category, at its value on the columns' axis, which
+    stretches to take it in. The legend names the line after the columns.
+    """
+    viewer("pptx.html", "combos.pptx")
+    wait_for_deck(page, 3)
+    page.wait_for_timeout(1000)
+    chart = page.evaluate(COMBO)[0]
+    visits, calls = chart["columns"]
+    assert len(visits) == len(calls) == 3
+    (line,) = chart["lines"]
+    assert len(line["points"]) == 3 and not line["gap"]
+    # Each point stands over the middle of its category, between its two columns
+    for (x, _), v, c in zip(line["points"], visits, calls):
+        assert abs(x - (v[0] + c[0]) / 2) <= 2
+    # Target is 2, 2 and 4, and the axis reaches it
+    for (_, y), value in zip(line["points"], (2, 2, 4)):
+        assert abs(y - value_at(chart["left"], value)) <= 2
+    assert chart["right"] == []
+    assert chart["legend"] == ["Visits", "Calls", "Target"]
+    # In a colour of its own, the next after the columns', as nv.d3 colours a third series
+    assert line["stroke"] == "rgb(255, 127, 14)"
+    assert missing(page) == []
+
+
+def test_a_combo_charts_line_on_an_axis_of_its_own_gets_one_at_the_right(viewer, page):
+    """
+    Visits run to 300 and Share to 0.5, so Share has an axis of its own, which PowerPoint puts
+    at the right. Drawn on the columns' axis it would lie flat along the foot.
+    """
+    viewer("pptx.html", "combos.pptx")
+    wait_for_deck(page, 3)
+    page.wait_for_timeout(1000)
+    chart = page.evaluate(COMBO)[1]
+    (visits,) = chart["columns"]
+    (line,) = chart["lines"]
+    assert chart["right"], "no axis at the right"
+    assert max(float(t) for t, _ in chart["right"] if t) < 1
+    for (x, y), column, value in zip(line["points"], visits, (0.2, 0.5, 0.3)):
+        assert abs(x - column[0]) <= 2
+        assert abs(y - value_at(chart["right"], value)) <= 2
+    # The columns keep their own axis, which a line of fractions does not stretch
+    assert abs(visits[1][1] - value_at(chart["left"], 300)) <= 2
+    assert chart["legend"] == ["Visits", "Share"]
+    assert missing(page) == []
+
+
+def test_a_combo_charts_line_leaves_a_gap_for_a_point_with_no_number(viewer, page):
+    """A #N/A in the line's series leaves a gap in it, as PowerPoint draws it, not a point at 0."""
+    viewer("pptx.html", "combos.pptx")
+    wait_for_deck(page, 3)
+    page.wait_for_timeout(1000)
+    chart = page.evaluate(COMBO)[2]
+    (line,) = chart["lines"]
+    assert len(line["points"]) == 2
+    assert line["gap"]
+    assert missing(page) == []

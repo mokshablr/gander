@@ -2418,6 +2418,86 @@ def bars() -> None:
     written(path)
 
 
+def combos() -> None:
+    """
+    Columns with a line in the same chart, as PowerPoint's combo charts are: a line on the
+    columns' own axis, a line on an axis of its own at the right, and a line with a gap in it.
+    PPTXjs drew each chart's last group alone, so the columns went and only the line was left.
+    python-pptx writes no combo chart, so the line's series is moved out of a column chart's
+    group into a line group of its own, as PowerPoint writes it.
+    """
+    from lxml import etree
+    from pptx import Presentation
+    from pptx.chart.data import CategoryChartData
+    from pptx.enum.chart import XL_CHART_TYPE
+    from pptx.oxml.ns import qn
+    from pptx.util import Inches
+
+    def sub(parent, tag, **attrs):
+        return etree.SubElement(parent, qn(tag), {k: str(v) for k, v in attrs.items()})
+
+    def combo(prs, title, series, right=False):
+        slide = prs.slides.add_slide(prs.slide_layouts[5])
+        slide.shapes.title.text = title
+        data = CategoryChartData()
+        data.categories = ["North", "South", "East"]
+        for name, values in series:
+            data.add_series(name, values)
+        shape = slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(1), Inches(2),
+                                       Inches(8), Inches(5), data)
+        plot = shape.chart._chartSpace.find(".//" + qn("c:plotArea"))
+        bars = plot.find(qn("c:barChart"))
+        cat_id, val_id = [a.get("val") for a in bars.findall(qn("c:axId"))]
+        line = etree.Element(qn("c:lineChart"))
+        sub(line, "c:grouping", val="standard")
+        sub(line, "c:varyColors", val="0")
+        ser = bars.findall(qn("c:ser"))[-1]
+        bars.remove(ser)
+        for flag in ser.findall(qn("c:invertIfNegative")):
+            ser.remove(flag)
+        line.append(ser)
+        sub(line, "c:marker", val="1")
+        if right:
+            cat_id, val_id = "70000001", "70000002"
+        sub(line, "c:axId", val=cat_id)
+        sub(line, "c:axId", val=val_id)
+        bars.addnext(line)
+        if right:
+            # A category axis of its own that is not shown, and a value axis at the right
+            # that crosses the categories at their end, as PowerPoint writes a secondary axis
+            last = plot.findall(qn("c:valAx"))[-1]
+            cat = etree.Element(qn("c:catAx"))
+            sub(cat, "c:axId", val=cat_id)
+            sub(sub(cat, "c:scaling"), "c:orientation", val="minMax")
+            sub(cat, "c:delete", val="1")
+            sub(cat, "c:axPos", val="b")
+            sub(cat, "c:crossAx", val=val_id)
+            sub(cat, "c:crosses", val="autoZero")
+            val = etree.Element(qn("c:valAx"))
+            sub(val, "c:axId", val=val_id)
+            sub(sub(val, "c:scaling"), "c:orientation", val="minMax")
+            sub(val, "c:delete", val="0")
+            sub(val, "c:axPos", val="r")
+            sub(val, "c:crossAx", val=cat_id)
+            sub(val, "c:crosses", val="max")
+            last.addnext(cat)
+            cat.addnext(val)
+        return shape.chart
+
+    prs = Presentation()
+    combo(prs, "Columns with a line", (("Visits", (1, 3, 2)), ("Calls", (3, 1, 6)), ("Target", (2, 2, 4))))
+    combo(prs, "Columns with a line at the right", (("Visits", (100, 300, 200)), ("Share", (0.2, 0.5, 0.3))),
+          right=True)
+    gap = combo(prs, "A line with a gap", (("Visits", (1, 3, 2)), ("Target", (2, 2, 4))))
+    for pt in gap._chartSpace.xpath('.//c:lineChart/c:ser/c:val//c:pt[@idx="1"]/c:v'):
+        pt.text = "#N/A"
+    fix_core_properties(prs)
+    path = OUT / "combos.pptx"
+    prs.save(str(path))
+    normalize_zip(path)
+    written(path)
+
+
 def undrawn() -> None:
     """
     Pictures and a chart that PPTXjs puts on the slide and that never draw, though nothing
@@ -5309,7 +5389,7 @@ def main() -> int:
                  word_measured_tables, word_tabs_beside_float, word_colours, word_lines,
                  cell_directions, xlsx, sheet_colours, sheet_layout, pptx,
                  without_app_properties, freeforms, straight_lines, wrapping, weights, inherited_bold, line_breaks, slide_numbers, unwrapped,
-                 symbol_bullets, placed_by_design, unsized, unreadable, charted, slices, bars, undrawn, metafiles, word_metafiles, grounds, relatives, texts, images, audio,
+                 symbol_bullets, placed_by_design, unsized, unreadable, charted, slices, bars, combos, undrawn, metafiles, word_metafiles, grounds, relatives, texts, images, audio,
                  photo_formats, zips, prose, workbooks, models, drawings, epubs):
         step()
     total = sum(p.stat().st_size for p in OUT.iterdir() if p.is_file())

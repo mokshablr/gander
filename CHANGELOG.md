@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A slide's combo chart, columns with a line, draws both. Only the line was drawn and the columns
+  were left out. A line on an axis of its own gets that axis at the right.
+
 ## 2.15 (2026-12-20)
 
 - A `.dxf` sent through WhatsApp opens as the drawing. WhatsApp can pass one on without `.dxf` on

@@ -1,5 +1,5 @@
 diff --git a/app/src/main/assets/viewer/lib/pptx/pptxjs.js b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-index e17e480..89ab9b5 100644
+index e17e480..2a9e7d7 100644
 --- a/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 +++ b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 @@ -781,6 +781,11 @@
@@ -679,7 +679,7 @@ index e17e480..89ab9b5 100644
                      break;
                  case "areaChart":
                      data = chartData;
-@@ -13844,11 +14301,23 @@
+@@ -13844,11 +14301,29 @@
  
              if (chart !== null) {
  
@@ -698,12 +698,18 @@ index e17e480..89ab9b5 100644
                      .datum(data)
                      .transition().duration(500)
                      .call(chart);
-+                // Gander: a combo chart's lines, which nv.d3 does not draw (vwLinesOverColumns)
-+                if (chart.vwDrawLines) chart.vwDrawLines();
++                // Gander: a combo chart's lines, which nv.d3 does not draw (vwLinesOverColumns),
++                // drawn again straight after each redraw on a resize, which on a phone comes with
++                // every slide of the title bar, so the legend never shows the columns alone
++                if (chart.vwDrawLines) {
++                    chart.vwDrawLines();
++                    var redraw = chart.update;
++                    chart.update = function () { redraw(); chart.vwDrawLines(); };
++                }
  
                  nv.utils.windowResize(chart.update);
                  isDone = true;
-@@ -14019,40 +14488,16 @@
+@@ -14019,40 +14494,16 @@
              }
              return aNum;
          }

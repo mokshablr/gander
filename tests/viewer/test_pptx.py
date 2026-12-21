@@ -1450,3 +1450,26 @@ def test_a_combo_charts_line_leaves_a_gap_for_a_point_with_no_number(viewer, pag
     assert len(line["points"]) == 2
     assert line["gap"]
     assert missing(page) == []
+
+
+def test_a_combo_charts_lines_and_legend_follow_a_resize_at_once(viewer, page):
+    """
+    nv.d3 draws the columns again on a resize, which on a phone comes with every slide of the
+    title bar, and its legend then named the columns alone until its animation ended. The lines
+    and the legend are drawn again straight after, the points at their categories' new middles.
+    """
+    viewer("pptx.html", "combos.pptx")
+    wait_for_deck(page, 3)
+    page.wait_for_timeout(1000)
+    before = page.evaluate(COMBO)[0]
+    page.set_viewport_size({"width": 700, "height": 900})
+    page.wait_for_timeout(100)
+    after = page.evaluate(COMBO)[0]
+    assert after["legend"] == ["Visits", "Calls", "Target"]
+    assert after["lines"][0]["points"] != before["lines"][0]["points"]
+    page.wait_for_timeout(1000)
+    settled = page.evaluate(COMBO)[0]
+    visits, calls = settled["columns"]
+    for (x, _), v, c in zip(settled["lines"][0]["points"], visits, calls):
+        assert abs(x - (v[0] + c[0]) / 2) <= 2
+    assert settled["legend"] == ["Visits", "Calls", "Target"]

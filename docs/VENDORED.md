@@ -371,8 +371,8 @@ lines was not used: it puts the bars on a scale of their own, so its lines and c
 missed the bars. A line on the columns' axis stretches that axis to take it in, and a line whose
 group names other axes gets an axis of its own at the right. A point with no number, such as
 `#N/A`, leaves a gap. The legend names the lines after the columns, and a tap there hides a line.
-The lines are drawn again whenever nv.d3 draws the columns again, as on a resize; for the half
-second that takes, the legend shows only the columns. Bars across with a line are drawn as before,
+The lines are drawn again whenever nv.d3 draws the columns again, straight after a redraw on a
+resize and again when its animation ends. Bars across with a line are drawn as before,
 as only the last group, since PowerPoint does not make that combination. `test_pptx.py` checks
 `combos.pptx`.
 

@@ -14316,8 +14316,14 @@
                     .datum(data)
                     .transition().duration(500)
                     .call(chart);
-                // Gander: a combo chart's lines, which nv.d3 does not draw (vwLinesOverColumns)
-                if (chart.vwDrawLines) chart.vwDrawLines();
+                // Gander: a combo chart's lines, which nv.d3 does not draw (vwLinesOverColumns),
+                // drawn again straight after each redraw on a resize, which on a phone comes with
+                // every slide of the title bar, so the legend never shows the columns alone
+                if (chart.vwDrawLines) {
+                    chart.vwDrawLines();
+                    var redraw = chart.update;
+                    chart.update = function () { redraw(); chart.vwDrawLines(); };
+                }
 
                 nv.utils.windowResize(chart.update);
                 isDone = true;

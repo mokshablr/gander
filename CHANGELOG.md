@@ -8,6 +8,10 @@
   on a point of the line shows its value.
 - **Clear all recent files at once**, with the button beside the Recent files heading. It asks
   first and offers Undo, and the files themselves stay where they are.
+- **Password-protected spreadsheets open**: an `.xlsx`, `.xlsm`, `.xlsb` or `.xls` that needs a
+  password asks for it, as a PDF does, and a wrong one can be tried again. Gander used to say only
+  that the file was protected (thanks @yeahnowhere). An `.xls` that is protected but needs no
+  password in Excel opens without being asked about.
 
 ## 2.15 (2026-12-20)
 

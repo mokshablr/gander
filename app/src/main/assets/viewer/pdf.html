@@ -450,63 +450,9 @@
    * no viewport meta (see the note in the head), so the WebView lays out at 980 CSS
    * px and loadWithOverviewMode zooms that down to fit, which shrinks a card written
    * in dp along with everything else. app.css multiplies the card back up by this;
-   * the number, and why it is this number, is documented beside the token there. It
-   * is used again below by the password prompt, which is this file's own.
+   * the number, and why it is this number, is documented beside the token there.
    */
   :root { --vw-zoom: 2.75; }
-
-  /* The password prompt. Left in this file rather than app.css because a
-     password is a PDF concern: no other viewer here can be handed an encrypted
-     document it knows how to unlock. */
-  .vw-ask { text-align: left; }
-  .vw-ask-title { font-weight: 600; margin-bottom: calc(6px * var(--vw-zoom)); }
-  .vw-ask-label {
-    display: block;
-    font-size: calc(13px * var(--vw-zoom));
-    opacity: 0.85;
-    margin-bottom: calc(10px * var(--vw-zoom));
-  }
-  /* The retry line, in the error red rather than the label's grey: it reports
-     something that went wrong, where the label only instructs. */
-  .vw-ask-alert {
-    display: block;
-    font-size: calc(13px * var(--vw-zoom));
-    color: #8c1d18;
-    color: var(--vw-error-ink);
-    margin-bottom: calc(10px * var(--vw-zoom));
-  }
-  .vw-ask-row { display: flex; gap: calc(8px * var(--vw-zoom)); }
-  .vw-ask-input {
-    /* min-width:0 or the input refuses to shrink under its intrinsic size and
-       pushes the button out of the card on a narrow layout. */
-    flex: 1 1 auto;
-    min-width: 0;
-    font: inherit;
-    /* Stated rather than left to fall out of font and padding, which lands at
-       about 36 dp once zoomed where Android asks for 48. Sized at the 0.37 end,
-       where the zoom is smallest and the target is therefore tightest. */
-    box-sizing: border-box;
-    min-height: calc(48px * var(--vw-zoom));
-    padding: 0 calc(10px * var(--vw-zoom));
-    border: calc(1px * var(--vw-zoom)) solid #CFC5B2;
-    border-radius: calc(6px * var(--vw-zoom));
-    background: #fff;
-    color: #1E1B15;
-  }
-  .vw-ask-btn {
-    flex: 0 0 auto;
-    font: inherit;
-    box-sizing: border-box;
-    min-height: calc(48px * var(--vw-zoom));
-    padding: 0 calc(16px * var(--vw-zoom));
-    border: 0;
-    border-radius: calc(6px * var(--vw-zoom));
-    /* The brand accent, like every other primary action in the app. */
-    background: #AF2D18;
-    background: var(--vw-accent);
-    color: #fff;
-    color: var(--vw-accent-ink);
-  }
 
   /* The card's button for the simple view, with plain px first because only old engines see it. */
   .vw-simple-btn {
@@ -536,12 +482,6 @@
     font-size: 13px;
     font-size: calc(13px * var(--vw-zoom));
     opacity: 0.85;
-  }
-  /* A phone in dark mode darkens the card through app.css's tokens, and the field with it, or the
-     field stays white on a dark card and the retry line, in the light theme's red, all but vanishes
-     on it: 1.6 to 1 against the card, measured on a Galaxy S24. */
-  @media (prefers-color-scheme: dark) {
-    .vw-ask-input { background: #17130A; color: #E7E2D9; border-color: #6B6250; }
   }
 </style>
 </head>

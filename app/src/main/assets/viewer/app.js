@@ -76,6 +76,113 @@ function vwOpenFailed(title, detail) {
 }
 
 /*
+ * Asks for the password of an encrypted file, on a card headed [heading], and hands what is typed
+ * to [answer]. Called again with [wrong] when that password did not work.
+ *
+ * The prompt is drawn in the page rather than as a native dialog because Gander
+ * has no JavascriptInterface in either direction, and that absence is most of
+ * what keeps an untrusted document from reaching the app. GrapheneOS's PdfViewer
+ * answers the same question over a bridge; this is the cheaper half of that
+ * trade, not a worse version of it.
+ *
+ * There is no cancel. Back leaves the viewer, which is what a reader without the
+ * password would do anyway, and a cancel button would only trade that for an
+ * error card saying the same thing.
+ */
+function vwAskPassword(heading, wrong, answer) {
+  var el = document.getElementById("vw-status");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "vw-status";
+    document.body.insertBefore(el, document.body.firstChild);
+  }
+  el.className = "vw-status vw-ask";
+  el.style.display = "";
+  el.innerHTML = "";
+
+  var title = document.createElement("div");
+  title.className = "vw-ask-title";
+  title.textContent = heading;
+  el.appendChild(title);
+
+  /*
+   * The retry line is a node of its own rather than a rewrite of the label, and
+   * it carries role=alert.
+   *
+   * An alert is announced when it arrives, which is the only thing that works
+   * here: this card is built from nothing on every ask, so a live region would
+   * turn up already holding its text with no change for a screen reader to
+   * notice. Compare the search counter in ViewerActivity, which is a live region
+   * done the other way round, because that element stays put and only its text
+   * moves.
+   *
+   * It also names the field through aria-describedby, so the message is read a
+   * second time when focus lands below. Belt and braces on purpose: which of the
+   * two a given reader hears depends on their screen reader, and hearing it twice
+   * costs less than not hearing it.
+   */
+  var retryNote = null;
+  if (wrong) {
+    retryNote = document.createElement("div");
+    retryNote.id = "vw-pw-alert";
+    retryNote.className = "vw-ask-alert";
+    retryNote.setAttribute("role", "alert");
+    retryNote.textContent = "That password did not work.";
+    el.appendChild(retryNote);
+  }
+
+  var label = document.createElement("label");
+  label.className = "vw-ask-label";
+  label.htmlFor = "vw-pw";
+  label.textContent = "Enter its password to open it.";
+  el.appendChild(label);
+
+  /* A form, not a bare button, so the on-screen keyboard's Go key submits too. */
+  var row = document.createElement("form");
+  row.className = "vw-ask-row";
+
+  var input = document.createElement("input");
+  input.type = "password";
+  input.id = "vw-pw";
+  input.className = "vw-ask-input";
+  if (retryNote) input.setAttribute("aria-describedby", retryNote.id);
+  // A document password is not a site login; nothing should offer to save it.
+  input.autocomplete = "off";
+  input.setAttribute("autocapitalize", "none");
+  input.setAttribute("autocorrect", "off");
+  input.spellcheck = false;
+
+  var btn = document.createElement("button");
+  btn.type = "submit";
+  btn.className = "vw-ask-btn";
+  btn.textContent = "Open";
+
+  row.appendChild(input);
+  row.appendChild(btn);
+  el.appendChild(row);
+
+  row.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!input.value) {
+      input.focus();
+      return;
+    }
+    var pw = input.value;
+    /* Drop the answer out of the DOM on the way past, and put the status line
+       back so that decrypting a large document does not read as a dead tap. */
+    input.value = "";
+    vwStatus("Opening document…");
+    answer(pw);
+  });
+
+  /* Focus, and not a keyboard. WebView raises the IME only for a field focused
+     by a gesture, and this runs as the file is read, so the reader still taps
+     to type either way. What it does buy is a screen reader landing on the field
+     and reading the label, and the alert with it, without being sent looking. */
+  input.focus();
+}
+
+/*
  * The app's end of the channel, for every page that is given one. Kotlin hands it over in one
  * message, named vw-search-port, which carries the port, and no other message is taken. A page
  * hears the app's commands through vwOnCommand and answers with vwTellApp.

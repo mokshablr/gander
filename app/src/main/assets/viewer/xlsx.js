@@ -1007,9 +1007,34 @@ function vwSheetCommand(msg) {
 }
 window.vwPageCommand = vwSheetCommand;
 
+/* The file with no password on it, asking the reader for the one it has: see office-crypt.js */
+function unlocked(bytes) {
+  var open = vwOfficeLock(bytes);
+  if (!open) return bytes;
+  return open(VW_BUILT_IN_PASSWORD) || new Promise(function (done, failed) {
+    (function ask(wrong) {
+      vwAskPassword("This spreadsheet is password protected", wrong, function (password) {
+        // Once the card says it is opening, which the hashing below would hold back
+        requestAnimationFrame(function () {
+          setTimeout(function () {
+            try {
+              var plain = open(password);
+              if (plain) done(plain);
+              else ask(true);
+            } catch (e) {
+              failed(e);
+            }
+          }, 0);
+        });
+      });
+    })(false);
+  });
+}
+
 vwFetchDoc("buffer")
-  .then(function (buf) {
-    var wb = readWorkbook(new Uint8Array(buf));
+  .then(function (buf) { return unlocked(new Uint8Array(buf)); })
+  .then(function (bytes) {
+    var wb = readWorkbook(bytes);
     if (!wb.SheetNames.length) throw new Error("The workbook has no sheets");
     var root = document.documentElement;
     var tabs = document.getElementById("tabs");
@@ -1390,4 +1415,4 @@ vwFetchDoc("buffer")
       return [shown.indexOf(current) + 1, down];
     });
   })
-  .catch(function (e) { vwOpenFailed("Could not open this spreadsheet", String(e)); });
+  .catch(function (e) { vwOpenFailed("Could not open this spreadsheet", e.vwPlain ? e.message : String(e)); });

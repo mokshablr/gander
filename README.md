@@ -74,7 +74,7 @@ It cannot phone home because it does not even hold the INTERNET permission.
 | | Word `.docx` `.docm` `.dotx` | docx-preview, offline in a sandboxed WebView |
 | | Word 97-2003 `.doc`, OpenDocument `.odt`, Rich Text `.rtf` | Gander's own readers, offline in a sandboxed WebView |
 | Books | EPUB `.epub`, without DRM | Gander's own reader, offline in a sandboxed WebView |
-| Spreadsheets | `.xlsx` `.xls` `.xlsm` `.xlsb` `.xltx` `.csv` `.ods` | SheetJS, offline |
+| Spreadsheets | `.xlsx` `.xls` `.xlsm` `.xlsb` `.xltx` `.csv` `.ods` | SheetJS, offline; an Excel file with a password asks for it |
 | Slides | PowerPoint `.pptx` `.ppsx` `.pptm` `.potx` | PPTXjs, offline |
 | Photos | JPG, PNG, WebP, HEIC/HEIF, BMP | Tiled deep-zoom image view, EXIF aware |
 | | GIF (animated), animated WebP and PNG, SVG, AVIF, ICO | WebView |

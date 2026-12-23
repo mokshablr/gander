@@ -93,6 +93,9 @@ should stay obviously so.
 | `budget.xltx` | `budget.xlsx` declared as an Excel template. |
 | `budget.xlsm` | `budget.xlsx` declared as a macro-enabled workbook, with no macros in it. |
 | `budget.xls`, `budget.xlsb`, `budget.ods` | `budget.xlsx`'s three sheets as Excel 97-2003, Excel's binary format and LibreOffice save them, each built by hand from its specification, since openpyxl writes none of them. The third sheet adds a line in German and Japanese, which BIFF8 stores in UTF-16 for that string alone. LibreOffice reads all three as SheetJS does. |
+| `locked.xlsx`, `locked-2007.xlsx` | Issue #107. `budget.xlsx` under the password `gander`, encrypted by hand from MS-OFFCRYPTO the way Excel 2010 and later do it (AES-256, SHA-512, 100,000 turns) and the way 2007 did (AES-128, SHA-1). |
+| `locked.xls`, `locked-97.xls`, `locked-xor.xls` | `budget.xls` under the same password in the three ways an .xls can be: RC4 with a key from SHA-1, RC4 with one from MD5, and XOR. |
+| `protected.xls` | `budget.xls` as `locked.xls` is, under the password Excel has built in for a protected workbook that opens without one. It must open with no question. |
 | `deck.ppsx`, `deck.pptm`, `deck.potx` | `deck.pptx` declared as a slide show, a macro-enabled presentation and a template. |
 | `notes.md` | Markdown rendering and DOMPurify: contains a `<script>` and an `onerror` that must not survive. |
 | `page.htm` | Issue #93. A web page in the Windows code page its meta element names, so "café" reads right only if that is honoured. A stylesheet that colours the page and must not reach Gander's, script four ways and a frame, none of which may survive, and links to a place in the page, a website, script and another file. |

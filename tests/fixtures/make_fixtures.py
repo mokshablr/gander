@@ -4439,14 +4439,20 @@ def biff_text(text: str, count_size: int) -> bytes:
 
 def one_stream_compound_file(name: str, data: bytes) -> bytes:
     """A compound file holding one stream, padded to 4,096 bytes as legacy.doc's streams are."""
+    return compound_file([(name, data)])
+
+
+def compound_file(streams) -> bytes:
+    """
+    A compound file of up to three streams, each (name, data), in the order the format sorts
+    names, the shorter first. One under 4,096 bytes would go in a store of its own, so it is
+    padded to that with nought instead.
+    """
     def u16(v): return struct.pack("<H", v)
     def u32(v): return struct.pack("<I", v)
 
-    data += bytes(max(0, 4096 - len(data)))
-    size = len(data)
-    data += bytes(-len(data) % 512)
-    sectors = len(data) // 512
-    assert sectors <= 126, "one FAT sector maps 128 sectors"
+    streams = [(name, data + bytes(max(0, 4096 - len(data)))) for name, data in streams]
+    assert len(streams) <= 3, "one directory sector holds the root and three streams"
 
     END, FREE, FATSECT, NOSTREAM = 0xFFFFFFFE, 0xFFFFFFFF, 0xFFFFFFFD, 0xFFFFFFFF
     header = bytearray(512)
@@ -4465,24 +4471,33 @@ def one_stream_compound_file(name: str, data: bytes) -> bytes:
     for i in range(1, 109):
         header[0x4C + i * 4:0x50 + i * 4] = u32(FREE)
 
-    # Sector 0 is the FAT, 1 the directory, and the stream runs on from 2
-    fat = [FATSECT, END] + [s + 1 for s in range(2, 1 + sectors)] + [END]
+    # Sector 0 is the FAT, 1 the directory, and the streams run on from 2
+    fat, body, starts = [FATSECT, END], b"", []
+    for _, data in streams:
+        starts.append(len(fat))
+        body += data + bytes(-len(data) % 512)
+        fat += list(range(len(fat) + 1, 2 + len(body) // 512)) + [END]
+    assert len(fat) <= 128, "one FAT sector maps 128 sectors"
     fat += [FREE] * (128 - len(fat))
 
-    def entry(entry_name: str, kind: int, child, start, length):
+    def entry(entry_name: str, kind: int, child, start, length, after=NOSTREAM):
         e = bytearray(128)
         raw = entry_name.encode("utf-16-le") + b"\0\0"
         e[0:len(raw)] = raw
         e[64:66] = u16(len(raw))
         e[66] = kind
         e[67] = 1
-        e[68:80] = u32(NOSTREAM) + u32(NOSTREAM) + u32(child)
+        e[68:80] = u32(NOSTREAM) + u32(after) + u32(child)
         e[116:124] = u32(start) + u32(length)
         return bytes(e)
 
-    directory = (entry("Root Entry", 5, 1, END, 0) + entry(name, 2, NOSTREAM, 2, size)
-                 + bytes(256))
-    return bytes(header) + b"".join(u32(v) for v in fat) + directory + data
+    # The root points at the first, and each at the one after it
+    directory = entry("Root Entry", 5, 1, END, 0)
+    for n, (name, data) in enumerate(streams, 1):
+        directory += entry(name, 2, NOSTREAM, starts[n - 1], len(data),
+                           n + 1 if n < len(streams) else NOSTREAM)
+    directory += bytes(512 - len(directory))
+    return bytes(header) + b"".join(u32(v) for v in fat) + directory + body
 
 
 def biff8(workbook, styles=(), rows_styled=None, columns_styled=None) -> bytes:
@@ -4859,10 +4874,228 @@ def ods() -> None:
     written(OUT / "budget.ods")
 
 
+# ---------------------------------------------------------------------------
+# Workbooks with a password: issue #107
+# ---------------------------------------------------------------------------
+
+# budget.xlsx and budget.xls encrypted by hand as MS-OFFCRYPTO describes, since openpyxl can't.
+# The salts and keys are hashes of names, so that nothing changes from run to run.
+
+def fixed(name: str, size: int) -> bytes:
+    return hashlib.sha256(name.encode()).digest()[:size]
+
+
+def aes_encrypt(key: bytes, data: bytes, iv=None) -> bytes:
+    """AES of whole blocks, chained from [iv], or each on its own given none. The standard library has none."""
+    def twice(x): return (x << 1) ^ (0x11B if x & 0x80 else 0)
+
+    box, p, q = [0x63] * 256, 1, 1
+    for _ in range(255):
+        s = q ^ q << 1 ^ q << 2 ^ q << 3 ^ q << 4
+        box[p] = (s ^ s >> 8) & 0xFF ^ 0x63
+        p = (p ^ twice(p)) & 0xFF
+        for shift in (1, 2, 4):
+            q ^= q << shift & 0xFF
+        q ^= 0x09 if q & 0x80 else 0
+    words, rcon = [list(key[i:i + 4]) for i in range(0, len(key), 4)], 1
+    size = len(words)
+    while len(words) < 4 * (size + 7):
+        w, n = list(words[-1]), len(words)
+        if n % size == 0:
+            w = [box[b] for b in w[1:] + w[:1]]
+            w[0] ^= rcon
+            rcon = twice(rcon)
+        elif size > 6 and n % size == 4:
+            w = [box[b] for b in w]
+        words.append([a ^ b for a, b in zip(w, words[-size])])
+    rounds = [sum(words[i:i + 4], []) for i in range(0, len(words), 4)]
+    out, last = bytearray(), iv or bytes(16)
+    for at in range(0, len(data), 16):
+        s = [a ^ b ^ c for a, b, c in zip(data[at:at + 16], last, rounds[0])]
+        for n, k in enumerate(rounds[1:], 1):
+            s = [box[s[(i + 4 * (i % 4)) % 16]] for i in range(16)]
+            if n < len(rounds) - 1:
+                mixed = []
+                for c in range(0, 16, 4):
+                    column, every = s[c:c + 4], s[c] ^ s[c + 1] ^ s[c + 2] ^ s[c + 3]
+                    mixed += [column[i] ^ every ^ twice(column[i] ^ column[(i + 1) % 4]) for i in range(4)]
+                s = mixed
+            s = [a ^ b for a, b in zip(s, k)]
+        out += bytes(s)
+        last = bytes(s) if iv else bytes(16)
+    return bytes(out)
+
+
+def whole_blocks(data: bytes) -> bytes:
+    return data + bytes(-len(data) % 16)
+
+
+def spun(hash_name: str, salt: bytes, password: str, spins: int) -> bytes:
+    """The password hashed with its salt, and [spins] times more, each with its number before it."""
+    h = hashlib.new(hash_name, salt + password.encode("utf-16-le")).digest()
+    for i in range(spins):
+        h = hashlib.new(hash_name, struct.pack("<I", i) + h).digest()
+    return h
+
+
+def agile(package: bytes, password: str) -> bytes:
+    """[package] as Excel 2010 and later encrypt one: AES-256 and SHA-512, 100,000 turns."""
+    def sha(data): return hashlib.sha512(data).digest()
+    def text(data): return base64.b64encode(data).decode()
+
+    key_salt, data_salt, key = fixed("key salt", 16), fixed("data salt", 16), fixed("key", 32)
+    proof, h = fixed("proof", 16), spun("sha512", key_salt, password, 100000)
+
+    def part(purpose: str, data: bytes) -> str:
+        return text(aes_encrypt(sha(h + bytes.fromhex(purpose))[:32], whole_blocks(data), key_salt))
+
+    shape = ('saltSize="16" blockSize="16" keyBits="256" hashSize="64" cipherAlgorithm="AES" '
+             'cipherChaining="ChainingModeCBC" hashAlgorithm="SHA512"')
+    # Spaces at the end rather than the padding compound_file would add, which is not XML
+    xml = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n'
+           '<encryption xmlns="http://schemas.microsoft.com/office/2006/encryption" '
+           'xmlns:p="http://schemas.microsoft.com/office/2006/keyEncryptor/password">'
+           f'<keyData {shape} saltValue="{text(data_salt)}"/>'
+           '<keyEncryptors><keyEncryptor uri="http://schemas.microsoft.com/office/2006/keyEncryptor/password">'
+           f'<p:encryptedKey spinCount="100000" {shape} saltValue="{text(key_salt)}" '
+           f'encryptedVerifierHashInput="{part("fea7d2763b4b9e79", proof)}" '
+           f'encryptedVerifierHashValue="{part("d7aa0f6d3061344e", sha(proof))}" '
+           f'encryptedKeyValue="{part("146e0be7abacd0d6", key)}"/>'
+           '</keyEncryptor></keyEncryptors></encryption>').encode().ljust(4096)
+    body = b"".join(
+        aes_encrypt(key, whole_blocks(package[at:at + 4096]), sha(data_salt + struct.pack("<I", at // 4096))[:16])
+        for at in range(0, len(package), 4096))
+    return compound_file([("EncryptionInfo", struct.pack("<HHI", 4, 4, 0x40) + xml),
+                          ("EncryptedPackage", struct.pack("<Q", len(package)) + body)])
+
+
+def standard(package: bytes, password: str) -> bytes:
+    """[package] as Excel 2007 encrypts one: AES-128 by blocks on their own, and SHA-1."""
+    def sha(data): return hashlib.sha1(data).digest()
+
+    salt, proof = fixed("2007 salt", 16), fixed("2007 proof", 16)
+    h = sha(spun("sha1", salt, password, 50000) + bytes(4))
+    key = sha(bytes(a ^ b for a, b in zip(h + bytes(44), b"\x36" * 64)))[:16]
+    header = (struct.pack("<8I", 0x24, 0, 0x660E, 0x8004, 128, 24, 0, 0)
+              + "Microsoft Enhanced RSA and AES Cryptographic Provider\0".encode("utf-16-le"))
+    info = (struct.pack("<HHII", 3, 2, 0x24, len(header)) + header + struct.pack("<I", 16) + salt
+            + aes_encrypt(key, proof) + struct.pack("<I", 20) + aes_encrypt(key, whole_blocks(sha(proof))))
+    return compound_file([("EncryptionInfo", info), ("EncryptedPackage",
+                          struct.pack("<Q", len(package)) + aes_encrypt(key, whole_blocks(package)))])
+
+
+def rc4(key: bytes):
+    """RC4's bytes under [key], for ever"""
+    s, j = list(range(256)), 0
+    for i in range(256):
+        j = (j + s[i] + key[i % len(key)]) % 256
+        s[i], s[j] = s[j], s[i]
+    i = j = 0
+    while True:
+        i = (i + 1) % 256
+        j = (j + s[i]) % 256
+        s[i], s[j] = s[j], s[i]
+        yield s[(s[i] + s[j]) % 256]
+
+
+def xls_locked(password: str, how: str) -> bytes:
+    """
+    budget.xls's stream with its records encrypted, by [how]: "md5" and "sha1", RC4 with a key from
+    each, or "xor". FILEPASS, which says so, goes after the first BOF. The BOFs stay in the clear, as
+    does where each sheet starts, in the first four bytes of its BOUNDSHEET.
+    """
+    salt, proof, wide = fixed("xls salt", 16), fixed("xls proof", 16), password.encode("utf-16-le")
+    if how == "xor":
+        # The key and the proof Excel makes of "gander", and the sixteen bytes to XOR with
+        assert password == "gander"
+        key, check, mask = xor_mask(password)
+        lock = struct.pack("<HHH", 0, key, check)
+    else:
+        def key_for(block: int) -> bytes:
+            number = struct.pack("<I", block)
+            if how == "sha1":
+                return hashlib.sha1(hashlib.sha1(salt + wide).digest() + number).digest()[:16]
+            first = hashlib.md5((hashlib.md5(wide).digest()[:5] + salt) * 16).digest()[:5]
+            return hashlib.md5(first + number).digest()
+
+        stream = rc4(key_for(0))
+        said = bytes(b ^ next(stream) for b in proof + hashlib.new(how, proof).digest())
+        if how == "md5":
+            lock = struct.pack("<HHH", 1, 1, 1) + salt + said
+        else:
+            header = struct.pack("<8I", 4, 0, 0x6801, 0x8004, 128, 1, 0, 0) + "RC4\0".encode("utf-16-le")
+            lock = (struct.pack("<HHHII", 1, 2, 2, 4, len(header)) + header + struct.pack("<I", 16) + salt
+                    + said[:16] + struct.pack("<I", 20) + said[16:])
+
+    # The sheets start further on by the length of the record put in
+    plain, filepass = biff8(WORKBOOK), biff(0x2F, lock)
+    first = 4 + struct.unpack_from("<H", plain, 2)[0]
+    out = bytearray(plain[:first] + filepass + plain[first:])
+    blocks, at = {}, 0
+    while at + 4 <= len(out):
+        kind, size = struct.unpack_from("<HH", out, at)
+        start, at = at + 4, at + 4 + size
+        if kind == 0x85:
+            struct.pack_into("<I", out, start, struct.unpack_from("<I", out, start)[0] + len(filepass))
+            start += 4
+        if kind in (0x0809, 0x2F):
+            continue
+        for i in range(start, at):
+            if how == "xor":
+                x = out[i]
+                out[i] = ((x << 5 | x >> 3) & 0xFF) ^ mask[(i + size) % 16]
+                continue
+            if i // 1024 not in blocks:
+                stream = rc4(key_for(i // 1024))
+                blocks[i // 1024] = [next(stream) for _ in range(1024)]
+            out[i] ^= blocks[i // 1024][i % 1024]
+    return one_stream_compound_file("Workbook", bytes(out))
+
+
+def xor_mask(password: str):
+    """What Excel's XOR makes of a six-letter password: its key, its proof and its sixteen bytes."""
+    letters = password.encode()
+    proof = 0
+    for b in reversed(bytes([len(letters)]) + letters):
+        proof = ((proof >> 14 & 1) | (proof << 1 & 0x7FFF)) ^ b
+    # The last six rows of the format's fifteen, a number for each bit of a letter
+    bits = [int(n, 16) for n in """
+        45A0 8B40 06A1 0D42 1A84 3508 6A10
+        AA51 4483 8906 022D 045A 08B4 1168
+        76B4 ED68 CAF1 85C3 1BA7 374E 6E9C
+        3730 6E60 DCC0 A9A1 4363 86C6 1DAD
+        3331 6662 CCC4 89A9 0373 06E6 0DCC
+        1021 2042 4084 8108 1231 2462 48C4
+    """.split()]
+    key = 0x0E10
+    for row, letter in enumerate(letters):
+        for bit in range(7):
+            key ^= bits[row * 7 + bit] if letter >> bit & 1 else 0
+    pad = bytes([0xBB, 0xFF, 0xFF, 0xBA, 0xFF, 0xFF, 0xB9, 0x80, 0x00, 0xBE])
+    mask = [b ^ (key >> 8 if i % 2 else key & 0xFF) for i, b in enumerate(letters + pad)]
+    return key, proof ^ 0xCE4B, [(b >> 1 | b << 7) & 0xFF for b in mask]
+
+
+def locked_workbooks() -> None:
+    package = (OUT / "budget.xlsx").read_bytes()
+    for name, data in (
+        ("locked.xlsx", agile(package, "gander")),
+        ("locked-2007.xlsx", standard(package, "gander")),
+        ("locked.xls", xls_locked("gander", "sha1")),
+        ("locked-97.xls", xls_locked("gander", "md5")),
+        ("locked-xor.xls", xls_locked("gander", "xor")),
+        # The password Excel gives a workbook that is protected but opens without one
+        ("protected.xls", xls_locked("VelvetSweatshop", "sha1")),
+    ):
+        (OUT / name).write_bytes(data)
+        written(OUT / name)
+
+
 def workbooks() -> None:
     xls()
     xlsb()
     ods()
+    locked_workbooks()
 
 
 # ---------------------------------------------------------------------------

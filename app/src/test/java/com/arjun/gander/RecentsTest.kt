@@ -125,6 +125,22 @@ class RecentsTest {
         assertThat(kept(since)).isTrue()
     }
 
+    /** The list hides an entry whose grant has gone, so its name must not outlive a clear. */
+    @Test
+    fun removingAllTakesTheEntriesTheListHides() {
+        val shown = granted("a.pdf")
+        val hidden = granted("b.pdf")
+        Recents.add(context, shown, "Shown")
+        Recents.add(context, hidden, "Hidden")
+        context.contentResolver.releasePersistableUriPermission(hidden, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        assertThat(names()).containsExactly("Shown")
+
+        val gone = Recents.removeAll(context, setOf(shown.toString()))
+
+        assertThat(gone).containsExactly(shown.toString(), hidden.toString())
+        assertThat(context.getSharedPreferences("recents", Context.MODE_PRIVATE).getString("items", null)).isEqualTo("[]")
+    }
+
     private fun kept(uri: Uri) =
         context.contentResolver.persistedUriPermissions.any { it.uri == uri }
 

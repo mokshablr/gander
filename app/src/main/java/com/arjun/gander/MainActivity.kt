@@ -791,9 +791,9 @@ class MainActivity : AppCompatActivity() {
             ) {
                 val uris = entries.map { it.uri }.toSet()
                 removeLater(uris) {
-                    Recents.removeAll(this, uris)
+                    val gone = Recents.removeAll(this, uris)
                     // A folder's list still shows its files' thumbnails
-                    uris.filter { Recents.folderOf(it.toUri()) == null }.forEach { Thumbs.evict(this, it) }
+                    gone.filter { Recents.folderOf(it.toUri()) == null }.forEach { Thumbs.evict(this, it) }
                 }
             }
         }

@@ -80,12 +80,21 @@ object Recents {
         save(context, items)
     }
 
-    fun remove(context: Context, uri: String) = removeAll(context, setOf(uri))
+    fun remove(context: Context, uri: String) {
+        save(context, load(context).filter { it.uri != uri })
+        release(context, uri)
+    }
 
-    /** Removes each of [uris], and leaves a file opened since they were listed. */
-    fun removeAll(context: Context, uris: Set<String>) {
-        save(context, load(context).filter { it.uri !in uris })
-        uris.forEach { release(context, it) }
+    /**
+     * Removes each of [uris], the files on the list, with every entry the list hides, whose name
+     * would otherwise stay in storage after the reader cleared it. Leaves a file opened since they
+     * were listed. Answers what went.
+     */
+    fun removeAll(context: Context, uris: Set<String>): List<String> {
+        val granted = readGrants(context)
+        val (gone, kept) = load(context).partition { it.uri in uris || !opens(it, granted) }
+        save(context, kept)
+        return gone.map { it.uri }.onEach { release(context, it) }
     }
 
     /**

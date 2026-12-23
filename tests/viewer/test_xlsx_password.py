@@ -62,6 +62,19 @@ def test_a_protected_workbook_that_needs_no_password_just_opens(viewer, page):
     assert page.query_selector("#vw-pw") is None
 
 
+def test_a_file_set_to_hash_for_minutes_asks_at_once(viewer, page, made):
+    """Excel's built-in password is tried first, which froze the page for 24 s before it asked."""
+    locked = (FIXTURES / "locked.xlsx").read_bytes()
+    # The digit added comes off the spaces the XML ends with, so the stream keeps its length
+    slow = locked.replace(b'spinCount="100000"', b'spinCount="9999999"').replace(b"</encryption> ", b"</encryption>")
+    assert len(slow) == len(locked) and slow != locked
+    # Read once first: Windows' antivirus tries the same password on a new file, and holds it for as long
+    file = made("locked.xlsx", slow)
+    assert file.read_bytes() == slow
+    viewer("xlsx.html", file)
+    page.wait_for_selector("#vw-pw", timeout=5000)
+
+
 def test_encryption_gander_cannot_read_is_not_asked_about(viewer, page, made):
     """Asking would only turn down the right password."""
     locked = (FIXTURES / "locked.xlsx").read_bytes()

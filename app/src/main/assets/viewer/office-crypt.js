@@ -22,6 +22,9 @@ var VW_BUILT_IN_PASSWORD = "VelvetSweatshop";
 /* More turns of the hash than any Office program sets, so a made-up file can't hold the page for ever */
 var VW_MOST_SPINS = 10000000;
 
+/* Past this many, ten times what Office sets, the built-in password isn't tried: it would hold the page before anything is asked */
+var VW_SLOW_SPINS = 1000000;
+
 /* ------------------------------------------------------------------------------------
  * Bytes
  * ---------------------------------------------------------------------------------- */
@@ -409,7 +412,7 @@ function vwAgileLock(info, encrypted) {
   var hash = VW_HASHES[lock.getAttribute("hashAlgorithm")], size = lock.getAttribute("keyBits") / 8;
   var salt = bytes(lock, "saltValue"), iv = vwFitted(salt, 16, 0x36);
   var dataHash = VW_HASHES[data.getAttribute("hashAlgorithm")], dataSalt = bytes(data, "saltValue");
-  return function (password) {
+  function open(password) {
     var h = vwSpun(hash, salt, password, spins);
     // Each of the three is under a key of its own, made with eight bytes the format gives it
     function part(name, purpose) {
@@ -426,7 +429,9 @@ function vwAgileLock(info, encrypted) {
       out.set(decrypt(encrypted.subarray(8 + at, 8 + at + 4096), start), at);
     }
     return out.subarray(0, vwPackageSize(encrypted));
-  };
+  }
+  open.slow = spins > VW_SLOW_SPINS;
+  return open;
 }
 
 /* ------------------------------------------------------------------------------------
@@ -569,7 +574,8 @@ function vwXorLock(b, pass) {
 
 /*
  * How [bytes], a file, is locked: null if it isn't, or else what opens it, which takes a password
- * and gives the file with none, or null for a wrong one. [bytes] encrypted in a way not read here
+ * and gives the file with none, or null for a wrong one, and is marked slow where one try takes
+ * long enough that only a password the reader typed is worth it. [bytes] encrypted in a way not read here
  * throws, with vwPlain on the error, whose message is written for the reader.
  */
 function vwOfficeLock(bytes) {

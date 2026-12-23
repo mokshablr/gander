@@ -1011,7 +1011,7 @@ window.vwPageCommand = vwSheetCommand;
 function unlocked(bytes) {
   var open = vwOfficeLock(bytes);
   if (!open) return bytes;
-  return open(VW_BUILT_IN_PASSWORD) || new Promise(function (done, failed) {
+  return !open.slow && open(VW_BUILT_IN_PASSWORD) || new Promise(function (done, failed) {
     (function ask(wrong) {
       vwAskPassword("This spreadsheet is password protected", wrong, function (password) {
         // Once the card says it is opening, which the hashing below would hold back

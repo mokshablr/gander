@@ -79,7 +79,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var searchClose: View
 
     /**
-     * A row taken off the screen whose removal waits for its Undo bar to go, issue #39.
+     * The row, or every recent file, taken off the screen whose removal waits for its Undo bar to go, issue #39.
      *
      * Nothing is given back until then, because a released grant has no inverse: Android
      * takes a grant only from the picker, so an Undo made after it would have nothing to
@@ -90,8 +90,8 @@ class MainActivity : AppCompatActivity() {
     private var pending: Pending? = null
     private var undoBar: Snackbar? = null
 
-    /** The row's URI, which is what hides it, and what removing it does. */
-    private class Pending(val uri: String, val commit: () -> Unit)
+    /** The rows' URIs, which are what hides them, and what removing them does. */
+    private class Pending(val uris: Set<String>, val commit: () -> Unit)
 
     /**
      * The photos, videos and audio picked to delete together in the folder on screen, by address,
@@ -559,7 +559,7 @@ class MainActivity : AppCompatActivity() {
         }
         main.postDelayed(announce, RENDER_PROGRESS_DELAY_MS)
         // Read here, on the main thread, which is the only one that changes it
-        val hidden = pending?.uri
+        val hidden = pending?.uris.orEmpty()
         val filters = activeFilters.toSet()
         val named = query.orEmpty()
         val read = reread || readOwed
@@ -710,12 +710,18 @@ class MainActivity : AppCompatActivity() {
      * Undo bar has gone the way back is the system picker. The row is swiped away over a bin,
      * so the question says the file or folder itself stays where it is.
      */
-    private fun askToRemove(title: Int, message: String, kept: () -> Unit, remove: () -> Unit) {
+    private fun askToRemove(
+        title: Int,
+        message: String,
+        kept: () -> Unit,
+        yes: Int = R.string.remove,
+        remove: () -> Unit
+    ) {
         var removing = false
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(title)
             .setMessage(message)
-            .setPositiveButton(R.string.remove) { _, _ ->
+            .setPositiveButton(yes) { _, _ ->
                 removing = true
                 remove()
             }
@@ -744,13 +750,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Hides the row for [uri] and offers Undo, doing [commit] only once the offer has gone.
+     * Hides the rows for [uris] and offers Undo, doing [commit] only once the offer has gone.
      * See [pending].
      */
-    private fun removeLater(uri: String, commit: () -> Unit) {
+    private fun removeLater(uris: Set<String>, commit: () -> Unit) {
         // One at a time: the bar for this one takes the last one's place
         finishRemoving()
-        val removal = Pending(uri, commit)
+        val removal = Pending(uris, commit)
         pending = removal
         render()
         undoBar = Snackbar.make(list, R.string.removed, Snackbar.LENGTH_LONG)
@@ -774,6 +780,24 @@ class MainActivity : AppCompatActivity() {
             .also { it.show() }
     }
 
+    /** The button that removes all of [entries], the recent files on screen, at once. Issue #108. */
+    private fun clearRecents(entries: List<Recents.Entry>) =
+        Row.Action(getString(R.string.clear_recents), getString(R.string.clear_recents_spoken)) {
+            askToRemove(
+                R.string.clear_recents_title,
+                getString(R.string.clear_recents_message),
+                kept = {},
+                yes = R.string.clear_recents
+            ) {
+                val uris = entries.map { it.uri }.toSet()
+                removeLater(uris) {
+                    Recents.removeAll(this, uris)
+                    // A folder's list still shows its files' thumbnails
+                    uris.filter { Recents.folderOf(it.toUri()) == null }.forEach { Thumbs.evict(this, it) }
+                }
+            }
+        }
+
     /** Carries out the removal waiting on an Undo bar, if one is. */
     private fun finishRemoving() {
         val removal = pending ?: return
@@ -781,8 +805,8 @@ class MainActivity : AppCompatActivity() {
         removal.commit()
     }
 
-    /** The home screen, without the row for [hidden], whose removal waits on its Undo bar. */
-    private fun homeRows(hidden: String?): Screen {
+    /** The home screen, without the rows for [hidden], whose removal waits on its Undo bar. */
+    private fun homeRows(hidden: Set<String>): Screen {
         val recents = Recents.all(this)
         // Labelled first, then sorted. sortedBy runs its selector on every comparison,
         // so naming the tree inside it cost a provider query per comparison rather than
@@ -800,14 +824,18 @@ class MainActivity : AppCompatActivity() {
         if (recents.isEmpty() && roots.isEmpty()) return Screen(emptyList(), welcome = true)
         // A folder waiting on its Undo bar takes its files' rows out with it. Its URI is the
         // tree's alone, where a file's goes on to name the file.
-        val hiddenFolder = hidden?.toUri()?.takeIf { it.pathSegments.size == 2 }?.let(Recents::folderOf)
+        val hiddenFolder = hidden.singleOrNull()?.toUri()?.takeIf { it.pathSegments.size == 2 }?.let(Recents::folderOf)
         val shownRecents = recents.filter {
-            it.uri != hidden && (hiddenFolder == null || Recents.folderOf(it.uri.toUri()) != hiddenFolder)
+            it.uri !in hidden && (hiddenFolder == null || Recents.folderOf(it.uri.toUri()) != hiddenFolder)
         }
-        val shownRoots = roots.filter { (perm, _) -> perm.uri.toString() != hidden }
+        val shownRoots = roots.filter { (perm, _) -> perm.uri.toString() !in hidden }
 
         val rows = mutableListOf<Row>()
-        rows += Row.Header(getString(R.string.recent_files))
+        rows += Row.Header(
+            getString(R.string.recent_files),
+            // One file is swiped away as quickly
+            if (shownRecents.size > 1) clearRecents(shownRecents) else null
+        )
         if (shownRecents.isEmpty()) {
             rows += Row.Hint(getString(R.string.no_recents_hint))
         } else {
@@ -830,7 +858,7 @@ class MainActivity : AppCompatActivity() {
                             ),
                             kept
                         ) {
-                            removeLater(r.uri) {
+                            removeLater(setOf(r.uri)) {
                                 Recents.remove(this, r.uri)
                                 // The folder's list still shows its thumbnail
                                 if (!inFolder) Thumbs.evict(this, r.uri)
@@ -856,7 +884,7 @@ class MainActivity : AppCompatActivity() {
                         getString(R.string.remove_folder_message, label),
                         kept
                     ) {
-                        removeLater(perm.uri.toString()) {
+                        removeLater(setOf(perm.uri.toString())) {
                             // Write as well as read: a build that could rename files took both
                             // for a folder, and giving back only the read half left the write
                             // half behind, out of sight, since the list shows read grants only.

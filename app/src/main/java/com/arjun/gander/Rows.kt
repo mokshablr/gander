@@ -5,6 +5,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
@@ -29,7 +30,11 @@ private val BADGE_ICONS = mapOf(FOLDER_BADGE to R.drawable.ic_badge_folder, ADD_
  * on the phone, down to what TalkBack says about each row.
  */
 internal sealed interface Row {
-    data class Header(val title: String) : Row
+    /** A heading, with a button at its end where [action] gives one. */
+    data class Header(val title: String, val action: Action? = null) : Row
+
+    /** A heading's button: what it says, what TalkBack says for it away from its heading, and what it does. */
+    data class Action(val label: String, val spoken: String, val onClick: () -> Unit)
     data class Hint(val text: String) : Row
     data class Item(
         val badge: String,
@@ -175,8 +180,15 @@ internal class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = rows[position]) {
-            is Row.Header ->
+            is Row.Header -> {
                 holder.itemView.findViewById<TextView>(R.id.headerText).text = row.title
+                val button = holder.itemView.findViewById<Button>(R.id.headerAction)
+                val action = row.action
+                button.visibility = if (action == null) View.GONE else View.VISIBLE
+                button.text = action?.label
+                button.contentDescription = action?.spoken
+                button.setOnClickListener(action?.let { { _ -> it.onClick() } })
+            }
             is Row.Hint ->
                 holder.itemView.findViewById<TextView>(R.id.hintText).text = row.text
             is Row.Item -> {

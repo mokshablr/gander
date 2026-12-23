@@ -6,6 +6,8 @@
   so the columns were left out. A line on an axis of its own gets that axis on the other side, a
   line runs on across an #N/A and leaves a gap at a blank cell as PowerPoint draws it, and a tap
   on a point of the line shows its value.
+- **Clear all recent files at once**, with the button beside the Recent files heading. It asks
+  first and offers Undo, and the files themselves stay where they are.
 
 ## 2.15 (2026-12-20)
 

@@ -80,9 +80,12 @@ object Recents {
         save(context, items)
     }
 
-    fun remove(context: Context, uri: String) {
-        save(context, load(context).filter { it.uri != uri })
-        release(context, uri)
+    fun remove(context: Context, uri: String) = removeAll(context, setOf(uri))
+
+    /** Removes each of [uris], and leaves a file opened since they were listed. */
+    fun removeAll(context: Context, uris: Set<String>) {
+        save(context, load(context).filter { it.uri !in uris })
+        uris.forEach { release(context, it) }
     }
 
     /**

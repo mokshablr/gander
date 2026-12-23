@@ -681,6 +681,78 @@ class MainActivityTest {
         assertThat(persistedUris()).contains(file)
     }
 
+    /** Clear all, on the Recent files heading, or null where it isn't offered. */
+    private fun ActivityController<MainActivity>.clearAll(): View? {
+        val rv = list()
+        return (0 until rv.childCount).firstNotNullOfOrNull {
+            rv.getChildAt(it).findViewById<View>(R.id.headerAction)?.takeIf(View::isShown)
+        }
+    }
+
+    /** Issue #108: a long list went one swipe at a time. The question comes first, and Undo after, as for one file. */
+    @Test
+    fun clearAllTakesEveryRecentOnceTheUndoBarGoes() {
+        granted("six-pages.pdf", "Alder Court.pdf")
+        granted("budget.xlsx", "Q3 Budget.xlsx")
+        val tree = grantedFolder()
+        val controller = home()
+
+        controller.clearAll()!!.performClick()
+        shadowOf(context.mainLooper).idle()
+        assertThat(latestDialog()!!.title()).isEqualTo(context.getString(R.string.clear_recents_title))
+        assertThat(controller.rowTitles()).contains("Q3 Budget.xlsx")
+        answer(AlertDialog.BUTTON_POSITIVE)
+
+        assertThat(controller.rowTitles()).containsNoneOf("Alder Court.pdf", "Q3 Budget.xlsx")
+        assertThat(controller.clearAll()).isNull()
+        assertThat(persistedUris()).hasSize(3)
+
+        waitOutTheUndoBar()
+
+        assertThat(Recents.all(context)).isEmpty()
+        // The folder stays, on the screen and under its grant
+        assertThat(controller.rowTitles()).contains("Documents")
+        assertThat(persistedUris()).containsExactly(tree.toString())
+    }
+
+    @Test
+    fun undoingClearAllBringsEveryRecentBack() {
+        granted("six-pages.pdf", "Alder Court.pdf")
+        granted("budget.xlsx", "Q3 Budget.xlsx")
+        val controller = home()
+        controller.clearAll()!!.performClick()
+        answer(AlertDialog.BUTTON_POSITIVE)
+
+        controller.undo()!!.performClick()
+        shadowOf(context.mainLooper).idle()
+        waitOutTheUndoBar()
+
+        assertThat(controller.rowTitles()).containsAtLeast("Q3 Budget.xlsx", "Alder Court.pdf").inOrder()
+        assertThat(persistedUris()).hasSize(2)
+    }
+
+    @Test
+    fun cancellingClearAllKeepsEveryRecent() {
+        granted("six-pages.pdf", "Alder Court.pdf")
+        granted("budget.xlsx", "Q3 Budget.xlsx")
+        val controller = home()
+        controller.clearAll()!!.performClick()
+
+        answer(AlertDialog.BUTTON_NEGATIVE)
+        waitOutTheUndoBar()
+
+        assertThat(controller.rowTitles()).containsAtLeast("Q3 Budget.xlsx", "Alder Court.pdf")
+        assertThat(persistedUris()).hasSize(2)
+    }
+
+    /** One file is as quickly swiped away, and the Folders heading has nothing to clear. */
+    @Test
+    fun clearAllIsOfferedOnlyForMoreThanOneRecent() {
+        granted("six-pages.pdf", "Alder Court.pdf")
+        grantedFolder()
+        assertThat(home().clearAll()).isNull()
+    }
+
     /** A bar nobody is looking at can no longer be answered, so the removal goes through. */
     @Test
     fun leavingTheScreenCarriesARemovalOut() {

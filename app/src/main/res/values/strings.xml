@@ -74,6 +74,11 @@
     <string name="remove_recent_message">%1$s stays where it is, but Gander will lose access to it. Opening it again means finding it in the system picker.</string>
     <!-- A file opened from a folder added in Gander, which the folder keeps open -->
     <string name="remove_recent_in_folder_message">%1$s stays where it is, and you can still open it from its folder.</string>
+    <!-- The button beside the Recent files heading, and the button that says yes to its question -->
+    <string name="clear_recents">Clear all</string>
+    <string name="clear_recents_spoken">Clear all recent files</string>
+    <string name="clear_recents_title">Clear recent files?</string>
+    <string name="clear_recents_message">Your files stay where they are, but Gander will lose access to them. Opening one again means finding it in the system picker, or in a folder you added.</string>
     <string name="remove_folder_title">Remove folder?</string>
     <string name="remove_folder_message">Nothing in %1$s is deleted, but Gander will lose access to it. Granting it back means finding it in the system picker again.</string>
     <!-- Also the TalkBack label for removing a row, which the swipe does -->

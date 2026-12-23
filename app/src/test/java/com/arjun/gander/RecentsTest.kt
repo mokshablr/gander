@@ -110,6 +110,21 @@ class RecentsTest {
         assertThat(names()).containsExactly("First")
     }
 
+    /** A file opened while the Undo bar was up was not in the list the reader cleared. */
+    @Test
+    fun removingAllLeavesAFileOpenedSince() {
+        val old = listOf(granted("a.pdf"), granted("b.pdf"))
+        old.forEach { Recents.add(context, it, "Old") }
+        val since = granted("c.pdf")
+        Recents.add(context, since, "Since")
+
+        Recents.removeAll(context, old.map { it.toString() }.toSet())
+
+        assertThat(names()).containsExactly("Since")
+        assertThat(old.filter(::kept)).isEmpty()
+        assertThat(kept(since)).isTrue()
+    }
+
     private fun kept(uri: Uri) =
         context.contentResolver.persistedUriPermissions.any { it.uri == uri }
 

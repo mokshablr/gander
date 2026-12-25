@@ -445,3 +445,17 @@ internal class DocumentChrome(
         const val QUIET_MS = 150L
     }
 }
+
+/**
+ * Edge to edge is enforced from targetSdk 35 on, so push the layout out of the
+ * status bar, display cutout and navigation bar areas.
+ */
+internal fun padForSystemBars(root: View) {
+    ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+        val bars = insets.getInsets(
+            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+        )
+        v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+        WindowInsetsCompat.CONSUMED
+    }
+}

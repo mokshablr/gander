@@ -39,8 +39,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
@@ -220,7 +218,7 @@ open class ViewerActivity : AppCompatActivity() {
 
         override fun touchExplorationOn() = this@ViewerActivity.touchExplorationOn()
 
-        override fun applySystemBarInsets(root: View) = this@ViewerActivity.applySystemBarInsets(root)
+        override fun applySystemBarInsets(root: View) = padForSystemBars(root)
 
         override fun showWeb(container: FrameLayout, uri: Uri, kind: FileKind, name: String, ext: String) =
             this@ViewerActivity.showWeb(container, uri, kind, name, ext)
@@ -252,7 +250,7 @@ open class ViewerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_viewer)
-        applySystemBarInsets(findViewById(R.id.root))
+        padForSystemBars(findViewById(R.id.root))
         onBackPressedDispatcher.addCallback(this, search.backCallback)
         // After the search bar's, so it is asked first: what it closes is over the whole page
         onBackPressedDispatcher.addCallback(this, coverBackCallback)
@@ -323,7 +321,7 @@ open class ViewerActivity : AppCompatActivity() {
                     }
                 }
                 FileKind.PLAYER -> playerScreen = PlayerScreen(
-                    this, nightChrome, ::touchExplorationOn, ::applySystemBarInsets, savedInstanceState,
+                    this, nightChrome, ::touchExplorationOn, ::padForSystemBars, savedInstanceState,
                     failed = { showWeb(container, uri, FileKind.UNSUPPORTED, name, ext) },
                 ).apply { show(container, uri, name, ext) }
                 FileKind.ARCHIVE -> showArchive(container, uri, name, savedInstanceState)
@@ -925,20 +923,6 @@ open class ViewerActivity : AppCompatActivity() {
         search.forgetCount()
     }
 
-    /**
-     * Edge to edge is enforced from targetSdk 35 on, so push the layout out of the
-     * status bar, display cutout and navigation bar areas.
-     */
-    private fun applySystemBarInsets(root: View) {
-        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
-            val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            WindowInsetsCompat.CONSUMED
-        }
-    }
-
     /** The file shared text was written to, which goes when the viewer closes. */
     private var sharedText: File? = null
 
@@ -1175,7 +1159,7 @@ open class ViewerActivity : AppCompatActivity() {
         if (PageChannel.handedTo(kind, pageSearches) && floats && !underFloorCard) {
             documentChrome = DocumentChrome(
                 this, nightChrome, ::touchExplorationOn, channel::tell, fastScroll::keepBelowBar,
-                ::applySystemBarInsets, ::keepOverDocumentClear,
+                ::padForSystemBars, ::keepOverDocumentClear,
             ).apply { float() }
         }
         // Only where the page turns the WebView's own double tap off, or both would zoom

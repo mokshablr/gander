@@ -2063,8 +2063,9 @@ function paint() {
   flush();
 }
 
-/* Registered in one go. CSS.highlights is a live registry, so setting a name
-   replaces what was under it and deleting is only needed when nothing is left. */
+/* Registered in one go, as Ranges: wrapping the text in elements would split the spans pdf.js
+   positioned and move the words off the picture. CSS.highlights is a live registry, so setting
+   a name replaces what was under it and deleting is only needed when nothing is left. */
 function flush() {
   if (!window.CSS || !CSS.highlights) return;
   if (hitRanges.length) CSS.highlights.set("vw-find", new Highlight(...hitRanges));

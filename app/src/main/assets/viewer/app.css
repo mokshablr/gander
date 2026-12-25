@@ -282,8 +282,7 @@ body { background: var(--vw-ground); }
 }
 
 /*
- * Find in page, in every viewer that searches through find.js, in the colours pdf.html gives its
- * own matches: the current one stronger than the rest.
+ * Find in page, in every viewer that searches in the page: the current match stronger than the rest.
  */
 ::highlight(vw-find) {
   background-color: rgba(255, 213, 79, 0.45);

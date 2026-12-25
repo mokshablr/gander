@@ -392,18 +392,6 @@
   .textLayer span[role="img"] { user-select: none; cursor: default; }
 
   /*
-   * Search hits. Registered as Ranges through CSS.highlights rather than by wrapping
-   * the text in elements: wrapping would split the spans pdf.js positioned and move
-   * the words off the picture, which is the one thing the text layer must never do.
-   */
-  ::highlight(vw-find) {
-    background-color: rgba(255, 213, 79, 0.45);
-  }
-  ::highlight(vw-find-active) {
-    background-color: rgba(255, 145, 0, 0.62);
-  }
-
-  /*
    * This page is not in the coordinate space app.css writes its card for. There is
    * no viewport meta (see the note in the head), so the WebView lays out at 980 CSS
    * px and loadWithOverviewMode zooms that down to fit, which shrinks a card written

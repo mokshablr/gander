@@ -1099,7 +1099,6 @@ function vwTableElement(element, theme, accent) {
 
 /* A built-in table style's elements by name, as TableStyleMedium2, or null */
 function vwBuiltinTable(name, theme) {
-  if (typeof VW_TABLE_STYLES === "undefined") return null;
   var m = /^TableStyle(Light|Medium|Dark)(\d+)$/.exec(name || "");
   if (!m) return null;
   var family = m[1], n = +m[2], firsts = family === "Light" ? [1, 8, 15] : family === "Medium" ? [1, 8, 15, 22] : [1];

@@ -330,7 +330,6 @@ function vwWordMetafiles(doc) {
 var VW_WORD_TEXT_PARTS = /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/;
 
 function vwWordObjectsAsPictures(buf) {
-  if (typeof JSZip === "undefined") return Promise.resolve(buf);
   return JSZip.loadAsync(buf).then(function (zip) {
     var parts = zip.file(VW_WORD_TEXT_PARTS);
     return Promise.all(parts.map(function (part) {

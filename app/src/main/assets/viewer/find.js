@@ -424,13 +424,11 @@ var vwFind = (function () {
   });
 
   /* The count is a not-yet while the page is drawing; say so again once it has finished. */
-  if (typeof vwStatusDone === "function") {
-    var done = vwStatusDone;
-    vwStatusDone = function () {
-      done.apply(this, arguments);
-      if (query) changed(); else report();
-    };
-  }
+  var done = vwStatusDone;
+  vwStatusDone = function () {
+    done.apply(this, arguments);
+    if (query) changed(); else report();
+  };
 
   /*
    * The parts a search could not read are there now. A search that had found something is run

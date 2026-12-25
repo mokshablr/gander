@@ -24,7 +24,6 @@ import androidx.core.view.ViewCompat
  */
 internal class ScrollProbeWebView(context: Context) : WebView(context), ZoomSurface {
     fun verticalOffset(): Int = computeVerticalScrollOffset()
-    fun verticalRange(): Int = computeVerticalScrollRange()
     fun verticalExtent(): Int = computeVerticalScrollExtent()
 
     // What a double tap reads; zoomBy and scrollTo are the WebView's own. See DoubleTapZoom.
@@ -106,8 +105,7 @@ internal class FastScroll(
      */
     @SuppressLint("ClickableViewAccessibility")
     fun setUp(web: ScrollProbeWebView, kind: FileKind) {
-        enabled = false
-        hideNow()
+        turnOff()
         if (kind == FileKind.IMAGE_WEB) return
         enabled = true
         // Gander's thumb replaces the WebView's own bar rather than sitting beside it.
@@ -182,7 +180,7 @@ internal class FastScroll(
     fun sync() {
         if (!enabled) return
         val web = webView() ?: return
-        val range = web.verticalRange()
+        val range = web.rangeY()
         val extent = web.verticalExtent()
         if (extent <= 0) return
 
@@ -214,7 +212,7 @@ internal class FastScroll(
         if (travel <= 0f) return
         val at = (y - grabOffset).coerceIn(0f, travel)
         thumb.translationY = at
-        dragTarget(at, travel, web.verticalRange(), web.verticalExtent())?.let(::queueScroll)
+        dragTarget(at, travel, web.rangeY(), web.verticalExtent())?.let(::queueScroll)
         dragReadout(at / travel)
     }
 

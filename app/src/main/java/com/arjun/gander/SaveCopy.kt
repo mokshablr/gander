@@ -114,8 +114,8 @@ private fun placeOf(context: Context, where: Uri): String? {
     val authority = where.authority ?: return null
     val id = runCatching { DocumentsContract.getDocumentId(where) }.getOrNull() ?: return null
     return when (authority) {
-        STORAGE_DOCUMENTS -> folderOf(id.substringAfter(':', ""))
-        DOWNLOAD_DOCUMENTS ->
+        EXTERNAL_STORAGE_AUTHORITY -> folderOf(id.substringAfter(':', ""))
+        DOWNLOADS_AUTHORITY ->
             if (id.startsWith("raw:")) folderOf(id.removePrefix("raw:")) else context.getString(R.string.save_copy_downloads)
         MEDIA_DOCUMENTS -> null
         else -> runCatching {
@@ -131,8 +131,6 @@ private fun placeOf(context: Context, where: Uri): String? {
 private fun folderOf(path: String): String? =
     path.trimEnd('/').substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { null }
 
-private const val STORAGE_DOCUMENTS = "com.android.externalstorage.documents"
-private const val DOWNLOAD_DOCUMENTS = "com.android.providers.downloads.documents"
 private const val MEDIA_DOCUMENTS = "com.android.providers.media.documents"
 
 /** What came of [writeCopy]. */

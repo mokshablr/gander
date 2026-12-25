@@ -44,32 +44,24 @@ internal class DocumentServer(
 
     fun respond(request: WebResourceRequest): WebResourceResponse? {
         val url = request.url
+        val ours = url.scheme == "https" && url.host == ASSET_HOST
         // The document is served here rather than through WebViewAssetLoader
         // because a PathHandler is only given the path, and answering range
         // requests needs the Range header off the request itself. Never to the
         // simple view's page: its WebView is one too old for pdf.js, and nothing on
         // that page needs the file, which only the isolated renderer reads.
-        if (kind != FileKind.PDF_SIMPLE &&
-            url.scheme == "https" && url.host == ASSET_HOST &&
-            url.path?.startsWith("/doc/") == true
-        ) {
+        if (ours && kind != FileKind.PDF_SIMPLE && url.path?.startsWith("/doc/") == true) {
             return docResponse(
                 request.requestHeaders["Range"], total,
                 guessEncoding = url.getQueryParameter(ENCODING_QUERY) == "guess",
             )
         }
         // The simple view's pages, drawn by its isolated renderer. See SimplePdf.
-        if (kind == FileKind.PDF_SIMPLE &&
-            url.scheme == "https" && url.host == ASSET_HOST &&
-            url.path?.startsWith("/render/") == true
-        ) {
+        if (ours && kind == FileKind.PDF_SIMPLE && url.path?.startsWith("/render/") == true) {
             return simplePdf()?.respond(url) ?: notFound()
         }
         // The pictures a Markdown file names beside it. See PicturesBeside.
-        if (picturesBeside != null &&
-            url.scheme == "https" && url.host == ASSET_HOST &&
-            url.path == PicturesBeside.PATH
-        ) {
+        if (ours && picturesBeside != null && url.path == PicturesBeside.PATH) {
             return picturesBeside.respond(url.getQueryParameter("path")) ?: notFound()
         }
         return assets.shouldInterceptRequest(url)?.withViewerPolicy() ?: when (url.scheme) {

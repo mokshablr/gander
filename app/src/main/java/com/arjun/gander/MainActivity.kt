@@ -610,10 +610,9 @@ class MainActivity : AppCompatActivity() {
         }
         toolbar.menu.findItem(R.id.action_delete)?.apply {
             isVisible = picking != null
-            showDelete(this@MainActivity)
             // It has nothing to ask about until a photo is picked
             isEnabled = !picking.isNullOrEmpty()
-            icon?.alpha = if (picking.isNullOrEmpty()) DISABLED_ALPHA else 255
+            showDelete(this@MainActivity)
         }
         toolbar.menu.findItem(R.id.action_play)?.isVisible = !inFolder
         toolbar.menu.findItem(R.id.action_share_app)?.isVisible = !inFolder
@@ -778,7 +777,7 @@ class MainActivity : AppCompatActivity() {
         // so naming the tree inside it cost a provider query per comparison rather than
         // one per folder.
         val roots = contentResolver.persistedUriPermissions
-            .filter { it.isReadPermission && isTreeUri(it.uri) }
+            .filter { it.isReadPermission && DocumentsContract.isTreeUri(it.uri) }
             .map { it to treeLabel(it.uri) }
             .sortedBy { (_, label) -> label.lowercase() }
 
@@ -928,10 +927,6 @@ class MainActivity : AppCompatActivity() {
         }
         return Screen(rows)
     }
-
-    private fun isTreeUri(uri: Uri): Boolean =
-        runCatching { DocumentsContract.getTreeDocumentId(uri) }.isSuccess &&
-            uri.pathSegments.firstOrNull() == "tree"
 
     /** Cached: the name of a granted tree costs a query and does not change. */
     private fun treeLabel(uri: Uri): String =

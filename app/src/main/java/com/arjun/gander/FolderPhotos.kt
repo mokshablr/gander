@@ -258,9 +258,8 @@ internal class FolderPhotos(
         }
         // Delete has nothing to ask about until a photo is picked
         toolbar.menu.findItem(R.id.action_delete).apply {
-            showDelete(activity)
             isEnabled = picking.isNotEmpty()
-            icon?.alpha = if (picking.isEmpty()) DISABLED_ALPHA else 255
+            showDelete(activity)
         }
     }
 

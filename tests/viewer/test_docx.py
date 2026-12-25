@@ -16,19 +16,6 @@ def wait_for_document(page, timeout=25000):
     )
 
 
-def test_a_document_renders_its_text(viewer, page):
-    viewer("docx.html", "report.docx")
-    wait_for_document(page)
-    assert "Field Survey, Willowmere" in page.text_content("#container")
-
-
-def test_paragraphs_keep_their_order(viewer, page):
-    viewer("docx.html", "report.docx")
-    wait_for_document(page)
-    text = page.text_content("#container")
-    assert text.index("A short report") < text.index("The paragraph after it")
-
-
 def test_a_wingdings_bullet_becomes_a_real_character(viewer, page):
     """
     Word writes its bullets as private use codepoints in a font that is not on

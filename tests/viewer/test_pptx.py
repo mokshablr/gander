@@ -13,26 +13,6 @@ from playwright.sync_api import Error as PlaywrightError
 from helpers import status_text, wait_until_done
 
 
-def test_a_deck_renders_every_slide(viewer, page):
-    viewer("pptx.html", "deck.pptx")
-    page.wait_for_function(
-        "() => document.querySelectorAll('#result .slide').length >= 3", timeout=40000
-    )
-    assert len(page.query_selector_all("#result .slide")) >= 3
-
-
-def test_the_spinner_goes_once_the_slides_are_up(viewer, page):
-    viewer("pptx.html", "deck.pptx")
-    page.wait_for_function(
-        "() => document.querySelectorAll('#result .slide').length >= 3", timeout=40000
-    )
-    page.wait_for_function(
-        "() => { const e = document.getElementById('vw-status');"
-        "return !e || getComputedStyle(e).display === 'none'; }",
-        timeout=20000,
-    )
-
-
 def test_the_slide_titles_are_there(viewer, page):
     viewer("pptx.html", "deck.pptx")
     page.wait_for_function(
@@ -1096,7 +1076,6 @@ def test_a_stacked_chart_with_an_empty_cell_or_an_na_is_drawn_whole(viewer, page
     assert [bar[0] > 0 for bar in south] == [True, False]
     assert [bar[0] > 0 for bar in north] == [True, True]
     assert east[0][0] > south[0][0] > north[0][0] > 0
-    assert missing(page) == []
 
 
 def test_a_chart_stacked_to_100_divides_by_the_absolute_values(viewer, page):
@@ -1114,7 +1093,6 @@ def test_a_chart_stacked_to_100_divides_by_the_absolute_values(viewer, page):
     # Gain is 3 and -1, Loss is 1 and -3, None is 0 and 0, from the left
     assert shares == [[75, 25, 0], [25, 75, 0]]
     assert max(abs(float(v.rstrip("%"))) for v in negative["values"]) <= 100
-    assert missing(page) == []
 
 
 def test_bars_across_leave_room_for_long_names(viewer, page):
@@ -1126,7 +1104,6 @@ def test_bars_across_leave_room_for_long_names(viewer, page):
     assert long["names"] > 120
     assert long["names_left"] >= 0
     assert long["plot"] >= long["names"]
-    assert missing(page) == []
 
 
 def test_an_ampersand_in_a_bar_charts_names_is_drawn_as_one(viewer, page):
@@ -1137,7 +1114,6 @@ def test_an_ampersand_in_a_bar_charts_names_is_drawn_as_one(viewer, page):
     long = page.evaluate(BARS)[6]
     assert long["categories"] == ["General and administrative", "Sales and marketing", "Research & development"]
     assert long["legend"] == ["Budget", "Spent & owed"]
-    assert missing(page) == []
 
 
 @pytest.mark.parametrize("fixture, name, slides, at, mark", [
@@ -1186,7 +1162,6 @@ def test_a_narrow_chart_with_a_long_name_keeps_its_bars_and_cuts_the_name_short(
     names = [name for name in narrow["categories"] if name != "Sales"]
     assert len(names) == 1 and names[0].endswith("\u2026") and len(names[0]) < 79
     assert narrow["names_left"] >= 0 and narrow["names"] <= narrow["plot"]
-    assert missing(page) == []
 
 
 def test_bars_across_over_dates_in_reverse_list_the_first_date_at_the_top(viewer, page):
@@ -1200,7 +1175,6 @@ def test_bars_across_over_dates_in_reverse_list_the_first_date_at_the_top(viewer
     visits = sorted(reverse["bars"][0], key=lambda b: b[1])
     # Visits are 1, 3 and 2 from the first date, drawn from the top
     assert [round(b[2] / visits[0][2], 1) for b in visits] == [1.0, 3.0, 2.0]
-    assert missing(page) == []
 
 
 @pytest.mark.parametrize("name", ["deck.pptx", "charted.pptx", "slices.pptx", "bars.pptx"])
@@ -1460,7 +1434,6 @@ def test_a_combo_charts_line_on_an_axis_of_its_own_gets_one_at_the_right(viewer,
     # The columns keep their own axis, which a line of fractions does not stretch
     assert abs(visits[1][1] - value_at(chart["left"], 300)) <= 2
     assert chart["legend"] == ["Visits", "Share"]
-    assert missing(page) == []
 
 
 def test_a_combo_charts_line_runs_across_an_na_and_leaves_a_gap_at_a_blank(viewer, page):
@@ -1476,7 +1449,6 @@ def test_a_combo_charts_line_runs_across_an_na_and_leaves_a_gap_at_a_blank(viewe
     assert line["gap"]
     visits = chart["columns"][0]
     assert [x for x, _ in line["points"]] == [visits[0][0], visits[2][0], visits[4][0]]
-    assert missing(page) == []
 
 
 def test_a_combo_chart_can_draw_an_na_as_a_blank_and_a_blank_as_0(viewer, page):

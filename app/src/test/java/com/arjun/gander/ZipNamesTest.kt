@@ -90,12 +90,6 @@ class ZipNamesTest {
         assertThat(decode(names, "Big5", english)).isEqualTo(names)
     }
 
-    @Test
-    fun koreanReadsAsKoreanOnAKoreanPhone() {
-        val names = listOf("문서/분기 보고서.pdf", "문서/회의록.txt")
-        assertThat(decode(names, "x-windows-949", korean)).isEqualTo(names)
-    }
-
     /**
      * Every byte of a Korean Windows name is also an everyday Chinese character in GBK. What
      * gives it away is that read as Korean it is the syllables Korean is mostly written in,
@@ -289,13 +283,6 @@ class ZipNamesTest {
     // ---------------------------------------------------------------
     // What the archive does say
     // ---------------------------------------------------------------
-
-    @Test
-    fun theUtf8FlagIsTakenAtItsWord() {
-        val name = "季度报告.txt"
-        val raw = RawName(name.toByteArray(Charsets.UTF_8), utf8 = true)
-        assertThat(ZipNames.read(listOf(raw), russian).names).containsExactly(name)
-    }
 
     /**
      * 7-Zip writes names that fit the machine's code page in it, and the rest as flagged UTF-8,

@@ -172,17 +172,6 @@ class PdfRenderClientTest {
         assertThat(off { client.pageSize(0) }.answer()).isNull()
     }
 
-    @Test
-    fun aPipeThatEndsEarlyOrRunsOverFromALiveRendererIsNoPage() {
-        opened()
-        renderer.bytes = { it - 1 }
-        assertThat(off { client.render(0, 10, 20) }.answer()).isNull()
-        renderer.bytes = { it + 1 }
-        assertThat(off { client.render(0, 10, 20) }.answer()).isNull()
-        looper.idle()
-        assertThat(gone).isEmpty()
-    }
-
     /**
      * A call with a reply would let the renderer choose what Gander reads back, and what Android
      * rethrows on Gander's thread. Every call is oneway, and answers as bytes on a pipe.

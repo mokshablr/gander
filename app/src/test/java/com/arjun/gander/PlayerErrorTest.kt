@@ -105,14 +105,6 @@ class PlayerErrorTest {
         }.send()
     }
 
-    @Test
-    fun aTrackThatFailsAsItOpensGetsThePageSayingSo() {
-        val viewer = play()
-        viewer.player.fail()
-        until(moving = false) { viewer.shown.any { it is WebView } }
-        assertThat(viewer.shown.filterIsInstance<PlayerView>()).isEmpty()
-    }
-
     /**
      * Opening as text unasked is for files Gander has no viewer for. A track its player gave
      * up on keeps the card, which says the track would not play. Issue #51.
@@ -126,6 +118,7 @@ class PlayerErrorTest {
         }
         val url = shadowOf(viewer.shown.filterIsInstance<WebView>().single()).lastLoadedUrl
         assertThat(url).contains("viewer/unsupported.html")
+        assertThat(viewer.shown.filterIsInstance<PlayerView>()).isEmpty()
         assertThat(viewer.get().findViewById<MaterialToolbar>(R.id.toolbar).subtitle).isNull()
     }
 

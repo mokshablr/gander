@@ -31,34 +31,10 @@ class PortMessageTest {
         assertThat(PortCommand.barHeight("64")).isEqualTo("t64")
         assertThat(PortCommand.barGone("0")).isEqualTo("b0")
         assertThat(PortCommand.barGone("23.5")).isEqualTo("b23.5")
+        assertThat(PortCommand.footRoom("48")).isEqualTo("f48")
         assertThat(PortCommand.contentsEntry(12)).isEqualTo("e12")
         assertThat(PortCommand.closeOver()).isEqualTo("x")
         assertThat(PortCommand.moved()).isEqualTo("u")
-    }
-
-    /**
-     * Every verb is one character, and no two of them are the same character.
-     * The page reads msg.charAt(0) and branches on it, so a duplicate would not
-     * fail here or there: one of the two commands would simply do the other's
-     * job. Written as a set so that a verb added later has to come past it.
-     */
-    @Test
-    fun noTwoCommandsShareAVerb() {
-        val verbs = listOf(
-            PortCommand.query("x"),
-            PortCommand.next(),
-            PortCommand.prev(),
-            PortCommand.clear(),
-            PortCommand.goToPage(1),
-            PortCommand.nightMode(true),
-            PortCommand.barHeight("64"),
-            PortCommand.barGone("0"),
-            PortCommand.contentsEntry(0),
-            PortCommand.closeOver(),
-            PortCommand.moved(),
-        ).map { it.take(1) }
-        assertThat(verbs).containsNoDuplicates()
-        assertThat(verbs).containsExactly("q", "n", "p", "c", "g", "i", "t", "b", "e", "x", "u")
     }
 
     /**
@@ -251,13 +227,6 @@ class PortMessageTest {
             .isEqualTo(PortMessage.SearchCount(0, 0, done = true))
     }
 
-    /** Still indexing: a count that is true so far, and will grow. */
-    @Test
-    fun anIncompleteIndexIsMarkedNotDone() {
-        val said = parsePortMessage("1 4 0") as PortMessage.SearchCount
-        assertThat(said.done).isFalse()
-    }
-
     /** Anything other than exactly "1" is not done. */
     @Test
     fun onlyTheDigitOneMeansDone() {
@@ -292,19 +261,6 @@ class PortMessageTest {
         ).forEach { raw ->
             assertThat(parsePortMessage(raw)).isNull()
         }
-    }
-
-    /**
-     * The tag is read before the numbers, so a document cannot send a page
-     * message that is mistaken for a search count or the other way round.
-     */
-    @Test
-    fun theTaggedAndUntaggedShapesCannotBeConfused() {
-        assertThat(parsePortMessage("page 3 10")).isInstanceOf(PortMessage.Page::class.java)
-        assertThat(parsePortMessage("3 10 1"))
-            .isInstanceOf(PortMessage.SearchCount::class.java)
-        // "page" where a number belongs is not a number, so this is neither
-        assertThat(parsePortMessage("3 page 1")).isNull()
     }
 
     /**

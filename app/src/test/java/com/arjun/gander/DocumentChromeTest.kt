@@ -400,6 +400,7 @@ class DocumentChromeTest {
             .setTouchExplorationEnabled(true)
         viewer.swipeTo(600)
         assertThat(viewer.barUp).isTrue()
+        assertThat(viewer.phoneBarsAway).isFalse()
     }
 
     // ---------------------------------------------------------------
@@ -491,15 +492,6 @@ class DocumentChromeTest {
         // A menu or a box over the page brings the title bar back, and the phone's bars with it
         viewer.onWindowFocusChanged(false)
         settle()
-        assertThat(viewer.phoneBarsAway).isFalse()
-    }
-
-    @Test
-    fun underAScreenReaderThePhonesBarsStay() {
-        val viewer = pdf()
-        shadowOf(viewer.getSystemService(AccessibilityManager::class.java))
-            .setTouchExplorationEnabled(true)
-        viewer.swipeTo(600)
         assertThat(viewer.phoneBarsAway).isFalse()
     }
 

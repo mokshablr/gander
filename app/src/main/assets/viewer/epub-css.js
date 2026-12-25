@@ -325,6 +325,24 @@ var vwBookCss = (function () {
     return null;
   }
 
+  /*
+   * Whether the @import at token [i], which ends before [end], is for this screen: the media it
+   * lists after its address, past any layer or supports(). Asked once, as the sheet is read.
+   */
+  function forScreen(css, list, i, end) {
+    var j = after(list, i, end);
+    if (list[j].type === "function") j = closedAt(list, j, end) - 1;
+    j = after(list, j, end);
+    while (j < end && /^(layer|supports)$/i.test(list[j].value || "")) {
+      if (list[j].type === "function") j = closedAt(list, j, end) - 1;
+      j = after(list, j, end);
+    }
+    if (j >= end) return true;
+    var last = list[end - 1];
+    var media = css.slice(list[j].from, last.type === ";" ? last.from : last.to).trim();
+    return !media || matchMedia(media).matches;
+  }
+
   /* Rules that hold rules, inside which a font rule may begin as at the top of a sheet */
   var HOLDERS = /^(media|supports|document|-moz-document|layer|container|scope|starting-style)$/i;
 
@@ -422,7 +440,7 @@ var vwBookCss = (function () {
             var href = importing(list, i, end);
             var target = href === null ? null : how.resolve(how.base, urlTrim(href));
             var file = target && how.entry(target.path);
-            if (file) into.push({ imp: file.name });
+            if (file && forScreen(css, list, i, end)) into.push({ imp: file.name });
           } else if (name === "namespace" || blocked(list, i, end)) {
             // A namespace's address is a name and nothing to fetch, so it is not answered
             var part = [];

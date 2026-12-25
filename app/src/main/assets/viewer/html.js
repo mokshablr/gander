@@ -130,7 +130,7 @@ var vwHtml = (function () {
     var doc = new DOMParser().parseFromString(source, "text/html");
     var styles = [];
     doc.querySelectorAll("style").forEach(function (el) {
-      styles.push(el.textContent);
+      styles.push({ css: el.textContent, media: el.media });
       el.remove();
     });
 
@@ -139,9 +139,10 @@ var vwHtml = (function () {
     var sheet = document.createElement("style");
     sheet.textContent = BASE_CSS;
     shadow.appendChild(sheet);
-    styles.forEach(function (css) {
+    styles.forEach(function (style) {
       var el = document.createElement("style");
-      el.textContent = css;
+      el.media = style.media;
+      el.textContent = style.css;
       shadow.appendChild(el);
     });
 

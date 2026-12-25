@@ -207,6 +207,22 @@ def test_the_books_stylesheet_applies_with_the_one_it_imports(viewer, page):
     assert style_of(page, ".note", "fontStyle") == "italic"
 
 
+@pytest.mark.parametrize("head", [
+    '<link rel="stylesheet" media="{}" href="a.css"/>',
+    '<style media="{}">h1 {{ color: rgb(1, 2, 3); }}</style>',
+    '<style>@import "a.css" {};</style>',
+    '<style>@import url("a.css") layer(x) supports(display: grid) {};</style>',
+], ids=["link", "style", "import", "import-layer"])
+def test_a_stylesheet_for_print_is_not_used_on_screen(viewer, page, made, head):
+    chapters = [("", head.format(media), f"<body><h1>For {media}</h1></body>") for media in ("print", "screen")]
+    book = little_book(made, "media.epub", chapters, extra={"a.css": "h1 { color: rgb(1, 2, 3); }"})
+    open_book(viewer, page, book)
+    wait_for_heading(page, "For print")
+    assert style_of(page, "h1", "color") != "rgb(1, 2, 3)"
+    turn_to(page, "For screen")
+    assert style_of(page, "h1", "color") == "rgb(1, 2, 3)"
+
+
 def test_a_stylesheet_in_the_chapter_itself_applies(viewer, page):
     open_book(viewer, page)
     turn_to(page, "The Tide Table")

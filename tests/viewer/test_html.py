@@ -170,3 +170,12 @@ def test_a_tapped_link_to_a_website_asks_to_go_there(viewer, page):
     page.wait_for_timeout(300)
     assert went == [("https://example.com/ferry", True)]
     assert shadow(page, "return root.querySelector('h1').textContent") == "Willowmere ferry timetable"
+
+
+def test_a_style_for_print_is_not_used_on_screen(viewer, page, made):
+    source = ('<html><head><style media="print">p { display: none }</style>'
+              '<style media="screen">p { color: rgb(1, 2, 3) }</style></head>'
+              '<body><h1>Kept</h1><p>words</p></body></html>')
+    opened(viewer, page, made("printed.htm", source))
+    p = shadow(page, "const s = getComputedStyle(root.querySelector('p')); return [s.display, s.color]")
+    assert p == ["block", "rgb(1, 2, 3)"]

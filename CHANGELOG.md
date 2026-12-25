@@ -17,6 +17,8 @@
   1 of however many while the page stayed where it was.
 - Scrolling through a PDF with the search bar open stays where you put it. It could jump back to
   the word found each time another page came in.
+- A saved web page or a book with a stylesheet for printing no longer has it used on screen, where
+  it could hide part of the text.
 
 ## 2.15 (2026-12-20)
 

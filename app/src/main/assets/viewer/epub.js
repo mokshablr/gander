@@ -913,8 +913,9 @@ var vwEpub = (function () {
     var styles = [];
     var marks = doc.querySelectorAll("link, style");
     for (var i = 0; i < marks.length; i++) {
+      var media = marks[i].getAttribute("media") || "";
       if (local(marks[i]) === "style") {
-        styles.push({ css: marks[i].textContent });
+        styles.push({ css: marks[i].textContent, media: media });
         continue;
       }
       var rel = marks[i].getAttribute("rel") || "";
@@ -923,7 +924,7 @@ var vwEpub = (function () {
       if (rows && made.indexOf(" vertical ") >= 0) continue;
       if (/(^|\s)alternate(\s|$)/i.test(rel) && !(rows && made.indexOf(" horizontal ") >= 0)) continue;
       var at = resolve(path, marks[i].getAttribute("href"));
-      if (at && entry(at.path)) styles.push({ path: at.path });
+      if (at && entry(at.path)) styles.push({ path: at.path, media: media });
     }
 
     unswitch(doc);
@@ -1825,8 +1826,9 @@ var vwEpub = (function () {
       var keep = quiet ? middle() : null;
       var fonts = "";
       var night = !drawn && !!darkPhone && darkPhone.matches;
-      got[0].forEach(function (s) {
+      got[0].forEach(function (s, i) {
         var el = document.createElement("style");
+        el.media = made.styles[i].media;
         el.textContent = s.css;
         bookSheets.appendChild(el);
         fonts += s.faces;

@@ -246,16 +246,8 @@ internal object ZipNames {
         }
         val bytes = sample.toByteArray()
         val candidates = ordered(locale).ifEmpty { return Charsets.UTF_8 }
-        var best = candidates.first()
-        var bestScore = -1.0
-        for (c in candidates) {
-            val s = score(c, bytes)
-            if (s > bestScore) {
-                best = c
-                bestScore = s
-            }
-        }
-        return best.charset!!
+        // The first of equal scores, so the phone's language wins a tie
+        return candidates.maxBy { score(it, bytes) }.charset!!
     }
 
     /** A code page a text file may be in, under the name a browser's TextDecoder knows it by. */
@@ -328,7 +320,7 @@ internal object ZipNames {
         val read = utf8.count { it.code >= 0x80 } - faults
         if (read >= faults * UTF8_READ_PER_FAULT) return null
         return textScoresFor(bytes.copyOf(minOf(bytes.size, TEXT_SCORED_BYTES)), locale)
-            .fold(null as Pair<String, Double>?) { best, s -> if (best == null || s.second > best.second) s else best }
+            .maxByOrNull { it.second }
             ?.first
     }
 
@@ -517,7 +509,7 @@ internal object ZipNames {
         (c.category == CharCategory.UPPERCASE_LETTER || c.category == CharCategory.LOWERCASE_LETTER) &&
             Character.UnicodeScript.of(c.code) == Character.UnicodeScript.LATIN
 
-    private fun isAsciiLetter(c: Char): Boolean = c.code < 0x80 && c.isLetter()
+    private fun isAsciiLetter(c: Char?): Boolean = c != null && c.code < 0x80 && c.isLetter()
 
     /**
      * Whether the character at [at] stands alone against a word of ASCII letters.
@@ -533,8 +525,7 @@ internal object ZipNames {
         // languages are written; the space and the dot of a name's own ending are not.
         if (before != null && before.code >= 0x80) return false
         if (after != null && after.code >= 0x80) return false
-        val asciiLetter = { ch: Char? -> ch != null && ch.code < 0x80 && ch.isLetter() }
-        return asciiLetter(before) || asciiLetter(after)
+        return isAsciiLetter(before) || isAsciiLetter(after)
     }
 
     /** One character's bytes in the candidate's own code page. */
@@ -629,7 +620,6 @@ internal object ZipNames {
         if (!Character.isLetter(cp) || Character.UnicodeScript.of(cp) != script) return 0.0
         val before = text.getOrNull(at - 1)
         val after = text.getOrNull(at + width)
-        val asciiLetter = { ch: Char? -> ch != null && ch.code < 0x80 && ch.isLetter() }
-        return if (asciiLetter(before) || asciiLetter(after)) 0.0 else 1.0
+        return if (isAsciiLetter(before) || isAsciiLetter(after)) 0.0 else 1.0
     }
 }

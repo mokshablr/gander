@@ -228,8 +228,6 @@ def test_a_workbook_reopens_on_the_sheet_it_was_left_on(viewer, page, port):
     viewer("xlsx.html", "budget.xlsx")
     wait_for_sheet(page)
     tabs = page.evaluate("() => [...document.querySelectorAll('#tabs button')].map(b => b.textContent)")
-    if len(tabs) < 2:
-        pytest.skip("budget.xlsx has one sheet")
     p = port()
     page.click("#tabs button >> nth=1")
     assert settled_place(page, p) == "at 2 0"

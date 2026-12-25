@@ -2550,7 +2550,6 @@ class ViewerActivityTest {
 
     @Test
     fun openingAPickedFileRemembersIt() {
-        context.getSharedPreferences("recents", Context.MODE_PRIVATE).edit().clear().commit()
         val uri = FixtureProvider.uriNamed("six-pages.pdf", "Alder Court.pdf")
         viewFromGander(uri)
         assertThat(Recents.all(context).map { it.name }).containsExactly("Alder Court.pdf")
@@ -2559,7 +2558,6 @@ class ViewerActivityTest {
     /** A file in an added folder goes in under the folder's grant, which keeps it open (#82). */
     @Test
     fun openingAFileFromAnAddedFolderRemembersItWithoutAGrantOfItsOwn() {
-        context.getSharedPreferences("recents", Context.MODE_PRIVATE).edit().clear().commit()
         val tree = notesFolder()
         context.contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
@@ -2577,7 +2575,6 @@ class ViewerActivityTest {
      */
     @Test
     fun aFileAnotherAppHandsOverIsNotRemembered() {
-        context.getSharedPreferences("recents", Context.MODE_PRIVATE).edit().clear().commit()
         val controller = view(FixtureProvider.uriNamed("six-pages.pdf", "Your statement.pdf"))
         assertThat(controller.loadedUrl()).contains("viewer/pdf.html")
         assertThat(Recents.all(context)).isEmpty()

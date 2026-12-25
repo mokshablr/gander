@@ -2516,14 +2516,10 @@ def combos() -> None:
             pt.text = "#N/A"
         chart = space.find(qn("c:chart"))
         if blanks:
-            shown = chart.find(qn("c:dispBlanksAs"))
-            if shown is None:
-                shown = sub(chart, "c:dispBlanksAs")
-            shown.set("val", blanks)
+            chart.find(qn("c:dispBlanksAs")).set("val", blanks)
         if na_blank:
             c16r3 = "http://schemas.microsoft.com/office/drawing/2017/03/chart"
-            ext = sub(chart.find(qn("c:extLst")) if chart.find(qn("c:extLst")) is not None else sub(chart, "c:extLst"),
-                      "c:ext", uri="{56B9EC1D-385E-4148-901F-78D8002777C0}")
+            ext = sub(sub(chart, "c:extLst"), "c:ext", uri="{56B9EC1D-385E-4148-901F-78D8002777C0}")
             options = etree.SubElement(ext, "{%s}dataDisplayOptions16" % c16r3, nsmap={"c16r3": c16r3})
             etree.SubElement(options, "{%s}dispNaAsBlank" % c16r3, {"val": "1"})
     combo(prs, "Columns on both axes, with a line",

@@ -34,13 +34,10 @@ internal object Fixtures {
 
     fun bytes(name: String): ByteArray = file(name).readBytes()
 
-    /**
-     * A file of [size] bytes made on the spot, for the cases too large to
-     * commit: the 16 MB range threshold, and the text viewer's 5 MB page.
-     */
-    fun sized(name: String, size: Int, fill: Byte = 'a'.code.toByte()): File {
+    /** A file of [size] bytes made on the spot, for the 16 MB range threshold, too large to commit. */
+    fun sized(name: String, size: Int): File {
         val out = File(dir, "sized-$size-$name")
-        if (out.length().toInt() != size) out.writeBytes(ByteArray(size) { fill })
+        if (out.length().toInt() != size) out.writeBytes(ByteArray(size) { 'a'.code.toByte() })
         return out
     }
 }

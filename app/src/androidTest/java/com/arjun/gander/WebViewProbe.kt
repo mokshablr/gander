@@ -24,11 +24,7 @@ object WebViewProbe {
     }
 
     /** Evaluates [js] and answers the JSON it produced, or null. */
-    fun eval(
-        scenario: ActivityScenario<ViewerActivity>,
-        js: String,
-        timeoutMs: Long = 15_000
-    ): String? {
+    fun eval(scenario: ActivityScenario<ViewerActivity>, js: String): String? {
         var answer: String? = null
         val done = CountDownLatch(1)
         scenario.onActivity { activity ->
@@ -42,7 +38,7 @@ object WebViewProbe {
                 }
             }
         }
-        done.await(timeoutMs, TimeUnit.MILLISECONDS)
+        done.await(15, TimeUnit.SECONDS)
         return answer
     }
 

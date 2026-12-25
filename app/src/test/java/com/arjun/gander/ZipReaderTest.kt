@@ -597,8 +597,7 @@ class ZipReaderTest {
             val entry = ZipReader.entries(zip, Locale.US).named("zipcrypto.png")
             assertThat(entry.location.method).isEqualTo(ZipReader.METHOD_STORED)
             val local = ZipReader.local(zip, entry.location)
-            val check = if (local.flags and 8 != 0) (local.time ushr 8) and 0xFF
-            else (entry.location.crc ushr 24).toInt() and 0xFF
+            val check = (entry.location.crc ushr 24).toInt() and 0xFF
             val header = zip.read(local.dataStart, ZipCrypto.HEADER_SIZE)
             val lucky = generateSequence(0) { it + 1 }.map { "wrong$it" }
                 .first { ZipCrypto.keyed(it.toByteArray()).checks(header, check) }

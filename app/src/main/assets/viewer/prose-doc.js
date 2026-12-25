@@ -1449,7 +1449,7 @@ function docChpBag(doc, chp) {
   if (chp.smallCaps) bag.smallCaps = true;
   if (chp.hidden) bag.hidden = true;
   if (chp.spacing) bag.spacing = chp.spacing;
-  if (chp.size && chp.size !== 12) bag.size = chp.size;
+  if (chp.size) bag.size = chp.size;
   if (chp.color) bag.color = chp.color;
   if (chp.highlight || chp.background) bag.background = chp.highlight || chp.background;
   if (chp.position) bag.position = chp.position;

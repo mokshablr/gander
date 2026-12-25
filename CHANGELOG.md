@@ -21,6 +21,7 @@
   it could hide part of the text.
 - Greek letters and signs such as ≤ that a Word document takes from the Symbol font are drawn as
   themselves, where most came out as a bullet.
+- 12 pt text in a `.doc` is drawn at 12 pt, where it took the size of the document's Normal style.
 
 ## 2.15 (2026-12-20)
 

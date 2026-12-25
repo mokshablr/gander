@@ -406,6 +406,20 @@ def test_a_template_opens_as_the_document_it_would_make(viewer, page, made):
     assert not page.query_selector(".vw-error")
 
 
+def test_a_run_at_twelve_points_is_not_drawn_at_the_size_of_normal(viewer, page, made):
+    """Normal is 10 pt here, as the format has it where a stylesheet doesn't say."""
+    doc = Word97()
+    doc.add("Ten, ", ("twelve", sprm(0x4A43, u16(24))), (" and fourteen.\r", sprm(0x4A43, u16(28))))
+    viewer("prose.html", made("sizes.doc", doc.build()))
+    wait_for_text(page, "and fourteen")
+    sizes = page.evaluate(
+        "() => { const all = {}; const w = document.createTreeWalker(document.querySelector('.vw-paper p'), 4);"
+        " while (w.nextNode()) all[w.currentNode.data.trim()] ="
+        "   Math.round(parseFloat(getComputedStyle(w.currentNode.parentNode).fontSize) * 0.75);"
+        " return all; }")
+    assert sizes == {"Ten,": 10, "twelve": 12, "and fourteen.": 14}
+
+
 def test_a_long_document_is_read_in_time_that_grows_with_its_length(viewer, page, made):
     """
     Twelve thousand paragraphs in one piece, as a file Word saved whole keeps them. The

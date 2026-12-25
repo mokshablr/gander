@@ -2,19 +2,12 @@
 <!--
      Gander's Material 3 colour scheme.
 
-     The palette is not new. The site, the launcher icon and the social preview have
-     run one scheme for four documented rounds of iteration: warm paper, cool ink,
-     terracotta accent. The app was the only surface it never reached. themes.xml used
-     to set exactly one of Material's thirty-five colour roles, colorPrimary, so the
-     other thirty-four still resolved to Material's baseline, which is built on purple.
-     That is why the "Open a file" button was lavender on a faintly violet white while
-     the section headers above it were blue: two accent families on one screen, neither
-     of them the brand.
+     One scheme with the site, the launcher icon and the social preview: warm paper, cool
+     ink, terracotta accent.
 
      colorPrimary is #AF2D18 exactly, which is the red custom property in docs/index.html. Material wants
      the light primary at tone 40, and tone 40 of this hue lands within 0.3 of L* of the
-     hex the site already ships, so the brand red was already sitting in the right slot
-     and nothing had to be compromised to adopt it.
+     hex the site already ships.
 
      Secondary is deliberately cool, from the site's navy ink, rather than another tone
      of the terracotta: warm ground, cool ink, one warm accent is the whole idea.

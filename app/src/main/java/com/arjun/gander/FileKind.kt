@@ -21,7 +21,7 @@ enum class FileKind(val page: String) {
     /**
      * OpenDocument text, Rich Text and Word 97-2003, read by Gander's own readers in one
      * page, which asks the file's first bytes which it is: a ".doc" is Rich Text about as
-     * often as not. Issues #4 and #13, and the README's oldest caveat. PowerPoint 97-2003
+     * often as not. Issues #4 and #13. PowerPoint 97-2003
      * too, drawn there as an outline of its slides' text and pictures, since Word and
      * PowerPoint files of those years begin with the same bytes and only their insides differ.
      */
@@ -83,7 +83,7 @@ enum class FileKind(val page: String) {
     /**
      * Laid out at the screen's width, so larger letters rewrap rather than run off the side, and
      * offered Text size from the start. A book is too, once its page says the chapter on screen
-     * reflows: see [ViewerActivity.applyTextSize]. Text covers code and subtitles as well.
+     * reflows: see [PageReadout.applyTextSize]. Text covers code and subtitles as well.
      */
     val sizesText: Boolean get() = this == TEXT || this == MD || this == HTML
 

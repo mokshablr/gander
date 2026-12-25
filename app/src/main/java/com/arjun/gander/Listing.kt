@@ -16,21 +16,10 @@ import android.provider.DocumentsContract
 /**
  * The badge for each file kind, named once.
  *
- * Four of these moved when the app adopted the brand's terracotta primary. PPT sat
- * about four degrees of hue from the new accent, so a PowerPoint tile and the app's
- * own accent would have read as one signal; it moved to 16 degrees off. The other
- * three moved because they were already failing WCAG AA against their own white
- * label, which is what Play's pre-launch accessibility scan looks for: DIR was the
- * worst thing in the app at 1.97:1, FILE at 3.35 and PPT at 3.92, against the 4.5
- * that 12sp bold needs. They now measure 4.90, 4.65 and 5.20.
- *
- * PDF moved too, from 4.98 to 6.54. It was already passing, and it sits close to the
- * accent, but Thumbs draws a real first page over it whenever it can, so the tile is
- * mostly a placeholder. Mostly: a document that will not render, an encrypted one
- * above all, falls back to this badge and keeps it.
- *
- * The rest are untouched. Every one of them clears AA and sits at least 82 degrees
- * of hue away from the accent.
+ * Every colour clears 4.5:1 against its white label, which 12sp bold needs and Play's
+ * accessibility scan looks for: PDF is 6.54, PPT 5.20, DIR 4.90 and FILE 4.65. PPT is kept
+ * off the accent's hue, so a PowerPoint tile and the accent don't read as one signal. PDF
+ * may sit close to it, since Thumbs draws a real first page over the tile whenever it can.
  */
 internal val PDF_BADGE = "PDF" to 0xFFB3261E.toInt()
 internal val DOC_BADGE = "DOC" to 0xFF1565C0.toInt()
@@ -60,8 +49,7 @@ internal val FILE_BADGE = "FILE" to 0xFF607884.toInt()
 
 /**
  * The last tile of the welcome grid, standing for everything Gander opens that has no tile of
- * its own: text and code, zips, and 3D models. In the grey the TXT tile had in that place, so
- * the grid reads exactly as it did and only the word has changed.
+ * its own: text and code, zips, and 3D models. In the TXT tile's grey.
  *
  * Three letters, as every other tile is. The tile is a fixed square and its label grows with
  * the phone's font size, and a fourth letter wrapped it at 150% and cut it off at 200%.
@@ -106,7 +94,7 @@ internal val ZIP_BADGE = "ZIP" to DIR_COLOR
  * Fixed rather than ?attr/colorPrimary, which is what it looks like it should be.
  * Material inverts primary for dark mode, to #FFB39E, and the label on every
  * badge is a hardcoded white in row_item.xml: a white "+" on that measured
- * 1.72:1, worse than the amber DIR badge this release exists partly to fix.
+ * 1.72:1, where a label needs 4.5:1.
  * Pinned to the light tone it stays 6.54:1 in both themes, and against the night
  * surface it sits at 2.83 against the DOC badge's 3.22, so it reads as a shape
  * exactly like its neighbours.

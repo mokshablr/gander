@@ -16,7 +16,7 @@ import androidx.core.view.ViewCompat
  *
  * The three measurements are protected on View, and widening them is the only reason
  * this class exists. Reading the scroll here rather than asking the page is what lets
- * one thumb serve every viewer, including the six that have no channel back to the
+ * one thumb serve every viewer, including those with no channel back to the
  * app at all. It is also why the thumb is a native view and not drawn in the page:
  * pdf.html has no viewport meta and is zoomed to fit from a fixed 980 CSS px layout,
  * so a position: fixed scrubber would be pinned to a viewport the reader is not

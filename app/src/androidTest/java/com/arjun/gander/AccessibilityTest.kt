@@ -39,10 +39,8 @@ import org.junit.runner.RunWith
  * device tests read the WebView, which the framework does not see into, so
  * enabling it there would look like coverage and be none.
  *
- * An assertion is not an action. Until 2026-09-19 every test here ended in
- * check(matches(isDisplayed())), which never runs the checks, and all four
- * went on passing with a label stripped off each of their screens. So each
- * test now ends in [checkFrom], and a failure here means something again.
+ * An assertion is not an action and never runs the checks, so each test ends in
+ * [checkFrom].
  *
  * They cover the views Gander draws. The contents of a viewer page are the
  * page's business, and are checked in tests/viewer.
@@ -58,9 +56,7 @@ class AccessibilityTest {
         @BeforeClass
         @JvmStatic
         fun enableChecks() {
-            // Nothing suppressed. An earlier version excused touch target
-            // sizes on the assumption that library-drawn controls would fail
-            // it; they do not, and a suppression for a check that passes only
+            // Nothing suppressed: a suppression for a check that passes only
             // hides the day it stops.
             AccessibilityChecks.enable().setRunChecksFromRootView(true)
         }

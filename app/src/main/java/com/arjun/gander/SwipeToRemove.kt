@@ -13,8 +13,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * A row on the home screen is removed by swiping it sideways, issue #39. Long-pressing a recent
- * file used to remove it on the spot, which was easy to do by accident.
+ * A row on the home screen is removed by swiping it sideways, issue #39. Holding one does
+ * nothing, since that is easy to do by accident.
  *
  * The row slides off over a bin on the error container colour, both coming in as it goes and
  * whole by halfway, where letting go counts. Short of that it springs back. Past it, the row asks

@@ -6,9 +6,8 @@
     <string name="main_subtitle">Opens documents, spreadsheets, slides, photos, video, audio and more. Everything renders on your phone, nothing is uploaded.</string>
     <!-- The site's own h1, docs/index.html -->
     <string name="welcome_headline">Take a gander at any file.</string>
-    <!-- The strongest sentence in the product, which used to be a clause in the middle of
-         main_subtitle. The second half is checkable: the About dialog reads the permission
-         list back out of Android rather than asserting it. -->
+    <!-- The second half is checkable: the About dialog reads the permission list back out of
+         Android rather than asserting it. -->
     <string name="welcome_promise">Nothing is uploaded. Gander has no internet permission.</string>
     <!-- Every kind Gander opens, the ones behind the ETC tile included, since a screen reader
          hears it in place of the first screen's tiles. FormatRegistryTest fails until a new
@@ -90,11 +89,11 @@
     <!-- What TalkBack says after a folder's name in a list, where the row's badge is a folder -->
     <string name="folder_spoken">folder</string>
     <string name="share_failed">This file can\'t be shared</string>
-    <!-- The chooser's title for the button on the card saying Gander could not show a file. The
-         button's own words are in app.js. -->
     <!-- The viewer's menu, for the file after or before this one in its folder (#87) -->
     <string name="next_file">Next file</string>
     <string name="previous_file">Previous file</string>
+    <!-- The chooser's title for the button on the card saying Gander could not show a file. The
+         button's own words are in app.js. -->
     <string name="open_elsewhere">Open in another app</string>
     <string name="open_elsewhere_failed">This file can\'t be handed to another app</string>
     <string name="previous_match">Previous match</string>

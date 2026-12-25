@@ -1006,13 +1006,11 @@ class MainActivityTest {
         val controller = home()
         val toolbar = controller.get().findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar)
 
-        // At home: share and about visible, sort and filter hidden
         assertThat(toolbar.menu.findItem(R.id.action_share_app).isVisible).isTrue()
         assertThat(toolbar.menu.findItem(R.id.action_about).isVisible).isTrue()
         assertThat(toolbar.menu.findItem(R.id.action_sort).isVisible).isFalse()
         assertThat(toolbar.menu.findItem(R.id.action_filter).isVisible).isFalse()
 
-        // Inside folder: sort and filter visible, share and about hidden
         controller.clickRow("Documents")
         shadowOf(context.mainLooper).idle()
 
@@ -1022,7 +1020,6 @@ class MainActivityTest {
         assertThat(toolbar.menu.findItem(R.id.action_about).isVisible).isFalse()
         assertThat(toolbar.menu.findItem(R.id.action_play).isVisible).isFalse()
 
-        // Back to home: home options restored
         controller.get().onBackPressedDispatcher.onBackPressed()
         shadowOf(context.mainLooper).idle()
 
@@ -1046,12 +1043,10 @@ class MainActivityTest {
         val dialog = ShadowDialog.getLatestDialog() as AlertDialog
         assertThat(dialog).isNotNull()
 
-        // Select LARGEST (index 4)
         val which = Settings.SortOrder.LARGEST.ordinal
         dialog.listView.performItemClick(null, which, which.toLong())
         shadowOf(context.mainLooper).idle()
 
-        // Check persistence
         assertThat(Settings.sortOrder(context)).isEqualTo(Settings.SortOrder.LARGEST)
 
         // Zeta (2048) comes before alpha (1024) when sorted by size descending
@@ -1083,7 +1078,6 @@ class MainActivityTest {
         val dialog = ShadowDialog.getLatestDialog() as AlertDialog
         val container = dialog.findViewById<ViewGroup>(R.id.filterItemsContainer)!!
 
-        // Find the PDF row and check it
         for (i in 0 until container.childCount) {
             val row = container.getChildAt(i)
             val badge = row.findViewById<TextView>(R.id.filterBadge)
@@ -1095,7 +1089,6 @@ class MainActivityTest {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         shadowOf(context.mainLooper).idle()
 
-        // Only PDF file should be shown and subtitle indicates active filter
         assertThat(controller.rowTitles()).contains("doc1.pdf")
         assertThat(controller.rowTitles()).doesNotContain("notes.txt")
         assertThat(controller.rowTitles()).doesNotContain("sheet.xlsx")

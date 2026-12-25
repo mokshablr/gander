@@ -162,9 +162,7 @@ internal fun chromiumMajor(userAgent: String?, packageVersionName: () -> String?
 
 /**
  * The parameters telling a viewer page its library cannot run here, and empty
- * otherwise, which includes every format without a floor. Before issue #31 only
- * PDFs were checked, and on WebView 64 a .docx and a .md failed with an error
- * that said nothing about the WebView.
+ * otherwise, which includes every format without a floor.
  *
  * "&webview=<major>&needs=<floor>" when the engine is older than the format's
  * library supports. Both numbers are passed so each floor lives only in Kotlin

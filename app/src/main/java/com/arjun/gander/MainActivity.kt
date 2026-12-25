@@ -118,12 +118,8 @@ class MainActivity : AppCompatActivity() {
      * Where the rows are built.
      *
      * Reading a granted folder is a query to another app's DocumentsProvider, and so is
-     * asking a tree for its display name. Both were done inline in render(), which runs
-     * on every resume and every tap, so a folder holding a few thousand files, or a
-     * provider on an SD card, a USB stick or a cloud account, froze the home screen and
-     * would eventually have shown up as an ANR. Play tracks ANR rate and a bad one
-     * suppresses the listing, which makes this the one item on the pre-launch list that
-     * could quietly cost reach.
+     * asking a tree for its display name. Either can be slow enough to freeze the screen: a
+     * folder of a few thousand files, or a provider on an SD card or a cloud account.
      *
      * Single threaded on purpose: one folder is being looked at at a time, and it keeps
      * treeLabels below confined to one thread without a lock.
@@ -135,9 +131,7 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Bumped by every render. A load that finishes after another has been asked for is
-     * dropped rather than drawn: tapping through three folders quickly used to be three
-     * blocking reads in order, and now it is three racing ones, only the last of which
-     * describes where the reader actually is.
+     * dropped rather than drawn, since only the last describes where the reader is.
      */
     private var renderToken = 0
 
@@ -301,10 +295,8 @@ class MainActivity : AppCompatActivity() {
      * Keeps the reader where they were browsing across a configuration change.
      *
      * This activity is recreated on a rotation, a font size change, a theme change and a
-     * multi-window resize, and [stack] is an ordinary field, so all of them used to drop
-     * whoever was three folders deep straight back to the root with no way to tell why.
-     * A phone is rarely rotated mid-browse and a tablet is rotated constantly, which is
-     * where this was found.
+     * multi-window resize, and [stack] is an ordinary field that would be lost with it, which
+     * would drop the reader back to the root.
      *
      * Three parallel lists rather than a Parcelable Crumb: a crumb is a URI and two
      * strings, and this needs no new type, no @Parcelize plugin, and none of the

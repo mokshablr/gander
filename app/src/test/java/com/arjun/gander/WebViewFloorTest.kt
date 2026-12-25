@@ -223,7 +223,7 @@ class WebViewFloorTest {
     // ---------------------------------------------------------------
 
     /**
-     * The seven that have find.js do, from the engine that can mark what it found; below it they
+     * The ones that have find.js do, from the engine that can mark what it found; below it they
      * keep Chromium's own find. A PDF has no other search to fall back to, and the rest have
      * nothing to search or are not pages at all.
      */

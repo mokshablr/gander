@@ -122,11 +122,8 @@
 
         <!-- The first run, in place of the list rather than at the top of it.
 
-             This used to be row_welcome.xml, a row in the RecyclerView, which meant the
-             screen opened on a paragraph, a four line list of formats, a tip that looked
-             tappable and was not, and then a Folders heading with only the Add row beneath
-             it. A centred block is the wrong shape for a list row, so it is a sibling of
-             the list now and each replaces the other. render() decides which.
+             A centred block is the wrong shape for a list row, so it is a sibling of the
+             list and each replaces the other. render() decides which.
 
              ScrollView because the block has to survive landscape and the largest system
              font size; fillViewport because without it the child would only be as tall as
@@ -164,16 +161,8 @@
                      needs 268dp including this layout's padding, and the narrowest phone
                      has 320dp to give, so it fits everywhere in either orientation.
 
-                     A values-land override putting all nine on one row was tried and
-                     dropped: it needs 676dp, which a 411x731dp emulator has and a 720p
-                     xhdpi phone (360x640dp) does not, so the last tiles were clipped on
-                     one of the commonest geometries there is. In phone landscape the block
-                     scrolls instead, which is what the ScrollView is for. If it is worth
-                     revisiting, shrink the tiles for that qualifier rather than adding
-                     columns, and check the arithmetic against 533dp before 731dp. -->
-                <!-- Note for a future qualifier: smallestWidth outranks orientation in the
-                     resource table, so values-sw600dp beats a values-land on a landscape
-                     tablet, and resolution is per resource name rather than per folder. -->
+                     Nine across would need 676dp, and a 720p phone has 640dp in landscape, so
+                     there the block scrolls instead, which is what the ScrollView is for. -->
                 <GridLayout
                     android:id="@+id/formatGrid"
                     android:layout_width="wrap_content"

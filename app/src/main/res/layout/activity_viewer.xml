@@ -19,8 +19,7 @@
         app:titleTextAppearance="?attr/textAppearanceTitleMedium" />
 
     <!-- Every control in the bar is at least 48dp each way, the smallest target Android's
-         guidelines and Play's accessibility scan accept. The buttons were 44 and the box 45
-         until 2026-09-19, which AccessibilityTest had claimed to check and never had. -->
+         guidelines and Play's accessibility scan accept. -->
     <LinearLayout
         android:id="@+id/searchBar"
         android:layout_width="match_parent"

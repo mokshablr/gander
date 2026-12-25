@@ -909,10 +909,10 @@ open class ViewerActivity : AppCompatActivity() {
             // Only a PDF shrinks its pages, and zooms its own double tap while they are
             is PortMessage.Shrunk -> if (kind == FileKind.PDF) doubleTapZoom?.leftToPage = said.on
             PortMessage.Failed -> onDocumentFailed()
-            // Only once the card that has the button is up
             // The outline of a PowerPoint 97-2003 file has the button too. The prose page runs no
             // script of the file's, so only Gander's own code there can have said "outline"
             PortMessage.Outline -> if (kind == FileKind.PROSE) outlineShown = true
+            // Only once the card or the outline that has the button is up
             PortMessage.OpenElsewhere -> if (documentFailed || outlineShown) openElsewhere?.invoke()
             // Anything else came from the document rather than from
             // the renderer, and is dropped without a word.
@@ -1053,8 +1053,7 @@ open class ViewerActivity : AppCompatActivity() {
              *
              * Lowered only where something was measured going wrong: for a PDF, and below
              * for a sheet and a book. The floor rewrites the Word and slide viewers' small
-             * type too, but nothing has been seen to go wrong there, and the way to find out
-             * is to look rather than to change them on the strength of one.
+             * type too, but nothing has been seen to go wrong there.
              *
              * A sheet as well, for its smallest type. It measures text on a canvas, which no
              * floor reaches, to tell what fits a cell, and 5 point text drawn at the floor's 8 px

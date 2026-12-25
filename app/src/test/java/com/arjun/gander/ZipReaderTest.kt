@@ -653,8 +653,7 @@ class ZipReaderTest {
 
     /**
      * And in a code page the phone's language does not bring: a Polish Windows machine's
-     * CP852, on a phone set to English. It was tried only on a phone set to a Central European
-     * language, so everywhere else the right password was said to be wrong.
+     * CP852, on a phone set to English.
      */
     @Test
     fun aPasswordInAnotherLanguagesCodePageStillOpens() {

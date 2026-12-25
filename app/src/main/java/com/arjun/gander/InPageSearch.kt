@@ -18,8 +18,8 @@ import com.google.android.material.appbar.MaterialToolbar
  * only about eleven pages of a document in the DOM at once, so native find would
  * report matches from the part of it currently on screen and silently miss the rest,
  * which is worse than offering no search at all. PDF therefore searches in the page,
- * over text it extracts itself, and reports back over a message port. So do the Word,
- * prose, Markdown, text, spreadsheet and slide pages, through find.js, for the same
+ * over text it extracts itself, and reports back over a message port. So do the pages
+ * [searchesInPage] names, through find.js, for the same
  * reason on a smaller scale: a workbook draws one sheet at a time and a long text file
  * its first pages. Native find is what those fall back to on an engine too old to mark
  * matches for them, see [searchesInPage], and what everything else is searched with.

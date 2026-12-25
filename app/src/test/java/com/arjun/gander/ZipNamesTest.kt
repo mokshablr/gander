@@ -97,10 +97,9 @@ class ZipNamesTest {
     }
 
     /**
-     * Every byte of a Korean Windows name is also an everyday Chinese character in GBK, so
-     * this used to read as Chinese on every phone not set to Korean. What gives it away is
-     * that read as Korean it is the syllables Korean is mostly written in, and read as Chinese
-     * it is characters Chinese rarely uses.
+     * Every byte of a Korean Windows name is also an everyday Chinese character in GBK. What
+     * gives it away is that read as Korean it is the syllables Korean is mostly written in,
+     * and read as Chinese it is characters Chinese rarely uses.
      */
     @Test
     fun koreanNamesFromWindowsReadAsKoreanWhateverThePhoneIsSetTo() {
@@ -119,9 +118,8 @@ class ZipNamesTest {
     }
 
     /**
-     * And the change that fixed Korean must not have cost Chinese anything: a single short
-     * Chinese name on a Korean phone, where Korean is tried first, and on a Russian one, where
-     * GBK read as Windows Cyrillic scores as well as Chinese does.
+     * A single short Chinese name on a Korean phone, where Korean is tried first, and on a
+     * Russian one, where GBK read as Windows Cyrillic scores as well as Chinese does.
      */
     @Test
     fun aSingleChineseNameStillReadsAsChineseOnKoreanAndRussianPhones() {
@@ -145,14 +143,11 @@ class ZipNamesTest {
     }
 
     /**
-     * The same trap with the double-byte code pages, which is worse: read two bytes to a
-     * character, a Western name's accented letter pairs with the letter beside it into a real
-     * and everyday Chinese or Japanese one. "Größe.xlsx" came out "Gr批e.xlsx" and "Año
-     * 2024.xlsx" came out "A寸 2024.xlsx", on every phone but a Turkish or Central European
-     * one, because both readings are made of characters people write and the tie went by the
-     * order of the candidates. What gives it away is again where they sit, alone against a
-     * word of English letters, and that the character's own bytes still spell the accented
-     * letter and the one after it when read the Western way.
+     * Read two bytes to a character, a Western name's accented letter pairs with the letter
+     * beside it into a real and everyday Chinese or Japanese one: "Größe.xlsx" is also
+     * "Gr批e.xlsx". What gives it away is where they sit, alone against a word of English
+     * letters, and that the character's own bytes still spell the accented letter and the one
+     * after it when read the Western way.
      */
     @Test
     fun aWesternNameFromWindowsIsNotReadAsChineseOrJapanese() {
@@ -169,10 +164,8 @@ class ZipNamesTest {
 
     /**
      * And in the shapes file names take. An underscore after a word's last letter can be the
-     * second half of a character, and a rule that counted only a letter after the accented one
-     * read the first two as "Pi誉bello.txt" and "Irm鑰2024.jpg". Words run together put a
-     * capital straight after a small letter, and a rule that counted no capital there read the
-     * third as "Malm認oto.jpg".
+     * second half of a character, as in "Pi誉bello.txt", and words run together put a capital
+     * straight after a small letter, as in "Malm認oto.jpg".
      */
     @Test
     fun aWesternNameWithAnUnderscoreOrRunTogetherIsNotReadAsChineseOrJapanese() {
@@ -196,10 +189,8 @@ class ZipNamesTest {
 
     /**
      * One character against an English word is how a great many real names are written: an
-     * edition, a file, a plan, a proposal. Where it stood was once the whole test for a
-     * Western name misread, and these came out as whatever else their bytes spell, even on a
-     * phone set to their own language: "PDF░ц.pdf", "WordАЙ.docx". What tells them apart is
-     * that their bytes do not spell an accented letter in its word when read the Western way.
+     * edition, a file, a plan, a proposal. What tells one from a Western name misread is that
+     * its bytes do not spell an accented letter in its word when read the Western way.
      */
     @Test
     fun oneCharacterAgainstAnEnglishWordStillReadsAsItself() {

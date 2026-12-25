@@ -110,7 +110,7 @@ internal sealed interface PortMessage {
 
     /**
      * Whether the chapter on screen is laid out afresh for the screen, and so takes the
-     * reader's text size. A page of a fixed size does not: see [ViewerActivity.applyTextSize].
+     * reader's text size. A page of a fixed size does not: see [PageReadout.applyTextSize].
      */
     data class Reflows(val on: Boolean) : PortMessage
 
@@ -236,8 +236,6 @@ internal fun parsePortMessage(data: String?): PortMessage? {
         return PortMessage.Place(chapter, past)
     }
 
-    // Read first, because "page" is not an integer and so was already being
-    // dropped by the search branch before this one existed.
     if (said[0] == "page") {
         val n = said[1].toIntOrNull() ?: return null
         val of = said[2].toIntOrNull() ?: return null

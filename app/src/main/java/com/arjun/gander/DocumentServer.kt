@@ -100,10 +100,7 @@ internal class DocumentServer(
      */
     private fun docResponse(range: String?, total: Long, guessEncoding: Boolean = false): WebResourceResponse {
         return try {
-            // Ranges are only offered for documents big enough to be worth the extra
-            // round trips. Measured on a Nothing Phone 2: a 53 MB scan opened 177 ms
-            // faster ranged, while a 251 KB document opened 67 ms slower. Below the
-            // threshold one bulk read wins; above it, reading the lot dominates.
+            // Only for a document too big to hold whole: see RANGE_THRESHOLD_BYTES.
             val rangeable = useRanges(total)
             val span = if (rangeable) range?.let { parseRange(it, total) } else null
             // The document is on the pages' own host, which ViewerPolicy trusts for

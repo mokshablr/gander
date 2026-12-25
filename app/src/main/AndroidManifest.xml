@@ -13,9 +13,7 @@
          list is SAF content URIs, and Recents.all filters every entry against
          contentResolver.persistedUriPermissions; those grants are per install and do not
          survive a restore, so a restored list renders empty however faithfully it was
-         backed up. Leaving it on sent file names and timestamps to the user's Drive to
-         buy nothing, and put an asterisk on the one claim the app is built around.
-         Thumbnails were never affected: cacheDir is excluded from backup already.
+         backed up, while its file names and times would sit in the user's Drive.
          From Android 12 allowBackup covers cloud backup only, so the transfer to a new
          phone has rules of its own: see data_extraction_rules.xml, and backup_rules.xml
          for the same answer on Android 11 and older. -->
@@ -155,8 +153,6 @@
                 <data android:mimeType="application/json" />
                 <data android:mimeType="application/xml" />
                 <data android:mimeType="application/x-subrip" />
-                <!-- Three kinds of source that Android gives a type outside text/, so that
-                     text/* above does not cover them: a .js, a .rb and a .sql. -->
                 <data android:mimeType="application/javascript" />
                 <data android:mimeType="application/x-ruby" />
                 <data android:mimeType="application/x-sql" />

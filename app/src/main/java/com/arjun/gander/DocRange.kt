@@ -8,7 +8,7 @@ import java.io.InputStream
  * Serving one open document to the WebView over HTTP.
  *
  * The viewer pages fetch the file they are showing from /doc/, which
- * ViewerActivity answers out of shouldInterceptRequest. That means writing
+ * [DocumentServer] answers out of shouldInterceptRequest. That means writing
  * range responses by hand, so the parsing and the byte limiting live here
  * where they can be tested without a WebView.
  */

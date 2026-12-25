@@ -13,14 +13,11 @@ import androidx.webkit.WebViewFeature
 /**
  * Gander's end of the one message channel into the page on show.
  *
- * This is the only channel from this app into a page, and it is deliberately not
- * addJavascriptInterface. That call reflects a Java object into script running on
- * an untrusted document and lets it call methods on it; this passes strings, in
- * the same direction the query parameters on the URL already go. Nothing on
- * either side is evaluated, and what comes back is read as a few integers or one of a
- * few fixed words, and dropped if it is anything else: see [parsePortMessage]. See the note
- * beside vwAskPassword in pdf.mjs about why that boundary is most of what keeps a document
- * away from the app.
+ * The only channel from this app into a page, and deliberately not addJavascriptInterface:
+ * PortMessage.kt says why. What comes back is read as a few integers or one of a few fixed
+ * words, and dropped if it is anything else: see [parsePortMessage]. The note beside
+ * vwAskPassword in app.js says why that boundary is most of what keeps a document away from
+ * the app.
  *
  * Down it go the commands in [PortCommand]: a search, night mode, Go to page, a Contents
  * entry, Back's "close what is over the document", and the room the title bar leaves.

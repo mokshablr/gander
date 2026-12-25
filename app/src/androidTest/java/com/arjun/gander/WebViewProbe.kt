@@ -10,10 +10,8 @@ import java.util.concurrent.TimeUnit
  * Reads a viewer page by running JavaScript in the WebView showing it.
  *
  * Espresso-Web is the obvious tool and works for every other page, but its
- * bridge returns nothing at all against pdf.html: that page is the only one
- * loaded as an ES module, and the only one holding a live MessageChannel to
- * the activity. Rather than fight it, this asks the WebView directly, which
- * is both more reliable and closer to what the page actually is.
+ * bridge returns nothing at all against pdf.html, the only page loaded as an
+ * ES module, so this asks the WebView directly.
  */
 object WebViewProbe {
 

@@ -2627,9 +2627,8 @@ class ViewerActivityTest {
     }
 
     /**
-     * The copy's length is asked of a provider that has to fetch the file first off the main
-     * thread too, where it held the viewer still for the whole fetch. The bar spins until the
-     * length is known, then counts.
+     * The copy's length is asked off the main thread too, since a provider may have to fetch
+     * the file first. The bar spins until the length is known, then counts.
      */
     @Test
     fun aProviderSlowToSayHowLongAFileIsDoesNotHoldTheViewerUpWhileSaving() {
@@ -2832,8 +2831,8 @@ class ViewerActivityTest {
         val (box, field) = passwordBox()
         assertThat(box.isShowing).isTrue()
         assertThat(field.inputType and android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD).isNotEqualTo(0)
-        // What is typed shows as dots. The input type alone does not make it so: calling
-        // setSingleLine after it swaps the dots back out, which is how this was found
+        // What is typed shows as dots, which the input type alone does not make sure of:
+        // calling setSingleLine after it swaps the dots back out
         assertThat(field.transformationMethod)
             .isInstanceOf(android.text.method.PasswordTransformationMethod::class.java)
     }
@@ -2924,9 +2923,8 @@ class ViewerActivityTest {
     // The code page names are read in
 
     /**
-     * Cancel means the file stays shut, even when the password typed before it was right and was
-     * still being tried: the answer came back after the box had gone and opened the file anyway,
-     * and kept the password for the rest of the archive.
+     * Cancel means the file stays shut, and the password unkept, even when the one typed before
+     * it was right and is still being tried.
      */
     @Test
     fun cancellingThePasswordBoxWhileItIsTriedOpensNothing() {
@@ -3324,9 +3322,8 @@ class ViewerActivityTest {
 
     /**
      * A provider that has to fetch a file before it can hand it over, as a cloud one does,
-     * answers when it has it. The reading position is looked up in the file's first bytes,
-     * and looked up on the main thread it held the viewer still, and short of its first
-     * frame, for as long as that took: a whole download, for a large PDF on a slow line.
+     * answers when it has it. The reading position is looked up in the file's first bytes, so
+     * that is done off the main thread, or a whole download could hold the viewer still.
      */
     @Test
     fun aProviderSlowToHandAPdfOverDoesNotHoldTheViewerUp() {
@@ -3394,9 +3391,8 @@ class ViewerActivityTest {
     }
 
     /**
-     * A zip's list is drawn with the home screen's rows, and leaves for a viewer the same way, so
-     * it clears a tap highlight on the way out as the home screen does: a back swipe shows the
-     * frame drawn as the list left, and the file just opened came back lit.
+     * A zip's list is drawn with the home screen's rows, so it clears a tap highlight on the
+     * way out as the home screen does: a back swipe shows the frame drawn as the list left.
      */
     @Test
     fun aZipsRowsAreNotLeftLitWhenAFileOpens() {

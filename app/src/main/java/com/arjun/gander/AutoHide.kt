@@ -18,8 +18,7 @@ private const val OVERLAY_FADE_OUT_MS = 180L
  * An overlay that shows itself while the reader scrolls and puts itself away once
  * they stop.
  *
- * The page readout and the scroll thumb want the same six transitions in the same
- * three timings, and the second was written by copying the first. What separates
+ * The page readout and the scroll thumb share its transitions and timings. What separates
  * them is data rather than logic: the thumb brings its track up and down with it
  * and settles to INVISIBLE, because the track's height is what the thumb is
  * measured from and a gone view is never measured, while the pill has nothing

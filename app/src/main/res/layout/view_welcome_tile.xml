@@ -4,7 +4,7 @@
      Deliberately the same shape, the same background and the same tinting call as the
      badge in row_item.xml, because the whole point of the grid is to teach the vocabulary
      the file list uses one screen later. If the two ever stop matching, this is the wrong
-     file to fix: the colours come from MainActivity.WELCOME_BADGES, which is also what
+     file to fix: the colours come from WELCOME_BADGES in Listing.kt, which is also what
      badgeFor returns.
 
      Not important for accessibility: the GridLayout carries one description for all nine,

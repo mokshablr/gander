@@ -21,3 +21,15 @@ internal fun InputStream.head(size: Int): ByteArray {
     val bytes = ByteArray(size)
     return bytes.copyOf(readUpTo(bytes))
 }
+
+/** A stream that reads into an array, and a single byte through that. */
+internal abstract class ArrayInputStream : InputStream() {
+
+    override fun read(): Int {
+        val one = ByteArray(1)
+        return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xFF
+    }
+
+    // InputStream's own calls read() for each byte, which here would call it back for ever
+    abstract override fun read(b: ByteArray, off: Int, len: Int): Int
+}

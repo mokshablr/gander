@@ -275,12 +275,7 @@ internal class PdfRenderClient(
      * At most [left] bytes of [input], each read of them an answer to the hang watch, so that a
      * page that takes a while to come through is not taken for a renderer that has stopped.
      */
-    private inner class Counted(private val input: InputStream, var left: Int) : InputStream() {
-        override fun read(): Int {
-            val one = ByteArray(1)
-            return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xff
-        }
-
+    private inner class Counted(private val input: InputStream, var left: Int) : ArrayInputStream() {
         override fun read(b: ByteArray, off: Int, len: Int): Int {
             if (len == 0) return 0
             if (left == 0) return -1

@@ -17,7 +17,7 @@ import java.util.zip.ZipException
  * One table lookup per symbol. Each code's table is as wide as its longest code, so the next
  * that many bits index straight to the symbol and how many of the bits it used.
  */
-internal class Deflate64(private val input: InputStream) : InputStream() {
+internal class Deflate64(private val input: InputStream) : ArrayInputStream() {
 
     /** The last 64 KB out, which is as far back as a match can reach. */
     private val window = ByteArray(WINDOW)
@@ -53,11 +53,6 @@ internal class Deflate64(private val input: InputStream) : InputStream() {
     private val lengthCode = Huffman(7)
     private val dynamicLiterals = Huffman(15)
     private val dynamicDistances = Huffman(15)
-
-    override fun read(): Int {
-        val one = ByteArray(1)
-        return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xFF
-    }
 
     override fun read(b: ByteArray, off: Int, len: Int): Int {
         if (len == 0) return 0

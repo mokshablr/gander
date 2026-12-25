@@ -147,14 +147,9 @@ internal class ZipSource(
     }
 
     /** [count] bytes from [position], as a stream that reads them when asked. */
-    fun stream(position: Long, count: Long): InputStream = object : InputStream() {
+    fun stream(position: Long, count: Long): InputStream = object : ArrayInputStream() {
         private var at = position
         private val end = position + count
-
-        override fun read(): Int {
-            val one = ByteArray(1)
-            return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xFF
-        }
 
         override fun read(b: ByteArray, off: Int, len: Int): Int {
             if (len == 0) return 0
@@ -655,15 +650,10 @@ internal object ZipReader {
         private val crc: Long?,
         /** Whatever else has to hold once the last byte is out. */
         private val atEnd: () -> Unit = {},
-    ) : InputStream() {
+    ) : ArrayInputStream() {
         private val sum = CRC32()
         private var count = 0L
         private var ended = false
-
-        override fun read(): Int {
-            val one = ByteArray(1)
-            return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xFF
-        }
 
         override fun read(b: ByteArray, off: Int, len: Int): Int {
             // Asked for nothing, a stream reads nothing, at its end as anywhere else

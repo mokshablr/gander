@@ -130,12 +130,7 @@ internal class ZipCrypto private constructor(private var k0: Int, private var k1
 }
 
 /** A file under ZipCrypto, decrypted as it is read. */
-internal class ZipCryptoInput(private val input: InputStream, private val keys: ZipCrypto) : InputStream() {
-
-    override fun read(): Int {
-        val one = ByteArray(1)
-        return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xFF
-    }
+internal class ZipCryptoInput(private val input: InputStream, private val keys: ZipCrypto) : ArrayInputStream() {
 
     override fun read(b: ByteArray, off: Int, len: Int): Int {
         val n = input.read(b, off, len)
@@ -210,7 +205,7 @@ internal object WinZipAes {
      * them, and then the authentication code; [finish] checks the code, and has to be called
      * once the file has been read, since a decompressor can stop short of the last bytes.
      */
-    class Decrypting(private val input: InputStream, private val size: Long, keys: Keys) : InputStream() {
+    class Decrypting(private val input: InputStream, private val size: Long, keys: Keys) : ArrayInputStream() {
         // ECB here encrypts nothing but counter blocks, one at a time, which is what counter
         // mode is built from: the file itself is only ever XORed with what comes out. Lint's
         // warning is about ECB applied to data, which this never does.
@@ -224,11 +219,6 @@ internal object WinZipAes {
         private var counter = 0L
         private var done = 0L
         private var finished = false
-
-        override fun read(): Int {
-            val one = ByteArray(1)
-            return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xFF
-        }
 
         override fun read(b: ByteArray, off: Int, len: Int): Int {
             if (len == 0) return 0

@@ -4,17 +4,22 @@ var vwParams = new URLSearchParams(location.search);
 var vwName = vwParams.get("name") || "file";
 var vwExt = (vwParams.get("ext") || "").toLowerCase();
 
-function vwStatus(msg) {
+/* The page's card, emptied and on screen as [className], made where the page has none */
+function vwCard(className) {
   var el = document.getElementById("vw-status");
   if (!el) {
     el = document.createElement("div");
     el.id = "vw-status";
-    el.className = "vw-status";
     document.body.insertBefore(el, document.body.firstChild);
   }
-  el.className = "vw-status";
-  el.textContent = msg;
+  el.className = className;
   el.style.display = "";
+  el.textContent = "";
+  return el;
+}
+
+function vwStatus(msg) {
+  vwCard("vw-status").textContent = msg;
 }
 
 /* Set once the document is on the page, after which a stray script error must not take it away. */
@@ -34,15 +39,7 @@ function vwStatusDone() {
  * neither and has no button.
  */
 function vwError(title, detail, kept) {
-  var el = document.getElementById("vw-status");
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "vw-status";
-    document.body.insertBefore(el, document.body.firstChild);
-  }
-  el.className = "vw-status vw-error";
-  el.style.display = "";
-  el.innerHTML = "";
+  var el = vwCard("vw-status vw-error");
   var t = document.createElement("div");
   t.className = "vw-error-title";
   t.textContent = title;
@@ -90,15 +87,7 @@ function vwOpenFailed(title, detail) {
  * error card saying the same thing.
  */
 function vwAskPassword(heading, wrong, answer) {
-  var el = document.getElementById("vw-status");
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "vw-status";
-    document.body.insertBefore(el, document.body.firstChild);
-  }
-  el.className = "vw-status vw-ask";
-  el.style.display = "";
-  el.innerHTML = "";
+  var el = vwCard("vw-status vw-ask");
 
   var title = document.createElement("div");
   title.className = "vw-ask-title";

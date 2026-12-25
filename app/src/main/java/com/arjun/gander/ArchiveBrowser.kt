@@ -446,14 +446,6 @@ internal class ArchiveBrowser(
             minHeight = (48 * activity.resources.displayMetrics.density).toInt()
             requestFocus()
         }
-        val gutter = (24 * activity.resources.displayMetrics.density).toInt()
-        val holder = FrameLayout(activity).apply {
-            setPadding(gutter, gutter / 3, gutter, 0)
-            addView(
-                field,
-                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            )
-        }
         // Material keeps 80dp clear above and below a dialog, which with the keyboard up leaves a
         // phone of ordinary height no room for this one, and the field was squeezed to 43dp to
         // fit: under the 48 anything tapped needs. The same inset as its sides is room enough.
@@ -461,7 +453,7 @@ internal class ArchiveBrowser(
         val box = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.password_title)
             .setMessage(R.string.password_message)
-            .setView(holder)
+            .setView(fieldHolder(activity, field))
             .setBackgroundInsetTop(inset)
             .setBackgroundInsetBottom(inset)
             .setPositiveButton(R.string.password_open, null)

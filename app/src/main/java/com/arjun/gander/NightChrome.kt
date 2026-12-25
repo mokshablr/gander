@@ -8,7 +8,9 @@ import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.annotation.AttrRes
@@ -242,5 +244,17 @@ private fun colorList(context: Context, @AttrRes attr: Int, @ColorInt fallback: 
         return values.getColorStateList(0) ?: ColorStateList.valueOf(fallback)
     } finally {
         values.recycle()
+    }
+}
+
+/** A dialog's one [field], held in from the dialog's sides as its title and message are. */
+internal fun fieldHolder(context: Context, field: View): FrameLayout {
+    val gutter = (24 * context.resources.displayMetrics.density).toInt()
+    return FrameLayout(context).apply {
+        setPadding(gutter, gutter / 3, gutter, 0)
+        addView(
+            field,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        )
     }
 }

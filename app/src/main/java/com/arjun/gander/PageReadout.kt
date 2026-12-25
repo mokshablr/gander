@@ -11,7 +11,6 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.webkit.WebView
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -186,17 +185,6 @@ internal class PageReadout(
             setSelection(text.length)
             requestFocus()
         }
-        val gutter = (24 * activity.resources.displayMetrics.density).toInt()
-        val holder = FrameLayout(themed).apply {
-            setPadding(gutter, gutter / 3, gutter, 0)
-            addView(
-                entry,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            )
-        }
 
         // The password box's insets, for its reason: see field_box_inset. With Material's own the
         // box could also come up short under the keyboard, Go and Cancel cut to a sliver.
@@ -204,7 +192,7 @@ internal class PageReadout(
         val dialog = DialogBuilder(themed)
             .setTitle(R.string.go_to_page)
             .setMessage(activity.getString(R.string.page_range, total))
-            .setView(holder)
+            .setView(fieldHolder(themed, entry))
             .setBackgroundInsetTop(inset)
             .setBackgroundInsetBottom(inset)
             .setPositiveButton(R.string.go, null)

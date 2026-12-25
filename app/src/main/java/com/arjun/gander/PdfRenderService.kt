@@ -29,8 +29,7 @@ import java.nio.ByteOrder
  */
 open class PdfRenderService : Service() {
 
-    // PdfRenderer allows one open page at a time. Calls come one by one but on any binder
-    // thread, and onDestroy on the main one.
+    // PdfRenderer allows one open page at a time. Calls come one by one but on any binder thread.
     private val lock = Any()
     private var renderer: PdfRenderer? = null
 
@@ -82,11 +81,6 @@ open class PdfRenderService : Service() {
     override fun onUnbind(intent: Intent): Boolean {
         Process.killProcess(Process.myPid())
         return false
-    }
-
-    override fun onDestroy() {
-        synchronized(lock) { closeDocument() }
-        super.onDestroy()
     }
 
     private fun openDocument(document: ParcelFileDescriptor?): Int {

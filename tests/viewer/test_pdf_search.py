@@ -9,6 +9,11 @@ six-pages.pdf contains "tenancy" exactly three times, in three different
 cases, and nothing else in it matches.
 """
 
+import io
+
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfgen import canvas
+
 from helpers import highlight_count, wait_for_band, wait_for_page, wait_for_pdf, wait_for_text_layer
 
 
@@ -241,6 +246,29 @@ def test_stepping_to_a_hit_brings_its_page_into_view(viewer, page, port):
 
     # the third hit is on page 3, which must now carry a bitmap
     assert canvas_widths(page)[2] > 300
+
+
+def words_on(hits, pages=40):
+    """A PDF of [pages] pages of plain words, with those [hits] has for a page on it instead."""
+    out = io.BytesIO()
+    c = canvas.Canvas(out, pagesize=A4)
+    for n in range(1, pages + 1):
+        c.drawString(72, 700, hits.get(n, f"Plain page {n}"))
+        c.showPage()
+    c.save()
+    return out.getvalue()
+
+
+def test_a_first_query_sent_whole_goes_to_its_hit(viewer, page, port, made):
+    """A pasted or swiped word comes in one piece, before any of the text has been read."""
+    p = open_and_attach(viewer, page, port, made("far.pdf", words_on({30: "heron here"})))
+    p.query("heron")
+    p.wait_for_count(1, 1)
+    wait_for_page(page, 29)
+    middle = page.evaluate(
+        "() => { const r = document.querySelectorAll('#pages .pg')[29].getBoundingClientRect();"
+        " return r.top < innerHeight / 2 && r.bottom > innerHeight / 2; }")
+    assert middle
 
 
 # ---------------------------------------------------------------------------

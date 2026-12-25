@@ -13,6 +13,8 @@
   that the file was protected (thanks @yeahnowhere). An `.xls` that is protected but needs no
   password in Excel opens without being asked about.
 - Links work in a PDF that needs a password. A tap on one did nothing.
+- Searching a PDF for a pasted or swiped word goes to the first place it is found. The count said
+  1 of however many while the page stayed where it was.
 
 ## 2.15 (2026-12-20)
 

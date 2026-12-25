@@ -2465,7 +2465,8 @@ function onCommand(msg) {
     var q = msg.slice(1);
     if (q === finding.query) return;
     finding.query = q;
-    finding.active = q ? 0 : -1;
+    /* None until there is a hit to go to, which is how buildIndex() knows to go to the first */
+    finding.active = -1;
     if (!q) { finding.matches = []; paint(); report(); return; }
     if (!finding.pages) { buildIndex(); report(); return; }
     rerun();

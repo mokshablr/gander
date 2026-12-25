@@ -122,7 +122,6 @@ android {
         warningsAsErrors = true
         // A lint failure should stop CI, not be buried in a report nobody opens
         abortOnError = true
-        checkDependencies = false
     }
 
     testOptions {

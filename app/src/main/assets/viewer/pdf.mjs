@@ -507,7 +507,6 @@ function pageSample(ctx) {
 }
 
 function looksLikePaper(sample, q) {
-  if (!sample) return false;
   var xs = [q[0], q[2], q[4], q[6]];
   var ys = [q[1], q[3], q[5], q[7]];
   var x0 = Math.max(0, Math.floor(Math.min.apply(null, xs) * sample.sx));
@@ -1772,11 +1771,6 @@ document.addEventListener("selectionchange", selectionEdgeScroll);
  * keeps pdf.js's default.
  */
 function embedFonts(stream, eols) {
-  /* Degrading is structural rather than argued: with no TransformStream nothing is
-     rewritten and every page keeps the font it has today. Chromium has had it since
-     67 and pdf.js already requires 125, so this will not fire. */
-  if (typeof TransformStream !== "function" || !stream.pipeThrough) return stream;
-
   /* One walk per page rather than one per chunk. Every font this page uses is
      registered by now: the canvas render this is downstream of could not have
      finished otherwise. Deferred, so a page carrying nothing but artwork never walks
@@ -1837,9 +1831,7 @@ function loadedFamilies() {
   /* Null prototype: these keys come from another library, and a font called
      "constructor" should be a lookup rather than a surprise. */
   var families = Object.create(null);
-  var set = document.fonts;
-  if (!set || typeof set.forEach !== "function") return families;
-  set.forEach(function (face) {
+  document.fonts.forEach(function (face) {
     if (face.status !== "loaded") return;
     /* FontFace.family is a CSS value that has been through the CSSOM, so a name the
        engine decided needed quoting comes back carrying the quotes. pdf.js's names
@@ -2067,7 +2059,6 @@ function paint() {
    positioned and move the words off the picture. CSS.highlights is a live registry, so setting
    a name replaces what was under it and deleting is only needed when nothing is left. */
 function flush() {
-  if (!window.CSS || !CSS.highlights) return;
   if (hitRanges.length) CSS.highlights.set("vw-find", new Highlight(...hitRanges));
   else CSS.highlights.delete("vw-find");
   if (activeRanges.length) {
@@ -2436,12 +2427,10 @@ function moved() {
 }
 
 window.addEventListener("scroll", moved, { passive: true });
-if (window.visualViewport) {
-  /* Both of these and not just the window scroll: moving a WebView while the reader is
-     pinched in scrolls the visual viewport, which need not fire a window scroll at all. */
-  window.visualViewport.addEventListener("scroll", moved, { passive: true });
-  window.visualViewport.addEventListener("resize", moved, { passive: true });
-}
+/* Both of these and not just the window scroll: moving a WebView while the reader is
+   pinched in scrolls the visual viewport, which need not fire a window scroll at all. */
+window.visualViewport.addEventListener("scroll", moved, { passive: true });
+window.visualViewport.addEventListener("resize", moved, { passive: true });
 
 vwOnCommand(onCommand, report);
 vwOnAppPort(function () {

@@ -1396,9 +1396,7 @@ function vwGoToPage(n) {
 function vwFollowPages() {
   if (vwSheets().length < 2) return;
   window.addEventListener("scroll", vwSchedulePageReport, { passive: true });
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener("scroll", vwSchedulePageReport, { passive: true });
-    window.visualViewport.addEventListener("resize", vwSchedulePageReport, { passive: true });
-  }
+  window.visualViewport.addEventListener("scroll", vwSchedulePageReport, { passive: true });
+  window.visualViewport.addEventListener("resize", vwSchedulePageReport, { passive: true });
   vwReportPage();
 }

@@ -52,7 +52,7 @@ import kotlin.math.roundToInt
 open class ViewerActivity : AppCompatActivity() {
 
     companion object {
-        /** What goes from the menu when the page says its document could not be shown. */
+        /** What goes from the menu when the page says its document could not be shown, or its renderer goes. */
         private val DOCUMENT_ONLY_ACTIONS = listOf(
             R.id.action_search, R.id.action_night_mode, R.id.action_print,
             R.id.action_go_to_page, R.id.action_contents, R.id.action_text_size,
@@ -693,6 +693,11 @@ open class ViewerActivity : AppCompatActivity() {
         if (documentFailed) return
         documentFailed = true
         search.close()
+        takeDocumentControls()
+    }
+
+    /** Takes away the menu's document-only items, the page readout and the scroll thumb. */
+    private fun takeDocumentControls() {
         val menu = findViewById<MaterialToolbar>(R.id.toolbar).menu
         for (id in DOCUMENT_ONLY_ACTIONS) menu.findItem(id)?.isVisible = false
         readout.pageAt = 0
@@ -1330,31 +1335,21 @@ open class ViewerActivity : AppCompatActivity() {
         search.close()
         // Kept before it is forgotten, so Reload comes back to this page rather than the top.
         readout.save()
-        readout.pageAt = 0
-        readout.pageTotal = 0
-        readout.goToPageItem?.isVisible = false
-        readout.fader.hideNow()
-        fastScroll.turnOff()
         // Night mode goes with the search item: the channel both of them speak over is
         // closed below, so leaving either on screen offers a control that does nothing, and
         // night mode would go on rewriting the stored preference at a port nothing hears.
+        // A book's two speak to the page that has gone as well: Contents would do nothing,
+        // and Text size would change the stored size with nothing on screen to show for it.
+        // And Print has no document to print until Reload brings it back.
+        takeDocumentControls()
         val goneBar = findViewById<MaterialToolbar>(R.id.toolbar)
         // The line under an unknown file's name says how the page was shown, and the page is
         // gone. Reload reads the file's first bytes again and writes it back. Issue #51.
         goneBar.subtitle = null
-        val goneMenu = goneBar.menu
-        goneMenu.findItem(R.id.action_search)?.isVisible = false
-        goneMenu.findItem(R.id.action_night_mode)?.isVisible = false
-        // And Print, which has no document to print until Reload brings it back
-        goneMenu.findItem(R.id.action_print)?.isVisible = false
         // And Delete, whose photos were in the page that has gone, with the picking of several
-        photos.pageGone(goneMenu)
-        // A book's two speak to the page that has gone as well: Contents would do nothing,
-        // and Text size would change the stored size with nothing on screen to show for it.
-        // Its page can no longer answer Back either.
-        readout.contentsItem?.isVisible = false
+        photos.pageGone(goneBar.menu)
         readout.listedContents = emptyList()
-        readout.textSizeItem?.isVisible = false
+        // The page can no longer answer Back either
         coverBackCallback.isEnabled = false
         closeChannel()
         // Back above the card, which has nothing to scroll that would bring back a bar gone out of sight

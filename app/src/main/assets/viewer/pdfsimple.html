@@ -12,26 +12,14 @@
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="pdf-pages.css">
 <style>
-  /* The surround pdf.html reads a page against, so the two views look alike around it. */
-  body { background: #48443D; }
   /* The app zooms a double tap itself, in DoubleTapZoom.kt, as it does in pdf.html. */
   html { touch-action: manipulation; }
 
-  /* The strip between two pages, which pdfsimple.js counts into where each page lies. */
-  :root { --pg-gap: 8px; }
-
   /*
    * The pages, with those not laid out standing as two spacers, one above and one below: see
-   * lay() in pdfsimple.js. A document shorter than the screen sits in the middle of it, as in
-   * pdf.html, which says why this is a column flex box and why border-box.
+   * lay() in pdfsimple.js.
    */
   #pages {
-    box-sizing: border-box;
-    padding: 8px 0;
-    min-height: calc(100vh - var(--vw-top, 0px) - var(--vw-foot-room, 0px));
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
     /* Pictures, with no words to select */
     -webkit-user-select: none;
     user-select: none;
@@ -76,9 +64,6 @@
                 0 var(--pg-edge) 0 var(--pg-edge-colour);
   }
   html.vw-night .pg-note { color: #A39E94; }
-
-  /* pdf.html's, for the same reason: with no viewport meta, app.css's cards are scaled back up. */
-  :root { --vw-zoom: 2.75; }
 </style>
 </head>
 <body>

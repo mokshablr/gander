@@ -20,12 +20,6 @@
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="pdf-pages.css">
 <style>
-  /* The surround a page is read against. Warm, to match the rest of the app, and
-     matched on lightness rather than picked by eye: this is L* 29.0 where the Blue Grey
-     700 it replaces was 29.1, so a page sits against exactly as much contrast as it did
-     before and only the temperature has moved. */
-  body { background: #48443D; }
-
   /* Turns off Chromium's own double tap zoom, which fits the block under the finger to the
      screen and so took a page, one block as wide as the screen, in by a fifth. The app zooms a
      double tap itself, in DoubleTapZoom.kt, and would zoom twice without this line. A pan is as
@@ -38,12 +32,6 @@
      manipulation does, and its pinch too, so a pinch out grows the pages back without the
      WebView zooming over them. One finger scrolls as ever. */
   html.vw-shrunk { touch-action: pan-x pan-y; }
-
-  /* The strip between two pages. One declaration, three consumers: .pg's margin draws
-     it, .vw-gap bridges it so a selection can cross it, and PAGE_PITCH counts it into
-     the draw and keep bands. They disagreeing is a bug in each of those three ways.
-     Each of the three multiplies it by --vw-shrink, so the column scales as one piece. */
-  :root { --pg-gap: 8px; }
 
   /*
    * How wide a page is drawn, as a fraction of the layout width: 1 at the fitted width,
@@ -66,45 +54,7 @@
      writes it here (readTextZoom), and the text layer divides its type by it. */
   :root { --vw-text-zoom: 1; }
 
-  /*
-   * Where the document sits when there is less of it than there is screen.
-   *
-   * A single A4 page fitted to the width of a phone is about 1.4 screen widths tall
-   * where the screen is about 2.2, so a one-page PDF stood at the top with a third of
-   * the display left as surround below it. Every viewer of a fixed sheet puts one in
-   * the middle instead, imgweb.html here included, so this makes a page agree with a
-   * photograph.
-   *
-   * One static rule, and nothing measured, which is the whole reason it is written this
-   * way. min-height leaves the container free to grow, so a document taller than the
-   * screen has no free space, justify-content has nothing to distribute, and the layout
-   * is the one that was there before. Only a document that already fits moves.
-   *
-   * On #pages rather than on the body, where the same centring would be shorter to
-   * write. #vw-status is a child of the body and not of this, and is placed against
-   * the screen by app.css rather than by the flow, so the rendering card, the error
-   * card and the password prompt are no concern of this rule either way.
-   *
-   * Two details are load bearing. border-box, or the 8px of padding would fall outside
-   * the 100vh and give every short document sixteen pixels of rubber band to pull
-   * against. And flex: none, so that a column flex container can never decide to shrink
-   * a page out of the aspect-ratio it was measured at.
-   *
-   * 100vh, and not the --vw-fit that pptx.html and docx.html centre against, because
-   * here it is exactly right. Those two size a page from the document and can end up
-   * wider than the 980 CSS px this WebView lays out at, which moves the height the
-   * reader can see out from under 100vh; see vwFitHeight() in app.js. A .pg is
-   * width: 100%, so this file can never be wider than the layout viewport and the two
-   * numbers cannot come apart. Measured on the phone: innerHeight and 100vh both 1886.
-   */
   #pages {
-    box-sizing: border-box;
-    padding: 8px 0;
-    /* Less the room kept for the title bar above, or a short document would scroll by that much */
-    min-height: calc(100vh - var(--vw-top, 0px) - var(--vw-foot-room, 0px));
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
     /*
      * The column itself is what shrinks, centred, and every page fills it. The shrink
      * goes on the column rather than on each page because the column is also what a
@@ -390,15 +340,6 @@
 
   /* An image standing in for text is not text to select. */
   .textLayer span[role="img"] { user-select: none; cursor: default; }
-
-  /*
-   * This page is not in the coordinate space app.css writes its card for. There is
-   * no viewport meta (see the note in the head), so the WebView lays out at 980 CSS
-   * px and loadWithOverviewMode zooms that down to fit, which shrinks a card written
-   * in dp along with everything else. app.css multiplies the card back up by this;
-   * the number, and why it is this number, is documented beside the token there.
-   */
-  :root { --vw-zoom: 2.75; }
 
   .vw-simple-btn:disabled { opacity: 0.6; }
   .vw-simple-caveat {

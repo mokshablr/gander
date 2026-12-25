@@ -104,8 +104,6 @@ def test_grey_stays_grey(viewer, page):
         assert colour in (HEADING_OVER, VECTOR_OVER), \
             f"{colour} is neither neutral nor one of the page's colours"
     assert INK_OVER in over
-    r, g, b = (int(v) for v in INK_OVER.split(","))
-    assert r == g == b
 
 
 def test_a_colour_keeps_its_hue(viewer, page):

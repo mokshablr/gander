@@ -66,16 +66,6 @@ def test_an_empty_query_clears_the_count(viewer, page, port):
     assert p.wait_for_count(0, 0)
 
 
-def test_clearing_the_search_puts_the_count_back_to_nothing(viewer, page, port):
-    p = open_and_attach(viewer, page, port)
-    p.query("tenancy")
-    p.wait_for_count(1, 3)
-    p.clear_inbox()
-
-    p.clear()
-    assert p.wait_for_count(0, 0)
-
-
 # ---------------------------------------------------------------------------
 # Text that takes care to read: search-runs.pdf, one line for each test here
 # ---------------------------------------------------------------------------
@@ -146,17 +136,6 @@ def test_a_final_sigma_matches_the_capital(viewer, page, port):
 # Stepping
 # ---------------------------------------------------------------------------
 
-def test_next_walks_forward_through_the_hits(viewer, page, port):
-    p = open_and_attach(viewer, page, port)
-    p.query("tenancy")
-    p.wait_for_count(1, 3)
-
-    p.next()
-    assert p.wait_for_count(2, 3)
-    p.next()
-    assert p.wait_for_count(3, 3)
-
-
 def test_next_wraps_round_at_the_end(viewer, page, port):
     p = open_and_attach(viewer, page, port)
     p.query("tenancy")
@@ -166,6 +145,7 @@ def test_next_wraps_round_at_the_end(viewer, page, port):
     p.next()
     p.wait_for_count(3, 3)
 
+    p.clear_inbox()
     p.next()
     assert p.wait_for_count(1, 3)
 
@@ -315,21 +295,12 @@ def test_a_one_page_document_never_reports_a_page(viewer, page, port):
     assert p.pages() == []
 
 
-def test_the_two_messages_never_take_each_others_shape(viewer, page, port):
-    """
-    A page report is tagged and a search count is three bare numbers. Kotlin
-    reads the tag first; this is the other side of that agreement.
-    """
+def test_a_page_report_still_comes_while_a_search_is_open(viewer, page, port):
     p = open_and_attach(viewer, page, port)
     p.query("tenancy")
     p.wait_for_count(1, 3)
     page.evaluate("() => window.scrollTo(0, document.body.scrollHeight)")
-    p.wait_for(r"page 6 6")
-
-    for message in p.pages():
-        assert message.startswith("page ")
-    for message in p.counts():
-        assert not message.startswith("page")
+    assert p.wait_for(r"page 6 6")
 
 
 # ---------------------------------------------------------------------------

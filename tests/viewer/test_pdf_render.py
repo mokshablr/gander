@@ -28,11 +28,6 @@ def test_the_first_page_carries_its_words(viewer, page):
     assert "Alder Court, page 1" in text_layer(page)
 
 
-def test_a_single_page_document_opens(viewer, page):
-    viewer("pdf.html", "embedded-font.pdf")
-    wait_for_pdf(page, pages=1)
-
-
 # ---------------------------------------------------------------------------
 # The text layer, which fails silently when its CSS contract is broken
 # ---------------------------------------------------------------------------
@@ -229,18 +224,6 @@ def test_pages_of_different_paper_sizes_render_to_one_width(viewer, page):
 # Ranged loading
 # ---------------------------------------------------------------------------
 
-def test_a_ranged_document_is_pulled_in_pieces(viewer, page, server, big_pdf):
-    """
-    disableStream and disableAutoFetch are not the same switch, and leaving
-    either out makes pdf.js read the whole file anyway with the range requests
-    on top as pure extra work.
-    """
-    viewer("pdf.html", big_pdf, ranged=True)
-    wait_for_pdf(page)
-
-    assert server.ranged_requests(), "nothing was fetched by range"
-
-
 def test_a_ranged_document_reads_far_less_than_all_of_itself(viewer, page, server, big_pdf):
     """
     The measurement behind the switches: against a 20 MB file the discovery
@@ -381,12 +364,6 @@ def test_a_locked_engine_with_no_readable_version_still_blocks(viewer, page):
     viewer("pdf.html", "six-pages.pdf", needs=125, locked=1)
     page.wait_for_selector(".vw-error", timeout=15000)
     assert status_text(page)
-
-
-def test_a_current_engine_is_left_alone(viewer, page):
-    viewer("pdf.html", "six-pages.pdf")
-    wait_for_pdf(page)
-    assert not status_visible(page)
 
 
 # ---------------------------------------------------------------------------

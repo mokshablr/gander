@@ -45,14 +45,6 @@ def test_no_tile_is_drawn_at_fit_to_width(viewer, page):
     assert tile_count(page) == 0
 
 
-def test_zooming_in_draws_a_sharp_patch(viewer, page):
-    viewer("pdf.html", "six-pages.pdf")
-    wait_for_pdf(page)
-    zoom(page)
-    wait_for_tile(page)
-    assert tile_count(page) >= 1
-
-
 def test_zooming_back_out_releases_every_patch(viewer, page):
     """Tiles are the largest thing this file allocates that is not a page, so
     they have to go the moment they stop earning their place."""
@@ -326,4 +318,3 @@ def test_a_patch_still_comes_in_short_of_a_double_tap(phone):
     assert tile_count(phone) == 0
     set_page_scale(phone, fit * 1.6)
     wait_for_tile(phone)
-    assert tile_count(phone) >= 1

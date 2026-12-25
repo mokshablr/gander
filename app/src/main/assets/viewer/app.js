@@ -658,6 +658,23 @@ function vwFetchDoc(kind) {
   });
 }
 
+/* How many a phone with this much memory is allowed, at [perGb] for each GB. The browser says 8 at
+   most, and nothing in some WebViews, which are taken to have 4. */
+function vwMostForMemory(perGb) {
+  var gb = navigator.deviceMemory;
+  if (!(gb > 0)) gb = 4;
+  return Math.round(Math.min(gb, 8) * perGb);
+}
+
+/* A length for the size line under a model or a drawing: whole from a hundred up, one decimal place
+   from ten, two below that, and two significant figures under one. */
+function vwLength(v) {
+  if (v >= 100) return String(Math.round(v));
+  if (v >= 10) return String(Math.round(v * 10) / 10);
+  if (v >= 1) return String(Math.round(v * 100) / 100);
+  return String(Number(v.toPrecision(2)));
+}
+
 /* Anything can be asked for as text, including a multi-gigabyte binary, so the
    text viewer reads a page at a time and lets the reader ask for the next one
    rather than committing the whole file to the DOM up front. */

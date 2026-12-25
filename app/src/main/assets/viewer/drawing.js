@@ -93,19 +93,13 @@ function vwDrawFail(title, detail) {
   vwError(title, detail);
 }
 
-function vwDrawMost() {
-  var gb = navigator.deviceMemory;
-  if (!(gb > 0)) gb = 4;
-  return Math.round(Math.min(gb, 8) * VW_DRAW_POINTS_PER_GB);
-}
-
 function vwDrawStart() {
   vwDrawCanvas.setAttribute("data-state", "loading");
   vwFetchDoc("buffer")
     .then(function (buffer) {
       var sketch;
       try {
-        sketch = vwDxfRead(vwDxfDecode(new Uint8Array(buffer)), vwDrawMost());
+        sketch = vwDxfRead(vwDxfDecode(new Uint8Array(buffer)), vwMostForMemory(VW_DRAW_POINTS_PER_GB));
       } catch (e) {
         if (e && e.tooMany) {
           throw vwDxfProblem("This drawing is too large to show",
@@ -144,14 +138,6 @@ function vwDrawNothing(sketch) {
     "It holds only " + named.join(", ") + ", which Gander doesn't draw.");
 }
 
-/* Fewer digits the larger the number, as the STL viewer's size line has them. */
-function vwDrawNumber(v) {
-  if (v >= 100) return String(Math.round(v));
-  if (v >= 10) return String(Math.round(v * 10) / 10);
-  if (v >= 1) return String(Math.round(v * 100) / 100);
-  return String(Number(v.toPrecision(2)));
-}
-
 var VW_DRAW_UNIT_WORDS = {
   "mm": "millimetres", "cm": "centimetres", "m": "metres", "km": "kilometres", "in": "inches",
   "ft": "feet", "yd": "yards", "mi": "miles"
@@ -165,8 +151,8 @@ var VW_DRAW_UNIT_WORDS = {
  */
 function vwDrawDescribe(sketch) {
   var box = sketch.shape.max[0] >= sketch.shape.min[0] ? sketch.shape : sketch;
-  var w = vwDrawNumber(box.max[0] - box.min[0]);
-  var h = vwDrawNumber(box.max[1] - box.min[1]);
+  var w = vwLength(box.max[0] - box.min[0]);
+  var h = vwLength(box.max[1] - box.min[1]);
   var unit = sketch.units;
   vwDrawSizeLine.textContent = w + " × " + h + (unit ? " " + unit : ", no unit given");
   vwDrawCanvas.setAttribute("aria-label", "Drawing, " + w + " by " + h +

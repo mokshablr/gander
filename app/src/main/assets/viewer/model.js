@@ -187,12 +187,6 @@ function vwModelCount(n) {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
-function vwModelMaxTriangles() {
-  var gb = navigator.deviceMemory;
-  if (!(gb > 0)) gb = 4;
-  return Math.round(Math.min(gb, 8) * VW_MODEL_TRIANGLES_PER_GB);
-}
-
 function vwModelTooLarge(triangles, most) {
   return vwModelProblem(
     "This model is too large to show",
@@ -237,7 +231,7 @@ function vwModelStart() {
  */
 function vwModelRead(run) {
   var gl = vwModelGl;
-  var most = vwModelMaxTriangles();
+  var most = vwMostForMemory(VW_MODEL_TRIANGLES_PER_GB);
   var card = document.getElementById("vw-status");
   var total = vwModelFileLength();
   return fetch(vwDocUrl()).then(function (r) {
@@ -446,17 +440,6 @@ function vwModelBuilder(gl, most) {
 // ---------------------------------------------------------------------------
 
 /*
- * A length for the line under the model: whole millimetres from a hundred up, one decimal
- * place from ten, two below that, and two significant figures under one.
- */
-function vwModelMillimetres(v) {
-  if (v >= 100) return String(Math.round(v));
-  if (v >= 10) return String(Math.round(v * 10) / 10);
-  if (v >= 1) return String(Math.round(v * 100) / 100);
-  return String(Number(v.toPrecision(2)));
-}
-
-/*
  * The model's size, along X, Y and Z, which is width, depth and height to a slicer.
  *
  * An STL has no units, and millimetres is what every slicer takes its numbers to be, so
@@ -464,7 +447,7 @@ function vwModelMillimetres(v) {
  * it will in the slicer.
  */
 function vwModelDescribe(mesh) {
-  var sizes = [0, 1, 2].map(function (i) { return vwModelMillimetres(mesh.max[i] - mesh.min[i]); });
+  var sizes = [0, 1, 2].map(function (i) { return vwLength(mesh.max[i] - mesh.min[i]); });
   vwModelSizeLine.textContent = sizes.join(" \u00d7 ") + " mm";
   vwModelCanvas.setAttribute("aria-label",
     "3D model, " + sizes.join(" by ") + " millimetres, " + vwModelCount(mesh.triangles) +

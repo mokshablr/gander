@@ -427,9 +427,13 @@ def test_a_multileader_text_hangs_as_its_context_says(viewer, page, fixture_path
     # 171 in the context data is the text's attachment, top left; the 171 after it, the lines' weight
     s = sketch(page, dxf([(0, "MULTILEADER"), (8, "0"), (300, "CONTEXT_DATA{"), (40, 1), (10, 0), (20, 0),
                           (41, 2.5), (140, 1), (290, 1), (304, "NOTE"), (12, 10), (22, 10), (42, 0),
-                          (43, 0), (171, 1), (301, "}"), (340, "1F"), (170, 1), (171, 5)]))
+                          (43, 0), (171, 1), (301, "}"), (340, "1F"), (170, 1), (171, 5),
+                          (42, 4), (43, 0.7)]))
     t = s["texts"][0]
     assert (t["h"], t["v"]) == (0, 1)
+    # Level and unwrapped as the context's 42 and 43 have it: the later pair are the arrowhead's
+    # size and the turn of a block
+    assert (t["ax"], t["ay"], t["wrap"]) == (2.5, 0, 0)
 
 
 def too_large(page, text):

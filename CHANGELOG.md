@@ -22,6 +22,8 @@
 - Greek letters and signs such as ≤ that a Word document takes from the Symbol font are drawn as
   themselves, where most came out as a bullet.
 - 12 pt text in a `.doc` is drawn at 12 pt, where it took the size of the document's Normal style.
+- A note with a leader line in a `.dxf` is drawn level. The size of its arrowhead was taken as an
+  angle, so it could stand at a slant or upside down.
 
 ## 2.15 (2026-12-20)
 

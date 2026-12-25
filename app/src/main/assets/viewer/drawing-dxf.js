@@ -1687,8 +1687,8 @@ function vwDxfMleader(sk, ctx, ent, look) {
     else if (c === 12) tx = num(i);
     else if (c === 22) ty = num(i);
     else if (c === 41 && !th) th = num(i);
-    else if (c === 42 && !rot) rot = num(i);
-    else if (c === 43 && !width) width = num(i);
+    else if (c === 42 && context && !rot) rot = num(i);
+    else if (c === 43 && context && !width) width = num(i);
     else if (c === 140 && !arrow) arrow = num(i);
     else if (c === 171 && context && !attach) attach = parseInt(v, 10) || 1;
   }

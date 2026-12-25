@@ -161,21 +161,7 @@
 /* A slide's number, its title and the head of its notes in an outline (prose-ppt.js) stay on
    the printed sheet of what follows them, rather than ending one sheet alone */
 .vw-keep-next { break-after: avoid; }
-.vw-outline-note .vw-elsewhere-btn {
-  display: block;
-  width: 100%;
-  margin-top: calc(12px * var(--vw-zoom));
-  min-height: calc(48px * var(--vw-zoom));
-  padding: 0 calc(16px * var(--vw-zoom));
-  border: 0;
-  border-radius: calc(6px * var(--vw-zoom));
-  font: inherit;
-  font-weight: 500;
-  background: #af2d18;
-  background: var(--vw-accent);
-  color: #ffffff;
-  color: var(--vw-accent-ink);
-}
+.vw-outline-note .vw-elsewhere-btn { margin-top: calc(12px * var(--vw-zoom)); }
 
 /*
  * Night mode (night.js and night.css), as docx.html has it: black paper on a black ground,

@@ -170,8 +170,11 @@ body { background: var(--vw-ground); }
   margin-bottom: calc(6px * var(--vw-zoom));
 }
 
-/* The error card's way out, as wide as the card, like the unknown-format card's View as text */
-.vw-error .vw-elsewhere-btn {
+/* A way out as wide as the card, like the unknown-format card's View as text: Open in another
+   app, on an error card and over a PowerPoint outline, and a PDF's simple view */
+.vw-error .vw-elsewhere-btn,
+.vw-error .vw-simple-btn,
+.vw-outline-note .vw-elsewhere-btn {
   display: block;
   width: 100%;
   margin-top: calc(14px * var(--vw-zoom));

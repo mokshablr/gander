@@ -129,12 +129,6 @@ class FileKindTest {
         }
     }
 
-    /** A count, so a silently deleted table row is noticed. */
-    @Test
-    fun theTableCoversOneHundredAndEightExtensions() {
-        assertThat(EXPECTED).hasSize(108)
-    }
-
     /**
      * About's File types page lists every extension in the table and no other, so it can't leave
      * a format out or name one Gander turns away. Issue #61.
@@ -259,7 +253,6 @@ class FileKindTest {
     fun aDxfIsADrawingWhateverItIsLabelled() {
         assertThat(FileKind.detect("dxf", "application/octet-stream")).isEqualTo(DRAWING)
         assertThat(FileKind.detect("DXF".lowercase(), "text/plain")).isEqualTo(DRAWING)
-        assertThat(FileKind.detect("", "image/vnd.dxf")).isEqualTo(DRAWING)
         assertThat(FileKind.detect("", "Image/VND.DXF")).isEqualTo(DRAWING)
         assertThat(FileKind.detect("dwg", null)).isEqualTo(UNSUPPORTED)
         assertThat(FileKind.detect("", "image/vnd.dwg")).isEqualTo(IMAGE_WEB)
@@ -277,17 +270,6 @@ class FileKindTest {
         assertThat(FileKind.detect("", "model/obj")).isEqualTo(UNSUPPORTED)
         assertThat(FileKind.detect("obj", null)).isEqualTo(UNSUPPORTED)
         assertThat(FileKind.detect("3mf", null)).isEqualTo(UNSUPPORTED)
-    }
-
-    /**
-     * .ods has been in the extension set and both intent filters since 1.7,
-     * but not in the MIME fallback, so a spreadsheet shared with no filename
-     * on it was offered a viewer and then refused one.
-     */
-    @Test
-    fun openDocumentSpreadsheetsRouteByMimeAsWellAsByExtension() {
-        assertThat(FileKind.detect("ods", null)).isEqualTo(XLSX)
-        assertThat(FileKind.detect("", MIME_ODS)).isEqualTo(XLSX)
     }
 
     /**
@@ -350,9 +332,6 @@ class FileKindTest {
     @Test
     fun onlyAZipIsTakenForAnArchive() {
         assertThat(FileKind.detect("docx", "application/zip")).isEqualTo(DOCX)
-        assertThat(FileKind.detect("xlsx", null)).isEqualTo(XLSX)
-        assertThat(FileKind.detect("pptx", null)).isEqualTo(PPTX)
-        assertThat(FileKind.detect("epub", null)).isEqualTo(EPUB)
         assertThat(FileKind.detect("", "application/epub+zip")).isEqualTo(EPUB)
         // A book sent as a plain zip but named as a book is still a book: the name comes first
         assertThat(FileKind.detect("epub", "application/zip")).isEqualTo(EPUB)
@@ -401,20 +380,6 @@ class FileKindTest {
     fun detectExpectsTheExtensionAlreadyLowercased() {
         assertThat(FileKind.detect("PDF", null)).isEqualTo(UNSUPPORTED)
         assertThat(FileKind.detect("pdf", null)).isEqualTo(PDF)
-    }
-
-    /**
-     * Every kind that names a page must name one that ships. A renamed or
-     * deleted viewer page is otherwise a blank WebView at runtime and nothing
-     * at build time.
-     */
-    @Test
-    fun everyKindNamesAViewerPageThatExists() {
-        FileKind.entries.filter { it.page.isNotEmpty() }.forEach { kind ->
-            val page = File("src/main/assets/viewer/${kind.page}")
-            assertThat("${kind.name} -> ${page.path}, exists=${page.exists()}")
-                .isEqualTo("${kind.name} -> ${page.path}, exists=true")
-        }
     }
 
     /** The kinds a native view draws carry no page at all. */

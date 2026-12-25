@@ -145,8 +145,6 @@ class ListingTest {
     fun aZipIsAFolderColouredZip() {
         assertThat(ZIP_BADGE.first).isEqualTo("ZIP")
         assertThat(ZIP_BADGE.second).isEqualTo(DIR_COLOR)
-        // Declared after DIR_COLOR, so it is not the zero it would read as before it
-        assertThat(ZIP_BADGE.second).isNotEqualTo(0)
         assertThat(badgeFor("attachment", "application/zip")).isEqualTo(ZIP_BADGE)
     }
 

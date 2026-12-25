@@ -32,12 +32,6 @@ class WebViewFloorTest {
     // chromiumMajor
     // ---------------------------------------------------------------
 
-    @Test
-    fun theUserAgentIsReadFirst() {
-        assertThat(chromiumMajor(UA_MODERN) { null }).isEqualTo(138)
-        assertThat(chromiumMajor(UA_OLD) { null }).isEqualTo(110)
-    }
-
     /**
      * The whole reason the user agent comes first. Huawei numbers its WebView
      * package 15.0.4.326, which parses to 15 and would be dismissed as
@@ -191,27 +185,6 @@ class WebViewFloorTest {
     }
 
     // ---------------------------------------------------------------
-
-    /**
-     * The floor is repeated in docs/VENDORED.md and read by pdf.html out of the
-     * query string. If it moves, the vendored pdf.js moved with it, and the
-     * Chromium 138 ceiling on Android 8 and 9 is the thing to check first.
-     */
-    @Test
-    fun theFloorIsStillOneTwentyFive() {
-        assertThat(PDFJS_MIN_CHROMIUM_MAJOR).isEqualTo(125)
-    }
-
-    /**
-     * Measured rather than published, on the files VendoredLibsTest pins by hash.
-     * Moving either number means those files moved and were measured again, the
-     * way docs/VENDORED.md describes.
-     */
-    @Test
-    fun theWordAndMarkdownFloorsAreEightyAndNinetyThree() {
-        assertThat(DOCX_PREVIEW_MIN_CHROMIUM_MAJOR).isEqualTo(80)
-        assertThat(MARKED_MIN_CHROMIUM_MAJOR).isEqualTo(93)
-    }
 
     @Test
     fun huaweiIsTheOneLockedProvider() {

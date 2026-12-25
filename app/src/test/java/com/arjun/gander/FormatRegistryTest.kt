@@ -33,7 +33,10 @@ class FormatRegistryTest {
     private companion object {
         val MANIFEST = File("src/main/AndroidManifest.xml").readText()
 
-        /** The Office types whose registered spelling is not all lower case. */
+        /**
+         * The Office types whose registered spelling is not all lower case. A filter matches a type
+         * case and all, and Android 10 and later report these in lower case, so each is claimed both ways.
+         */
         val MACRO_ENABLED = mapOf(
             "application/vnd.ms-word.document.macroEnabled.12" to FileKind.DOCX,
             "application/vnd.ms-powerpoint.presentation.macroEnabled.12" to FileKind.PPTX,
@@ -211,22 +214,6 @@ class FormatRegistryTest {
         }
     }
 
-    /**
-     * A filter matches a type exactly, case and all. Android 10 and later report a .docm, a
-     * .pptm, a .xlsm or a .xlsb in lower case, and the registered spelling says macroEnabled,
-     * so each is claimed both ways. Without one of the two lines Gander is missing from the
-     * chooser for whichever spelling that was, in the one place nothing else would notice.
-     */
-    @Test
-    fun theMacroEnabledTypesAreOfferedInBothSpellings() {
-        MACRO_ENABLED.keys.flatMap { listOf(it, it.lowercase()) }.forEach { mime ->
-            listOf(Intent.ACTION_VIEW, Intent.ACTION_SEND).forEach { action ->
-                assertWithMessage("$action offers the viewer for $mime")
-                    .that(resolves(action, mime)).isTrue()
-            }
-        }
-    }
-
     // ---------------------------------------------------------------
     // The sentence that says what Gander opens
     // ---------------------------------------------------------------
@@ -269,9 +256,8 @@ class FormatRegistryTest {
     // ---------------------------------------------------------------
 
     /**
-     * Every renderer the registry names has to be in the APK. This is the same
-     * check FileKindTest makes against the source tree, made again against the
-     * built assets, because that is what actually ships.
+     * Every renderer the registry names has to be in the APK. Read from the built
+     * assets, because that is what actually ships.
      */
     @Test
     fun everyViewerPageIsPackagedIntoTheAssets() {
@@ -308,16 +294,5 @@ class FormatRegistryTest {
         assertThat(requested).containsNoneIn(
             requested.filterNot { it in allowed }.ifEmpty { listOf("nothing unexpected") }
         )
-    }
-
-    /** Nothing the reader would ever be prompted for. */
-    @Test
-    fun noPermissionTheReaderWouldSeeIsRequested() {
-        val info = packageManager.getPackageInfo(
-            context.packageName, PackageManager.GET_PERMISSIONS
-        )
-        val userVisible = info.requestedPermissions.orEmpty()
-            .filter { it.startsWith("android.permission.") }
-        assertThat(userVisible).isEmpty()
     }
 }

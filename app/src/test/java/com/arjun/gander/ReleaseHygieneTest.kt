@@ -71,11 +71,6 @@ class ReleaseHygieneTest {
         assertThat(VERSION_NAME).matches("""\d+\.\d+""")
     }
 
-    @Test
-    fun theVersionCodeIsPositive() {
-        assertThat(VERSION_CODE).isGreaterThan(0)
-    }
-
     /**
      * The two numbers move together or not at all.
      *

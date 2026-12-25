@@ -280,10 +280,7 @@
     var mode = night;
     var img = document.createElement("img");
     img.alt = "Page " + (s.n + 1);
-    var settled = false;
     function settle() {
-      if (settled) return false;
-      settled = true;
       inFlight--;
       s.asked = false;
       return !s.dead;

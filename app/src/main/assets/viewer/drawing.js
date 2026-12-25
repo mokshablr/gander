@@ -348,7 +348,6 @@ function vwDrawResize() {
 /* The scale that fits the whole drawing on the screen, clear of the size line at its foot. */
 function vwDrawFitting() {
   var d = vwDrawn;
-  if (!d) return 1;
   var line = vwDrawSizeLine.getBoundingClientRect();
   var band = line.height > 0 ? vwDrawCss.h - line.top + 8 : 0;
   var w = vwDrawCss.w * (1 - 2 * VW_DRAW_MARGIN);
@@ -361,7 +360,6 @@ function vwDrawFitting() {
 /* The whole drawing, centred. */
 function vwDrawFit() {
   var d = vwDrawn;
-  if (!d) return;
   vwDrawView = { x: (d.min[0] + d.max[0]) / 2, y: (d.min[1] + d.max[1]) / 2, scale: vwDrawFitScale };
 }
 
@@ -390,10 +388,8 @@ function vwDrawPan(dx, dy) {
   var v = vwDrawView, d = vwDrawn;
   v.x -= dx / v.scale;
   v.y += dy / v.scale;
-  if (d) {
-    v.x = Math.max(d.min[0], Math.min(d.max[0], v.x));
-    v.y = Math.max(d.min[1], Math.min(d.max[1], v.y));
-  }
+  v.x = Math.max(d.min[0], Math.min(d.max[0], v.x));
+  v.y = Math.max(d.min[1], Math.min(d.max[1], v.y));
 }
 
 // ---------------------------------------------------------------------------
@@ -412,8 +408,7 @@ function vwDrawFrame() {
   }
   var started = performance.now();
   vwDrawFull();
-  var d = vwDrawn;
-  vwDrawSlow = !!d && (performance.now() - started > VW_DRAW_SLOW_MS || d.vertices > VW_DRAW_SLOW_POINTS);
+  vwDrawSlow = performance.now() - started > VW_DRAW_SLOW_MS || vwDrawn.vertices > VW_DRAW_SLOW_POINTS;
   if (vwDrawSlow) vwDrawKeep();
 }
 
@@ -463,7 +458,6 @@ function vwDrawFull() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = vwDrawGround;
   ctx.fillRect(0, 0, vwDrawCanvas.width, vwDrawCanvas.height);
-  if (!d) return;
   var v = vwDrawView;
   var s = v.scale * c.dpr;
   // World, taken from the drawing's middle, to device pixels, Y up
@@ -646,11 +640,9 @@ function vwDrawMove(e) {
       e.preventDefault();
       return;
     }
-    if (!press || press.moved) {
-      vwDrawPan(x - finger.x, y - finger.y);
-      finger.trail.push({ t: e.timeStamp, x: x, y: y });
-      while (finger.trail.length > 2 && e.timeStamp - finger.trail[1].t > VW_DRAW_FLICK_MS) finger.trail.shift();
-    }
+    vwDrawPan(x - finger.x, y - finger.y);
+    finger.trail.push({ t: e.timeStamp, x: x, y: y });
+    while (finger.trail.length > 2 && e.timeStamp - finger.trail[1].t > VW_DRAW_FLICK_MS) finger.trail.shift();
   } else {
     var other = vwDrawOther(e.pointerId);
     if (other) {

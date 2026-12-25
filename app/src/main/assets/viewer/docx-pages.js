@@ -441,12 +441,11 @@ var VW_TAB_LEFT = { pos: 0, leader: "none", style: "left" };
  * docx-preview's updateTabStop up to where it writes: the stop a tab reaches and the width that
  * takes it there, with the paragraph's own stops, then default stops to its width, at most 50.
  * Null for a tab past the last stop, which stays as drawn. Reads only, and takes the paragraph's
- * box as [para] where the caller has read it. It differs from upstream's only for a right or
+ * box as [para]. It differs from upstream's only for a right or
  * centred tab with nothing drawn after it.
  */
 function vwTabPlan(tab, p, size, ratio, para) {
   var span = tab.span, box = span.getBoundingClientRect();
-  para = para || p.getBoundingClientRect();
   var margin = parseFloat(getComputedStyle(p).marginLeft);
   var stops = tab.stops && tab.stops.length > 0 ? tab.stops.map(function (s) {
     return { pos: parseFloat(s.position), leader: s.leader, style: s.style };

@@ -29,7 +29,6 @@ commit.
 | `katex/katex.min.js`, `katex/katex.min.css` | KaTeX | 0.19.1 | MIT | https://github.com/KaTeX/KaTeX |
 | `katex/fonts/` (12 of 20 files) | KaTeX fonts | 0.19.1 | SIL OFL 1.1 | https://github.com/KaTeX/katex-fonts |
 | `pptx/pptxjs.js` | PPTXjs | 1.21.1, with eleven changes (below) | MIT | https://github.com/meshesha/PPTXjs |
-| `pptx/divs2slides.js` | divs2slides (PPTXjs) | 1.3.2 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/filereader.js` | FileReader.js (PPTXjs bundle) | 0.99 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/jquery.min.js` | jQuery | 1.11.3 | MIT | https://github.com/jquery/jquery |
 | `pptx/jszip2.min.js` | JSZip 2 (PPTXjs bundle) | 2.4.0 | MIT or GPL-3.0 dual | https://github.com/meshesha/PPTXjs |

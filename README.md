@@ -247,7 +247,7 @@ apps, how a document reaches the WebView, the channel between Kotlin and the pag
 guards each constraint.
 
 Vendored viewer libraries and their licenses: pdf.js (Apache-2.0), JSZip (MIT),
-docx-preview (Apache-2.0), SheetJS CE (Apache-2.0), PPTXjs + divs2slides (MIT),
+docx-preview (Apache-2.0), SheetJS CE (Apache-2.0), PPTXjs (MIT),
 jQuery 1.11 (MIT), D3 3.x + NVD3 (BSD/Apache), marked (MIT), DOMPurify
 (Apache-2.0/MPL), KaTeX (MIT, its fonts OFL-1.1). The app ships no native libraries.
 

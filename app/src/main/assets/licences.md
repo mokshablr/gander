@@ -31,7 +31,6 @@ Released under the MIT Licence, the full text of which appears below.
 | JSZip | 2.4.0 | MIT (elected) |
 | pako (inside JSZip) | bundled | MIT |
 | PPTXjs | 1.21.1 | MIT |
-| divs2slides | 1.3.2 | MIT |
 | FileReader.js | 0.99 | MIT |
 | jQuery | 1.11.3 | MIT |
 | D3 | 3.5.10 | BSD-3-Clause |
@@ -367,7 +366,6 @@ Applies to Gander itself and to the following bundled libraries:
 - JSZip 2.4.0, Copyright (c) 2009-2014 Stuart Knightley
 - pako, Copyright (c) 2014-2017 Vitaly Puzrin and Andrei Tuputcyn
 - PPTXjs, Copyright (c) Meshesha
-- divs2slides, Copyright (c) Meshesha
 - FileReader.js, Copyright (c) 2014 Brian Grinstead
 - jQuery 1.11.3, Copyright (c) 2005, 2015 jQuery Foundation, Inc.
 

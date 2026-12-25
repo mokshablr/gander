@@ -106,7 +106,6 @@ get pptx/pptxjs.js      "$P/js/pptxjs.js"
 patch -s "$LIB/pptx/pptxjs.js" < "$(dirname "$0")/pptxjs.patch"
 echo "patched pptx/pptxjs.js"
 # Not upstream's dingbat.js: pptx.js makes PPTXjs's Wingdings 2 and 3 table itself (docs/VENDORED.md).
-get pptx/divs2slides.js "$P/js/divs2slides.js"
 get pptx/pptxjs.css     "$P/css/pptxjs.css"
 get pptx/nv.d3.min.css  "$P/css/nv.d3.min.css"
 

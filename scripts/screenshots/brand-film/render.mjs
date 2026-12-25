@@ -202,7 +202,6 @@ try {
       copyFileSync(name("a", bad[0]), join(THERE, "out", "check-forwards.png"));
       copyFileSync(name("b", bad[0]), join(THERE, "out", "check-backwards.png"));
     }
-    rmSync(dir, { recursive: true, force: true });
     if (bad.length) throw new Error(`${bad.length} of ${times.length} frames depend on the order they were drawn in:\n  ${bad.map((i) => times[i]).join(" ")}\n  the first is in out/check-forwards.png and out/check-backwards.png`);
     console.log(`${times.length} frames drawn forwards and backwards: none depends on the order it was drawn in`);
   } else if (opt("sheet")) {
@@ -214,7 +213,6 @@ try {
     const out = join(THERE, "out", `sheet-${a}-${b}.png`);
     mkdirSync(dirname(out), { recursive: true });
     await run("ffmpeg", ["-y", "-loglevel", "error", "-framerate", "1", "-i", join(dir, "%03d.png"), "-vf", `tile=${cols}x${Math.ceil(n / cols)}:padding=6:color=0x222222`, "-frames:v", "1", out]);
-    rmSync(dir, { recursive: true, force: true });
     console.log(out);
   } else {
     const first = await openTab(cdp, SCALE);

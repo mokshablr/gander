@@ -2,7 +2,6 @@
 """The film's soundtrack: score, sound design and narration, written to picture.
 
     python3 audio/score.py            # out/soundtrack.wav, out/soundtrack-no-voice.wav, stems
-    python3 audio/score.py --report   # the same, and measure what came out
 
 Nothing here knows a time. Every sound is hung on a cue from out/cues.json, which the film
 writes from the same constants that move the picture (`node render.mjs --cues`), so the
@@ -16,7 +15,7 @@ F major, down to D minor for the night and home again for the morning.
 
 numpy and scipy only. The narration is made separately by audio/voice.py.
 """
-import argparse, json, pathlib, re, subprocess, sys
+import json, pathlib, re, subprocess
 import numpy as np
 from scipy import signal
 from scipy.io import wavfile
@@ -598,9 +597,6 @@ def master(x, path, duration, target=-14.0):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--report", action="store_true")
-    args = ap.parse_args()
     film = json.loads((OUT / "cues.json").read_text())
     lines = json.loads((OUT / "voice" / "lines.json").read_text())["lines"]
     music, sound, voice = build(film["cues"], film["duration"], lines)

@@ -46,7 +46,6 @@
         radii: i === 0 ? F.blobRadii(S.seed, 9, 0.16) : F.blobRadii(20 + i * 7, 9, 0.17),
         fill: k === "HOME" ? F.tint(C.coral, 0.42) : F.tint(C.fmt[k], 0.3),
       }));
-      set.blob = blob;
 
       // ---- the files ------------------------------------------------------------------------
       const fit = (str, max) => {
@@ -165,7 +164,6 @@
         // Never quite still: it breathes, and its head drifts a little as it reads.
         pose.ay += Math.sin(t * 1.7) * 2.6;
         pose.tilt += Math.sin(t * 0.93 + 1) * 1.3;
-        set.poseNow = pose;
         acts.forEach((a) => a(t, pose));
         goose.pose(pose);
       };

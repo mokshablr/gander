@@ -18,7 +18,6 @@ leaks field codes or binary junk keeps its recall and loses precision.
 
 import argparse
 import collections
-import functools
 import http.server
 import json
 import re

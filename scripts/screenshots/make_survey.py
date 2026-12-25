@@ -19,7 +19,7 @@ TWO THINGS HERE ARE LOAD BEARING AND NEITHER IS OBVIOUS.
        building, mid frame  sat 0.129  pale 0.280  -> inverted
        PLATE (below)        sat 0.119  pale 0.086  -> kept as printed
 
-   The plate crop clears the pale test by roughly 3x. `check()` re-measures it on every
+   The plate crop clears the pale test by roughly 3x. `plate()` re-measures it on every
    run and refuses to build if a future edit walks it back over the line.
 
 2. NO TABLES. make_samples.py's own comment records that reportlab tables trip the
@@ -27,7 +27,7 @@ TWO THINGS HERE ARE LOAD BEARING AND NEITHER IS OBVIOUS.
    goes in front of a store reviewer. Everything here is paragraphs and one image.
 
 The photograph is the CC0 image named in scripts/screenshots/README.md, recovered from
-the committed device capture rather than re-downloaded, so this runs offline.
+a device capture in docs/screenshots/v1.14/raw, which is not in git. It runs offline.
 """
 import pathlib
 import sys

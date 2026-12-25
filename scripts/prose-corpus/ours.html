@@ -34,9 +34,7 @@
       odt: window.vwReadOdt, rtf: window.vwReadRtf, doc: window.vwReadDoc
     };
     if (!readers[kind]) throw new Error("no reader for " + kind);
-    var t0 = performance.now();
     return Promise.resolve(readers[kind](buf, document.getElementById("out"))).then(function (prose) {
-      window.__ms = performance.now() - t0;
       vwProseFit(prose);
       window.__done = true;
     });

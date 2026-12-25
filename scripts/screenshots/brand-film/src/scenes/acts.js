@@ -137,7 +137,6 @@
     F.cue(AT, "photo"); F.cue(35.0, "pinch", { dur: 1.0 }); F.cue(PUSH, "push", { dur: DARK - PUSH }); F.cue(DARK, "dark");
     const veil = F.ground(root, C.dark);
     root.insertBefore(veil, type);
-    set.veil = veil;
     const head = title(set, {
       lines: ["Every", "last pixel."], at: [AT + 0.25, 36.15],
       kickers: [{ icon: "crop", label: "Deep zoom into huge photos", tint: F.tint(C.fmt.IMG, 0.34), at: [AT + 0.4, 36.1] }],

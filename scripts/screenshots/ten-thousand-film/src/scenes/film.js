@@ -15,7 +15,6 @@
     plusIn: 13.0, plusPop: 13.45, peck: 13.8, plusLabel: 13.3, plusDuck: 14.9,
     out: 15.0, back: 15.6, number: 16.0, end: 17.5,
   };
-  F.T10K = T;
 
   // ---- views ---------------------------------------------------------------------------
   // Close up, the tall frame has the room to draw a zero larger, so it does, and the frame

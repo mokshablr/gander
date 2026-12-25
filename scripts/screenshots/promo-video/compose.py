@@ -46,7 +46,6 @@ BEATS = [
     ("2am",     "mdlight", 0.30, "dark",    3.20),
     ("end",     "dark",    3.40, "dark",   99.0),
 ]
-XF_DEFAULT = 0.35
 
 
 def run(cmd):

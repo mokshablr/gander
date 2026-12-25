@@ -70,7 +70,6 @@ def ground():
     glow = np.clip(1 - d / 0.72, 0, 1) * 0.17
     img += glow[..., None] * (np.array((255, 176, 140), np.float32) - img)
     # vignette
-    v = np.zeros(H, np.float32)
     top = np.clip((0.16 * H - np.arange(H)) / (0.16 * H), 0, 1) * 0.34
     bot = np.clip((np.arange(H) - 0.76 * H) / (0.24 * H), 0, 1) * 0.42
     v = np.maximum(top, bot)

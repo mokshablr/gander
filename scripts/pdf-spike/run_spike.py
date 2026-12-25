@@ -97,10 +97,6 @@ def install(apk):
     say(f"install {os.path.basename(apk)}: {out.splitlines()[-1] if out else '?'}")
 
 
-def lower_texts():
-    return [t.lower() for t in ui.texts()]
-
-
 def tap_any(*labels, wait=2.0, min_y=None):
     for label in labels:
         if ui.tap_text(label, exact=False, wait=wait, tries=1, min_y=min_y):

@@ -20,9 +20,7 @@ Each line is pinned to a cue from out/cues.json, never to a number typed here, s
 moves with the picture it belongs to. `after` is how long after the cue it starts. `say` is
 what the synthesiser is given when that differs from what a person would write, and between
 slashes it is phonemes, given to the model as they are. Leave it empty unless --phonemes shows
-the plain text going wrong: both mistakes this narration has had were respellings that were
-meant to help ("P D Fs." for PDFs, "two A M" for 2am, which came out as "two uh em"), and the
-plain text of the second was right all along.
+the plain text going wrong.
 """
 import argparse, json, pathlib, re, sys
 import numpy as np

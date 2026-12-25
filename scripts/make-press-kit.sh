@@ -48,8 +48,7 @@ trap 'rm -rf "$TMP"' EXIT
 ( cd "$ASSETS" && zip -X -q "$TMP/kit.zip" "${FILES[@]}" )
 mv "$TMP/kit.zip" "$OUT"
 
-# wc rather than stat: GNU stat reads -f as file system mode and %z as a second file,
-# so it printed the file system's details for $OUT before the fallback added the size.
+# wc rather than stat: wc works with both GNU and BSD tools, and stat's flags do not.
 BYTES=$(wc -c < "$OUT" | tr -d ' ')
 printf '%s\n' "$OUT"
 printf '  %s files, %s bytes (%.1f MB)\n' "${#FILES[@]}" "$BYTES" "$(echo "$BYTES / 1000000" | bc -l)"

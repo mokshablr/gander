@@ -141,8 +141,8 @@ wasted recording.
 on a document produces three near-identical frames, not sixty, and about 70% of
 what it does write are exact duplicates. Encoding at a constant frame rate
 therefore destroys the pacing: the holds collapse to a flash and the whole thing
-races. The dwell time lives in the presentation timestamps, so the assembler
-reads them back and gives every frame its own delay.
+races. So the assembler gives every frame its own delay, from the `DWELL` set for
+its screen.
 
 **"Has the new screen rendered" cannot be answered by "is the content
 non-blank".** The screen being navigated away from is itself non-blank, so that

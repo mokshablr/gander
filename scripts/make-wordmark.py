@@ -53,7 +53,7 @@ from fontTools.varLib import instancer
 
 WORD = "Gander"
 
-# docs/index.html:264-266. The site sets the wordmark at weight 700 and tracks it in, and
+# The .wordmark rule in docs/index.html. The site sets the wordmark at weight 700 and tracks it in, and
 # both have to come across or it is a different mark.
 WEIGHT = 700
 TRACKING_EM = -0.035

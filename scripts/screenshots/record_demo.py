@@ -6,36 +6,13 @@ recents populated, i.e. the same device state the still captures want:
 
     python3 scripts/screenshots/record_demo.py
 
-Writes docs/demo.gif and leaves the intermediates in build/ next to it.
+Writes docs/demo.gif and leaves the intermediates in docs/screenshots/demo-build.
 
-Three things about this are not obvious, and each one cost a wasted recording.
-
-**screenrecord only emits a frame when the screen changes.** A 2.2s hold on a
-document produces three near-identical frames, not sixty. Encoding the result at
-a constant frame rate therefore destroys the pacing: the holds collapse to a
-flash and the whole thing races. The dwell time lives in the presentation
-timestamps, so this reads them back with ffprobe and gives every frame its own
-delay. It also means the capture is bursty - about 40fps through a transition and
-nothing at all during a hold - and that roughly 70% of the frames it does write
-are exact duplicates.
-
-**"Has the new screen rendered yet" cannot be answered by "is the content
-non-blank".** The screen being navigated away from is itself non-blank, so that
-test passes instantly and every tap lands on the wrong screen; the first attempt
-produced a recording in which all four viewers were blank. Readiness here means
-the content area has *changed from the screen that was tapped on* and then
-stopped moving. Sample the reference fingerprint before the tap, never after.
-
-**The interesting frames are a small minority.** A raw recording of this flow is
-about 60% one scrolling PDF, plus three seconds of loading screens - and the
-Excel spinner alone outlasts Excel. So the GIF is not assembled from the whole
-recording: frames are grouped by their toolbar strip, loading screens are
-dropped, the scroll is thinned, and each document gets a deliberate dwell. That
-is also what keeps the file small; the first balanced cut was 540kB against
-1.4MB for the same footage played straight.
+README.md here, "The README demo GIF", says why the recording is assembled rather than
+played straight. Sample the reference fingerprint before the tap, never after: the screen
+being left is itself non-blank, so only a change from it says the new one has drawn.
 """
 import glob
-import json
 import os
 import pathlib
 import shutil
@@ -258,7 +235,6 @@ def assemble(mp4):
     delays = [int(x) for x in _mag(["identify", "-format", "%T ", str(OUT)]).split()]
     print(f"{len(frames)} recorded -> {len(seq)} kept; {len(delays)} frames, "
           f"{sum(delays)/100:.1f}s, {OUT.stat().st_size/1024:.0f}kB -> {OUT}")
-    json.dump([[i, round(s, 3)] for i, s in seq], open(BUILD / "sequence.json", "w"))
 
 
 if __name__ == "__main__":

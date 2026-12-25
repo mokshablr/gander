@@ -18,12 +18,9 @@ with the pdf.js Gander vendors:
 Every name, address and figure is invented.
 """
 import subprocess
-import sys
 from pathlib import Path
 
 import docx
-from docx.enum.section import WD_SECTION
-from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -45,36 +42,6 @@ def _field(paragraph, instr):
     fld = OxmlElement("w:fldSimple")
     fld.set(qn("w:instr"), instr)
     run._r.addnext(fld)
-
-
-def _fixed_grid(table, widths_cm):
-    """Pin the column widths.
-
-    Setting cell.width alone is not enough: Word and LibreOffice both fall back
-    to the autofit algorithm unless the layout is declared fixed and the
-    tblGrid carries the same widths.
-    """
-    tbl = table._tbl
-    tblPr = tbl.tblPr
-    layout = OxmlElement("w:tblLayout")
-    layout.set(qn("w:type"), "fixed")
-    tblPr.append(layout)
-
-    grid = tbl.find(qn("w:tblGrid"))
-    for col in list(grid):
-        grid.remove(col)
-    for cm in widths_cm:
-        gc = OxmlElement("w:gridCol")
-        gc.set(qn("w:w"), str(int(cm * 567)))
-        grid.append(gc)
-
-
-def _shade(cell, hexcolor):
-    tcPr = cell._tc.get_or_add_tcPr()
-    shd = OxmlElement("w:shd")
-    shd.set(qn("w:val"), "clear")
-    shd.set(qn("w:fill"), hexcolor)
-    tcPr.append(shd)
 
 
 def build_docx(path):

@@ -15,7 +15,6 @@
 
   F.world = (root) => {
     const world = F.stage(F.g(root));
-    const edge = { fill: C.paper, stroke: C.ink, "vector-effect": "non-scaling-stroke" };
     const cut = (parent, d) => { const p = F.paper(parent, d, { fill: C.paper, stroke: C.ink, sw: 5.5 }); p.setAttribute("vector-effect", "non-scaling-stroke"); return p; };
     const zeroD = F.zeroD(RX, RY, S);
 
@@ -78,7 +77,7 @@
     const deep = F.H - F.DROP + 60;
 
     return {
-      world, U0, RX, RY,
+      world,
       // v: { z: [[unit, x, foot] x4], comma: [unit, x, y], plus: [unit, x, y], hy, sun: [x, y, r],
       // band, far, shade }. o: what the scene adds on top (which zero is being looked through,
       // how far each zero is rocked, how far round the plus has turned, where the clouds and

@@ -320,10 +320,6 @@ function vwModelStream(r, onBytes) {
     return null;
   }
 
-  // A WebView too old for the Streams API has to take the body whole
-  if (!r.body || !r.body.getReader) {
-    return r.arrayBuffer().then(function (buffer) { return feed(new Uint8Array(buffer), 0); });
-  }
   var reader = r.body.getReader();
   function next() {
     return reader.read().then(function (piece) {

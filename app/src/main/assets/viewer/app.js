@@ -731,22 +731,6 @@ function vwOpenTextPages() {
       return { text: decoder.decode(bytes, { stream: !last }), bytes: bytes.length, done: last };
     }
 
-    // A WebView too old for the Streams API has to buffer the whole body
-    if (!r.body || !r.body.getReader) {
-      return r.arrayBuffer().then(function (buf) {
-        var all = new Uint8Array(buf);
-        var off = 0;
-        return {
-          next: function () {
-            var end = Math.min(off + VW_TEXT_PAGE, all.length);
-            var page = all.subarray(off, end);
-            off = end;
-            return Promise.resolve(decode(page, off >= all.length));
-          }
-        };
-      });
-    }
-
     var reader = r.body.getReader();
     var pending = [];
     var held = 0;

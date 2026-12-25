@@ -49,23 +49,7 @@ internal class PicturesBeside(private val resolver: ContentResolver, private val
 
     private fun listing(folder: String): List<ChildDoc>? {
         if (folder in listings) return listings[folder]
-        return runCatching {
-            resolver.query(
-                DocumentsContract.buildChildDocumentsUriUsingTree(document, folder),
-                arrayOf(
-                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                    DocumentsContract.Document.COLUMN_MIME_TYPE
-                ),
-                null, null, null
-            )?.use { c ->
-                buildList {
-                    while (c.moveToNext()) {
-                        add(ChildDoc(c.getString(0), c.getString(1) ?: "", c.getString(2) ?: "", 0, 0))
-                    }
-                }
-            }
-        }.getOrNull().also { listings[folder] = it }
+        return childrenOf(resolver, document, folder).also { listings[folder] = it }
     }
 
     companion object {

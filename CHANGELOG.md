@@ -19,6 +19,8 @@
   the word found each time another page came in.
 - A saved web page or a book with a stylesheet for printing no longer has it used on screen, where
   it could hide part of the text.
+- Greek letters and signs such as ≤ that a Word document takes from the Symbol font are drawn as
+  themselves, where most came out as a bullet.
 
 ## 2.15 (2026-12-20)
 

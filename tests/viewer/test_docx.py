@@ -1,5 +1,8 @@
 """docx.html: docx-preview, plus the private-use bullet fix."""
 
+import io
+import zipfile
+
 import pytest
 
 from helpers import status_text, status_visible, wait_until_done
@@ -41,6 +44,22 @@ def test_a_wingdings_bullet_becomes_a_real_character(viewer, page):
         "return [...t].filter(c => c >= '\\uF000' && c <= '\\uF0FF').length; }"
     )
     assert leftover == 0, f"{leftover} private use characters left in the document"
+
+
+def test_a_symbol_is_the_character_its_own_font_has(viewer, page, made, fixture_path):
+    """The same code is a different character in Symbol and in Wingdings, here alpha, at most and a club."""
+    symbols = "".join(f'<w:r><w:sym w:font="{font}" w:char="{code}"/></w:r>' for font, code in
+                      [("Symbol", "F061"), ("Symbol", "F0A3"), ("Symbol", "F0A7"), ("Wingdings", "F0A7")])
+    out = io.BytesIO()
+    with zipfile.ZipFile(fixture_path("report.docx")) as src, zipfile.ZipFile(out, "w") as z:
+        for name in src.namelist():
+            data = src.read(name)
+            if name == "word/document.xml":
+                data = data.replace(b"<w:body>", f"<w:body><w:p><w:r><w:t>Signs</w:t></w:r>{symbols}</w:p>".encode(), 1)
+            z.writestr(name, data)
+    viewer("docx.html", made("symbols.docx", out.getvalue()))
+    wait_for_document(page)
+    page.wait_for_function("() => document.querySelector('#container').textContent.includes('Signsα≤♣▪')")
 
 
 def test_the_text_around_the_bullet_is_untouched(viewer, page):

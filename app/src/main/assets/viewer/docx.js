@@ -77,7 +77,8 @@ function drawLrTbAcross(renderer) {
 }
 
 /* Word bullet lists use Symbol/Wingdings private-use characters (U+F000 range)
-   that Android has no glyphs for. Swap them for Unicode equivalents. */
+   that Android has no glyphs for. Swap them for Unicode equivalents: by the font's own table in
+   symbol-fonts.js where the text names one of these fonts, or else by the few Word uses most. */
 function fixSymbolChars(root) {
   var map = {
     0xF0B7: "•", 0xF0A7: "▪", 0xF0A8: "◦", 0xF076: "❖",
@@ -90,8 +91,10 @@ function fixSymbolChars(root) {
     pua.lastIndex = 0;
     if (pua.test(n.nodeValue)) {
       pua.lastIndex = 0;
+      var face = getComputedStyle(n.parentNode).fontFamily.split(",")[0].replace(/["']/g, "");
+      var known = vwIsSymbolFont(face);
       n.nodeValue = n.nodeValue.replace(pua, function (c) {
-        return map[c.charCodeAt(0)] || "•";
+        return known ? vwSymbolBullet(face, c) : map[c.charCodeAt(0)] || "•";
       });
     }
   }

@@ -206,21 +206,7 @@ internal class ArchiveBrowser(
     private enum class Unlock { OPENS, WRONG, FAILED }
 
     fun attach(container: FrameLayout) {
-        // One column on a phone and two on a tablet, the same as the home screen, and for the
-        // same reason; a message takes the whole width.
-        val columns = activity.resources.getInteger(R.integer.home_list_columns)
-        list.layoutManager = GridLayoutManager(activity, columns).apply {
-            spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-                override fun getSpanSize(position: Int) =
-                    if (adapter.isFullSpan(position)) columns else 1
-            }.apply {
-                // Cached, as the home screen's are and for its reason: uncached, laying out a
-                // folder on a tablet takes time in the square of its length, and a folder in
-                // a zip can be a hundred thousand files long
-                isSpanIndexCacheEnabled = true
-                isSpanGroupIndexCacheEnabled = true
-            }
-        }
+        list.layoutManager = rowGrid(activity, adapter)
         list.adapter = adapter
         container.addView(
             list,

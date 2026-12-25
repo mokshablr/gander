@@ -27,7 +27,6 @@ import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
-import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
@@ -233,24 +232,7 @@ class MainActivity : AppCompatActivity() {
         }
         progress = findViewById(R.id.loadProgress)
         list = findViewById(R.id.list)
-        // One column on a phone, which is exactly what a LinearLayoutManager did, and two
-        // on a tablet, where a single column of filenames left about nine tenths of the
-        // screen empty. Headers and hints label the whole list rather than a cell, so they
-        // take every span.
-        val columns = resources.getInteger(R.integer.home_list_columns)
-        list.layoutManager = GridLayoutManager(this, columns).apply {
-            spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-                override fun getSpanSize(position: Int) =
-                    if (adapter.isFullSpan(position)) columns else 1
-            }.apply {
-                // Uncached, getSpanIndex walks getSpanSize from zero for every item, so
-                // laying out a large folder is quadratic in its length. Free on a phone,
-                // where one column returns immediately, and not on the tablet this grid
-                // exists for. submit's notifyDataSetChanged already clears the cache.
-                isSpanIndexCacheEnabled = true
-                isSpanGroupIndexCacheEnabled = true
-            }
-        }
+        list.layoutManager = rowGrid(this, adapter)
         list.adapter = adapter
         adapter.onPick = { key, held ->
             val picking = picked

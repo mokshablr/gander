@@ -1,5 +1,6 @@
 package com.arjun.gander
 
+import android.content.Context
 import android.net.Uri
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -12,6 +13,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.accessibility.AccessibilityViewCommand
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
 /** The badge a folder's row carries. */
@@ -246,5 +248,25 @@ internal class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
         /** A row that can't be picked while others are, as Material dims what can't be used. */
         const val DIMMED = 0.38f
+    }
+}
+
+/**
+ * Lays the rows of [adapter] out in one column on a phone, and two on a tablet, where a single
+ * column of filenames left about nine tenths of the screen empty. Headers and hints label the
+ * whole list rather than a cell, so they take every span.
+ */
+internal fun rowGrid(context: Context, adapter: RowAdapter): GridLayoutManager {
+    val columns = context.resources.getInteger(R.integer.home_list_columns)
+    return GridLayoutManager(context, columns).apply {
+        spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int) = if (adapter.isFullSpan(position)) columns else 1
+        }.apply {
+            // Uncached, getSpanIndex walks getSpanSize from zero for every item, so laying out a
+            // folder on a tablet takes time in the square of its length, and a folder in a zip can
+            // be a hundred thousand files long. submit's notifyDataSetChanged clears the cache.
+            isSpanIndexCacheEnabled = true
+            isSpanGroupIndexCacheEnabled = true
+        }
     }
 }

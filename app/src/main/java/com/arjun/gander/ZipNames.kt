@@ -319,7 +319,7 @@ internal object ZipNames {
         val faults = utf8.count { it == '\uFFFD' }
         val read = utf8.count { it.code >= 0x80 } - faults
         if (read >= faults * UTF8_READ_PER_FAULT) return null
-        return textScoresFor(bytes.copyOf(minOf(bytes.size, TEXT_SCORED_BYTES)), locale)
+        return textScores(bytes.copyOf(minOf(bytes.size, TEXT_SCORED_BYTES)), textOrdered(locale))
             .maxByOrNull { it.second }
             ?.first
     }
@@ -361,10 +361,6 @@ internal object ZipNames {
             val text = lenient(charset, bytes)
             if (replacesLittle(text)) r.label to score(r.candidate, charset, text, prose = true) else null
         }
-
-    /** For a test to see why: every candidate's score on [bytes], for a phone set to [locale]. */
-    internal fun textScoresFor(bytes: ByteArray, locale: Locale): List<Pair<String, Double>> =
-        textScores(bytes, textOrdered(locale))
 
     /** [bytes] as [charset] says, with a replacement character for anything not valid in it. */
     private fun lenient(charset: Charset, bytes: ByteArray): String =

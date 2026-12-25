@@ -33,7 +33,6 @@ def opened(viewer, page):
     viewer("pdf.html", "links.pdf")
     wait_for_pdf(page, pages=5)
     wait_for_page(page, 0)
-    return page
 
 
 def at(page, point, index=0):

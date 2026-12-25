@@ -143,21 +143,6 @@ def test_a_locked_engine_is_not_told_to_update_what_it_cannot(viewer, page):
 # Runs set as subscript or superscript, which docx-preview draws twice
 # ---------------------------------------------------------------------------
 
-def wait_for_the_tab_pass(page):
-    """
-    docx-preview lines each tab up against its paragraph's stops half a second
-    after the document is up. The last tab is the last it reaches, so the pass is
-    over once that one is spaced, or once the card is up because the pass threw.
-    """
-    wait_for_document(page)
-    page.wait_for_function(
-        "() => { const t = document.querySelectorAll('.docx-tab-stop');"
-        "return (t.length && t[t.length - 1].style.wordSpacing) ||"
-        " document.querySelector('.vw-error'); }",
-        timeout=15000,
-    )
-
-
 def test_a_tab_in_a_subscript_run_leaves_the_document_up(viewer, page):
     """
     The run's first drawing queued its tab for the pass in no paragraph, and the
@@ -167,14 +152,14 @@ def test_a_tab_in_a_subscript_run_leaves_the_document_up(viewer, page):
     thrown = []
     page.on("pageerror", lambda e: thrown.append(str(e)))
     viewer("docx.html", "raised-runs.docx")
-    wait_for_the_tab_pass(page)
+    wait_until_done(page)
     assert thrown == []
     assert not status_visible(page), status_text(page)
 
 
 def test_every_tab_after_it_is_lined_up(viewer, page):
     viewer("docx.html", "raised-runs.docx")
-    wait_for_the_tab_pass(page)
+    wait_until_done(page)
     spacing = page.evaluate(
         "() => [...document.querySelectorAll('.docx-tab-stop')].map(t => t.style.wordSpacing)"
     )
@@ -184,7 +169,7 @@ def test_every_tab_after_it_is_lined_up(viewer, page):
 
 def test_a_footnote_raised_by_its_run_is_numbered_once(viewer, page):
     viewer("docx.html", "raised-runs.docx")
-    wait_for_the_tab_pass(page)
+    wait_until_done(page)
     marks = page.evaluate(
         "() => [...document.querySelectorAll('#container p sup')]"
         ".filter(s => !s.querySelector('sup')).map(s => s.textContent)"
@@ -199,7 +184,7 @@ def test_a_footnote_raised_by_its_run_is_numbered_once(viewer, page):
 def test_the_runs_are_still_lowered_and_raised(viewer, page):
     """Drawn once, but into the sub and sup the library would have kept."""
     viewer("docx.html", "raised-runs.docx")
-    wait_for_the_tab_pass(page)
+    wait_until_done(page)
     assert page.evaluate("() => !!document.querySelector('#container sub .docx-tab-stop')")
     assert page.evaluate("() => document.querySelector('#container sub').textContent") \
         .startswith("3")

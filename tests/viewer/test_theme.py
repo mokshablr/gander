@@ -2,7 +2,7 @@
 Dark mode, on every page, without a reference screenshot.
 
 Structural rather than visual: what matters is that a page asked to be dark is
-dark and still readable. The exact shades are left to the four goldens in
+dark and still readable. The exact shades are left to the goldens in
 test_visual.py.
 
 The pages fall into two families, and the split is a design decision rather
@@ -43,9 +43,9 @@ FIXED_GROUND = [
     ("model.html", "bracket.stl"),
 ]
 
-# Of the themed pages, these three are the ones whose words Gander itself
-# styles. docx.html and xlsx.html render the document's own paper, black on
-# white, inside the themed surround, so their ink is not Gander's to colour.
+# Of the themed pages, these are the ones whose words Gander itself styles.
+# docx.html renders the document's own paper, black on white, inside the themed
+# surround, so its ink is not Gander's to colour.
 PROSE = [
     ("text.html", "plain.txt", "#content"),
     ("md.html", "notes.md", "#content"),

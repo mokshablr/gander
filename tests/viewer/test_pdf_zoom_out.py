@@ -24,9 +24,8 @@ from helpers import (
 PAGE_WIDTH = 980
 # SHRINK_LEAST in pdf.mjs.
 FLOOR = 0.25
-# DRAW_PAGES and KEEP_PAGES in pdf.mjs.
+# DRAW_PAGES in pdf.mjs.
 DRAW_PAGES = 3
-KEEP_PAGES = 5
 
 TOUCH_ACTION = "() => getComputedStyle(document.documentElement).touchAction"
 SHRINK = "() => vwPdfShrink()"
@@ -82,7 +81,6 @@ def pinch(page, x, y, from_apart, to_apart, steps=8):
         }""",
         [x, y, from_apart, to_apart, steps],
     )
-    return page
 
 
 def tap(page, x, y, times=1):
@@ -103,7 +101,6 @@ def tap(page, x, y, times=1):
         }""",
         [x, y, times],
     )
-    return page
 
 
 def shrink(page):
@@ -113,12 +110,10 @@ def shrink(page):
 def shrink_to(page, s, y=None):
     """Lays the pages out at [s] of the fitted width at once, as a pinch that settled there."""
     page.evaluate("([s, y]) => vwPdfShrink(s, y === null ? undefined : y)", [s, y])
-    return page
 
 
 def wait_for_shrink(page, s, timeout=5000):
     page.wait_for_function("(s) => Math.abs(vwPdfShrink() - s) < 0.001", arg=s, timeout=timeout)
-    return page
 
 
 def page_widths(page):
@@ -432,7 +427,6 @@ def test_the_bitmap_held_at_the_floor_is_no_more_than_at_the_fitted_width(viewer
     wait_for_band(page)
     at_floor = walk(page)
 
-    print(f"canvas pixels held, peak over a walk: {at_fit} at the fitted width, {at_floor} at the floor")
     assert at_floor <= at_fit, f"{at_floor} px held at the floor against {at_fit} at the fitted width"
 
 

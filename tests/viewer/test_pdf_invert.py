@@ -6,14 +6,6 @@ what is asserted here is pixels: which colour each thing on the page came out,
 not merely that it got darker. colours.pdf is painted in flat known values for
 exactly that, and the values below are the arithmetic the filter is meant to be
 doing, worked out from the matrix rather than read off a screenshot.
-
-Two of these tests are the ones worth keeping if the rest ever go. Grey has to
-stay grey, because the near-miss implementation of this feature is
-`invert(1) hue-rotate(180deg)` written as CSS, and a hue-rotate matrix that is
-even slightly off leaves body text tinted rather than white -- on a page of
-prose that is most of the pixels. And a hue has to survive, because plain
-inversion flips it: the cheap version of this feature would bring the heading
-below back orange.
 """
 
 import io
@@ -38,8 +30,7 @@ HEADING = "0,119,199"            # a saturated blue
 HEADING_OVER = "56,175,255"      # same hue, 204 degrees; lightness 0.39 -> 0.61
 HEADING_PLAIN_INVERT = "255,136,56"   # what a plain invert would give: orange
 
-VECTOR = "30,150,60"             # a drawn block, not an image, so it turns over
-VECTOR_OVER = "49,169,79"
+VECTOR_OVER = "49,169,79"       # a drawn block of 30,150,60, not an image, so it turns over
 
 PHOTO = "200,30,30"              # an image on page 1: a picture, and stays one
 PHOTO_OVER = "255,153,153"       # what it would become if the clip ever missed it
@@ -79,7 +70,6 @@ def night(viewer, page, on=True, fixture="colours.pdf"):
     viewer("pdf.html", fixture, night="1" if on else "0")
     wait_for_pdf(page)
     wait_for_page(page, 0)
-    return page
 
 
 # ---------------------------------------------------------------------------

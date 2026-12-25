@@ -128,10 +128,6 @@ def released_count(page):
     return page.evaluate(RELEASED)
 
 
-def slot_count(page):
-    return page.evaluate(SLOTS)
-
-
 def canvas_widths(page):
     return page.evaluate(
         "() => [...document.querySelectorAll('#pages .pg canvas')].map(c => c.width)"

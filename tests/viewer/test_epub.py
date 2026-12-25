@@ -1850,7 +1850,7 @@ def test_a_rule_drawn_in_black_takes_the_pages_ink_on_a_dark_phone(viewer, page,
 
 
 # ---------------------------------------------------------------------------
-# The page's own parts: their size, the contents' heading, and the strip at a chapter's foot
+# The page's own parts: their size, and the strip at a chapter's foot
 # ---------------------------------------------------------------------------
 
 OWN_WORDS = [

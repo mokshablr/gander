@@ -1,7 +1,7 @@
 """
 The message channel ViewerActivity opens into pdf.html.
 
-openSearchChannel creates a MessageChannel, keeps port1 and posts port2 into
+PageChannel.open creates a MessageChannel, keeps port1 and posts port2 into
 the page as "vw-search-port". The page takes e.ports[0] and speaks the
 protocol in PortMessage.kt over it. This does the Kotlin half from the test,
 so what the page emits is checked against the same shapes the app parses.
@@ -32,7 +32,7 @@ class Port:
     def send(self, command):
         self.page.evaluate("(c) => window.__vwPort.postMessage(c)", command)
 
-    # The commands PortCommand.kt builds, but for the title bar's two
+    # The commands PortCommand in PortMessage.kt builds, but for the title bar's two
     def query(self, q):
         self.send(f"q{q}")
 

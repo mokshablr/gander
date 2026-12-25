@@ -538,7 +538,7 @@ def test_a_compound_file_built_to_trap_its_reader_is_refused_at_once(viewer, pag
     """
     The compound file's numbers were believed: sectors of any size to 64 KB, as many FAT
     sectors as the header asked for, chains stopped only by counting steps, and a root
-    entry of any length. These four files held the reader for seconds, filled hundreds
+    entry of any length. These files held the reader for seconds, filled hundreds
     of megabytes with a directory read over and over, or ended in a RangeError. Each is
     refused at once, in the reader's own words, timed in the page as well because the
     directory's cost is in memory and hardly shows on the clock of a whole page load.

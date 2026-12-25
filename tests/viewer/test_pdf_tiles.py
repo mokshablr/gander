@@ -23,7 +23,6 @@ from helpers import (
     visible_rect, wait_for_pdf, wait_for_tile,
 )
 
-# Chromium clamps page scale to the page's maximum, which is 3 for this layout.
 ZOOMED = 4
 
 

@@ -68,7 +68,6 @@ def test_a_to_do_item_has_its_checkbox_where_the_bullet_would_be(viewer, page, m
     "Reading notes",
 ])
 def test_prose_sets_direction_without_turning_code(viewer, page, made, port, heading):
-    direction = "rtl"
     text = f'''```js
 const count = 1;
 ```
@@ -87,7 +86,7 @@ const count = 1;
     viewer("md.html", made("direction.md", text))
     wait_for_render(page)
     assert page.locator("#content h1, #content p, #content li").evaluate_all(
-        "(els, direction) => els.every(el => getComputedStyle(el).direction === direction)", direction
+        "els => els.every(el => getComputedStyle(el).direction === 'rtl')"
     )
     assert page.locator("#content pre, #content code").evaluate_all(
         "els => els.every(el => getComputedStyle(el).direction === 'ltr')"

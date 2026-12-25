@@ -9,7 +9,7 @@ document with no outline or headings to show.
 
 import pytest
 
-from helpers import wait_for_pdf
+from helpers import wait_for_pdf, wait_until_done
 
 
 def _pdf(target, pages, outline):
@@ -193,8 +193,6 @@ def _word(target, body):
 
 
 def open_word(viewer, page, path):
-    from helpers import wait_until_done
-
     viewer("docx.html", path)
     wait_until_done(page, timeout=25000)
 

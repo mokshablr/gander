@@ -1,9 +1,5 @@
 """
 pdf.html rendering: the pages, the text layer, and the ways a document fails.
-
-This is the file that carries the open bugs. Every test here would have to be
-run by hand on a phone otherwise, which is what CONTRIBUTING asked for before
-this existed.
 """
 
 import pytest
@@ -50,7 +46,6 @@ def _first_span(page):
           const box = s.getBoundingClientRect();
           const pageBox = s.closest('.pg').getBoundingClientRect();
           return {
-            text: s.textContent,
             fontSize: cs.fontSize,
             transform: cs.transform,
             fontFamily: cs.fontFamily,
@@ -210,23 +205,13 @@ def test_the_wasm_decoders_are_actually_fetched_and_found(viewer, page, server):
 
 
 # ---------------------------------------------------------------------------
-# Every page is laid out at one width, which is correct and is not issue #20
+# Every page is laid out at one width
 # ---------------------------------------------------------------------------
 
 def test_pages_of_different_paper_sizes_render_to_one_width(viewer, page):
     """
-    This was written expecting the fix for issue #20 to turn it red. It did not,
-    and that is the interesting part.
-
-    A3 and A4 laying out to the same CSS width was thought to be the blur,
-    because an A3 page then carries half the document-space resolution. On
-    screen it makes no difference: both boxes are the same width, so both are
-    shown across the same device pixels and are equally sharp. Page size never
-    entered it. The blur was that a page is rasterised once, which
-    test_pdf_tiles.py now covers.
-
-    So this stays as it is, proving the layout it always proved, with the wrong
-    reason taken off it.
+    An A3 page and an A4 one are laid out at one CSS width. That is not what blurred issue
+    #20: both boxes fill the same device pixels, so both are equally sharp.
     """
     viewer("pdf.html", "mixed-width.pdf")
     wait_for_pdf(page, pages=2)

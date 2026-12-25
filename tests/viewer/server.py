@@ -7,7 +7,7 @@ through WebViewAssetLoader. This does the same two things over HTTP so the
 shipped pages run unmodified: same paths, same query parameters, same range
 semantics.
 
-The range behaviour mirrors ViewerActivity.docResponse and DocRange.kt. The
+The range behaviour mirrors DocumentServer.docResponse and DocRange.kt. The
 one deliberate difference is that whether ranges are offered is set per test
 rather than derived from the file size: the 16 MiB threshold itself is pinned
 in DocRangeTest, and forcing a small fixture down the ranged path is the only
@@ -21,7 +21,7 @@ import time
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, unquote
+from urllib.parse import parse_qs, quote, unquote
 
 REPO = Path(__file__).resolve().parents[2]
 VIEWER = REPO / "app/src/main/assets/viewer"
@@ -53,7 +53,7 @@ CONTENT_TYPES = {
 
 
 def parse_range(header, total):
-    """ViewerActivity.parseRange, to the letter. None means serve it whole."""
+    """DocRange.kt's parseRange, to the letter. None means serve it whole."""
     if total <= 0:
         return None
     if "bytes=" not in header:
@@ -327,7 +327,6 @@ class ViewerServer:
         and it is not 0. Pass length=None for a file whose provider would not say, as one
         read out of a zip through a pipe will not.
         """
-        from urllib.parse import quote
         if ext is None and self.state.path is not None:
             ext = self.state.path.suffix.lstrip(".")
         if name is None and self.state.path is not None:

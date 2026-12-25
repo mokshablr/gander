@@ -5,8 +5,7 @@ see.
 What a golden is for here is what a page looks like: grounds, spacing, the
 size and position of the things on it. A screenshot cannot see the text layer,
 which is transparent by design, so that contract is asserted structurally in
-test_pdf_render.py instead. The two layers were checked against each other by
-breaking each contract in turn and confirming the other tier stayed green.
+test_pdf_render.py instead.
 
 Three images, not thirty: these are reviewed in pull requests and regenerated
 by hand, and a set that changes every time the CSS moves stops being read.

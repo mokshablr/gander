@@ -11,7 +11,7 @@ import pytest
 
 from helpers import wait_for_pdf
 
-# Every viewer whose markup opens with the card.
+# Viewers whose markup opens with the card.
 OPENING = [
     ("pdf.html", "six-pages.pdf"),
     ("docx.html", "report.docx"),
@@ -211,11 +211,10 @@ def test_a_document_that_takes_a_while_to_read_shows_the_card_while_it_is_read(
     assert page.evaluate("() => window.cardWhileReading") is True
 
 
-@pytest.mark.parametrize("html, fixture", OPENING[1:])
+# Not the model, which is streamed rather than fetched whole: test_model.py times its card
+@pytest.mark.parametrize("html, fixture", [p for p in OPENING[1:] if p[0] != "model.html"])
 def test_a_small_document_is_still_read_inside_the_hold(viewer, page, html, fixture):
     """And one that reads in a moment still never shows it."""
-    if html == "model.html":
-        pytest.skip("the model is streamed rather than fetched whole; test_model.py times its card")
     watch_the_read(page)
     viewer(html, fixture)
     page.wait_for_function("() => 'cardWhileReading' in window", timeout=20000)

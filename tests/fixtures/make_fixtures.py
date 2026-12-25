@@ -24,10 +24,8 @@ import hashlib
 import heapq
 import hmac
 import io
-import os
 import random
 import re
-import shutil
 import struct
 import sys
 import wave
@@ -180,9 +178,7 @@ def pdfs() -> None:
     written(OUT / "cjk.pdf")
 
     # mixed-width.pdf: one A4 page then one A3, to pin that both lay out to the
-    # same CSS width. That normalisation was once thought to be issue #20; it is
-    # not, because a page shown at one width is equally sharp whatever its paper
-    # size. The blur was the single rasterisation, and dense-map.pdf tests it.
+    # same CSS width.
     c = new(OUT / "mixed-width.pdf", pagesize=A4)
     c.setFont("Helvetica", 24)
     c.drawString(72, 700, "A4 page")
@@ -912,8 +908,6 @@ def word_measured_fit() -> None:
     page break starts a page of 27 lines at exactly 24pt, and the next paragraph opens with a
     page break, as LibreOffice writes one, which must not leave a page of its own.
     """
-    import random
-
     from docx.enum.text import WD_BREAK, WD_LINE_SPACING, WD_TAB_ALIGNMENT, WD_TAB_LEADER
     from docx.shared import Inches, Pt
 
@@ -1623,7 +1617,6 @@ def sheet_layout() -> None:
     tabled.add_table(listed)
 
     # A picture at B2, 80 by 40 px, and a chart at E2, which Gander marks rather than draws
-    import io
     from openpyxl.chart import BarChart, Reference
     from openpyxl.drawing.image import Image as SheetImage
     from PIL import Image
@@ -1701,7 +1694,6 @@ def xlsx() -> None:
 
 def pptx() -> None:
     from pptx import Presentation
-    from pptx.util import Inches
 
     prs = Presentation()
     titles = ["Willowmere Kickoff", "What we found", "What happens next"]
@@ -2556,8 +2548,7 @@ def undrawn() -> None:
     """
     Pictures and a chart that PPTXjs puts on the slide and that never draw, though nothing
     throws: a TIFF, which no browser draws, beside a PNG that does and a PNG cut short, and a
-    radar chart, a type PPTXjs does not draw. pptx.js marks each where it is (#48). The
-    picture was a Windows metafile until Gander drew those (#100, metafiles.pptx).
+    radar chart, a type PPTXjs does not draw. pptx.js marks each where it is (#48).
     """
     from PIL import Image
     from pptx import Presentation
@@ -3102,18 +3093,10 @@ Text after the injected markup, so the sanitiser can be seen to have kept it.
 # Images pdf.js decodes in WebAssembly
 # ---------------------------------------------------------------------------
 
-# Issue #24. Since pdf.js 4 three image encodings are decoded by wasm modules
-# the worker fetches on demand rather than by JavaScript in the bundle, and the
-# only way to say where those modules are is the wasmUrl option. Gander shipped
-# neither the binaries nor the option until 1.17, so every image in these three
-# encodings was dropped: the worker warns to a console nobody reads, returns
-# nothing, and the page renders with a hole where the picture goes. No error, no
-# placeholder, nothing that looks like a failure rather than a layout.
-#
-# One module, jbig2.wasm, serves both JBIG2 and CCITT fax. CCITT is the ordinary
-# compression for a scanned black and white page and by far the commoner of the
-# two, and it had been broken the whole time without anyone reporting it, which
-# is the argument for testing all three rather than the one that was reported.
+# Issue #24. Three image encodings are decoded by wasm modules the worker fetches
+# on demand from wasmUrl. A missing module drops the image with no visible error:
+# the page renders with a hole where the picture goes. One module, jbig2.wasm,
+# serves both JBIG2 and CCITT fax, so all three encodings have a fixture.
 #
 # Written by hand rather than through ReportLab because the point of each file
 # is its /Filter, and a library that re-encodes to something it prefers would
@@ -3320,16 +3303,8 @@ def wasm_decoded_images() -> None:
 # Images and audio
 # ---------------------------------------------------------------------------
 
-# The six EXIF orientations Thumbs.exifRotation maps to a rotation, plus the
-# two flips it folds into 90 and 270.
-EXIF_ORIENTATIONS = {
-    1: 0,    # normal
-    3: 180,  # rotate 180
-    6: 90,   # rotate 90
-    8: 270,  # rotate 270
-    5: 90,   # transpose
-    7: 270,  # transverse
-}
+# Every EXIF orientation but 2 and 4, the plain flips. Thumbs.exifRotation turns all of these but 1.
+EXIF_ORIENTATIONS = (1, 3, 5, 6, 7, 8)
 
 
 def images() -> None:
@@ -3343,7 +3318,7 @@ def images() -> None:
         d.rectangle([4, 4, 34, 24], fill=(178, 45, 24))
         return img
 
-    for orientation in sorted(EXIF_ORIENTATIONS):
+    for orientation in EXIF_ORIENTATIONS:
         path = OUT / f"exif-{orientation}.jpg"
         exif = Image.Exif()
         exif[0x0112] = orientation
@@ -3893,9 +3868,6 @@ def zips() -> None:
         members = [Member(n.encode(encoding), text) for n in names]
         (OUT / fixture).write_bytes(zip_bytes(members))
         written(OUT / fixture)
-
-
-# ---------------------------------------------------------------------------
 
 
 # ---------------------------------------------------------------------------

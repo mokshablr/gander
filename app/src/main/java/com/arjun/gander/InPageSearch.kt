@@ -122,11 +122,9 @@ internal class InPageSearch(
         // WebView's find does not look.
         val wordless = kind == FileKind.MODEL || kind == FileKind.DRAWING || kind == FileKind.PDF_SIMPLE ||
             kind == FileKind.IMAGE_WEB
-        if (web == null || (kind == FileKind.PDF && !PageChannel.supported()) || blocked || wordless) {
-            // No WebView at all, or one too old to carry a message channel, which is close to
-            // unreachable since channels came long before the Chromium 125 pdf.html needs. Or a
-            // PDF, Word or Markdown file under the card saying the WebView is too old, which has
-            // no document on it to search.
+        if (web == null || blocked || wordless) {
+            // No WebView at all, or a PDF, Word or Markdown file under the card saying the WebView
+            // is too old, which has no document on it to search.
             searchItem.isVisible = false
             return
         }

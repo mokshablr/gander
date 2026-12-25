@@ -8,7 +8,6 @@ import androidx.core.net.toUri
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebMessagePortCompat
 import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
 
 /**
  * Gander's end of the one message channel into the page on show.
@@ -30,16 +29,16 @@ internal class PageChannel {
     val isOpen: Boolean get() = port != null
 
     /**
-     * Hands the page its end of a new channel, and answers whether it did: not where the
-     * WebView can't, nor when one is already open. Each message the page sends is handed to
+     * Hands the page its end of a new channel, and answers whether it did: not when one is
+     * already open. Each message the page sends is handed to
      * [heard] parsed, or as null when it is not one the renderer sends.
      *
      * Posted on page finished rather than at load, because the listener that takes it
      * lives in the page and is not there until the page has run.
      */
-    @SuppressLint("RequiresFeature") // Checked by supported() on the first line, which lint can't follow
+    @SuppressLint("RequiresFeature") // Every phone Gander runs on has message channels: they came with Android 6
     fun open(web: WebView, heard: (PortMessage?) -> Unit): Boolean {
-        if (!supported() || port != null) return false
+        if (port != null) return false
         val ends = WebViewCompat.createWebMessageChannel(web)
         val mine = ends[0]
         mine.setWebMessageCallback(
@@ -57,31 +56,24 @@ internal class PageChannel {
     }
 
     /** Sends [command] down the channel, once the page has one. */
-    @SuppressLint("RequiresFeature") // A channel exists only where supported() found the feature
+    @SuppressLint("RequiresFeature") // As in open()
     fun tell(command: String) {
         port?.postMessage(WebMessageCompat(command))
     }
 
-    @SuppressLint("RequiresFeature") // A channel exists only where supported() found the feature
+    @SuppressLint("RequiresFeature") // As in open()
     fun close() {
         runCatching { port?.close() }
         port = null
     }
 
     companion object {
-        fun supported(): Boolean =
-            WebViewFeature.isFeatureSupported(WebViewFeature.CREATE_WEB_MESSAGE_CHANNEL) &&
-                WebViewFeature.isFeatureSupported(WebViewFeature.POST_WEB_MESSAGE) &&
-                WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_PORT_SET_MESSAGE_CALLBACK) &&
-                WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_PORT_POST_MESSAGE) &&
-                WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_PORT_CLOSE)
-
         /**
          * Whether the page for [kind] is handed the channel: a page that searches itself, and a
          * paged or night-mode document whatever searches it, since its page counter and night
          * mode go over the channel too, as does where in any other document the reader is.
          */
         fun handedTo(kind: FileKind, searchesItself: Boolean): Boolean =
-            searchesItself || ((kind.paged || kind.turnsOver || kind.keepsSpot) && supported())
+            searchesItself || kind.paged || kind.turnsOver || kind.keepsSpot
     }
 }

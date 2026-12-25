@@ -355,10 +355,8 @@ open class ViewerActivity : AppCompatActivity() {
             if (pdfRouteHere() == PdfRoute.SIMPLE) {
                 return whetherWhole(uri) { whole -> show(if (whole) FileKind.PDF_SIMPLE else detected) }
             }
-            // The card's button for it is offered on the same terms, and needs the channel to ask over
-            if (PageChannel.supported() &&
-                pdfCardOffersSimple(engineHere(), webViewProviderIsLocked(), Build.VERSION.SDK_INT)
-            ) {
+            // The card's button for it is offered on the same terms
+            if (pdfCardOffersSimple(engineHere(), webViewProviderIsLocked(), Build.VERSION.SDK_INT)) {
                 return whetherWhole(uri) { whole ->
                     cardOffersSimple = whole
                     show(detected)
@@ -1001,8 +999,7 @@ open class ViewerActivity : AppCompatActivity() {
             return
         }
         webView = web
-        pageSearches = PageChannel.supported() &&
-            searchesInPage(kind, webViewChromiumMajor(web.settings.userAgentString))
+        pageSearches = searchesInPage(kind, webViewChromiumMajor(web.settings.userAgentString))
 
         with(web.settings) {
             javaScriptEnabled = true

@@ -47,15 +47,9 @@ OUT = pathlib.Path(__file__).parent / "out"
 FRAMES_PER_STRIP = 8
 
 
-def _chrome(src: pathlib.Path, out: pathlib.Path, w: int, h: int,
-            alpha: bool = False) -> None:
+def _chrome(src: pathlib.Path, out: pathlib.Path, w: int, h: int) -> None:
     args = [CHROME, "--headless", "--disable-gpu", "--hide-scrollbars",
             "--force-device-scale-factor=1", "--virtual-time-budget=30000"]
-    if alpha:
-        # Without this Chrome composites onto opaque white and the punched hole comes back
-        # as a white rectangle rather than as transparency, which looks like a rendering bug
-        # rather than like the feature it is.
-        args.append("--default-background-color=00000000")
     args += [f"--window-size={w},{h}", f"--screenshot={out}", f"file://{src}"]
     subprocess.run(args, check=True, capture_output=True)
 
@@ -95,7 +89,7 @@ def verify_font(work: pathlib.Path) -> None:
 
 def render_times(tl: Timeline, times: list[float], names: list[str],
                  work: pathlib.Path, outdir: pathlib.Path,
-                 clear: bool = True, alpha: bool = False) -> list[pathlib.Path]:
+                 clear: bool = True) -> list[pathlib.Path]:
     """Render an arbitrary list of times, in strips, and slice them.
 
     The output directory is emptied first. Frame names carry their timestamp, so after a
@@ -110,13 +104,13 @@ def render_times(tl: Timeline, times: list[float], names: list[str],
         chunk = times[chunk_start:chunk_start + FRAMES_PER_STRIP]
         strip_w = S.W * len(chunk)
         html = S.head() + "".join(
-            frame_div(tl, t, left=i * S.W, placeholder=not alpha)
+            frame_div(tl, t, left=i * S.W)
             for i, t in enumerate(chunk)
         ) + "</body></html>"
         src = work / f"strip-{chunk_start}.html"
         png = work / f"strip-{chunk_start}.png"
         src.write_text(html)
-        _chrome(src, png, strip_w, S.H, alpha=alpha)
+        _chrome(src, png, strip_w, S.H)
         for i, _t in enumerate(chunk):
             dst = outdir / f"{names[chunk_start + i]}.png"
             subprocess.run(
@@ -239,9 +233,6 @@ def main() -> int:
     ap.add_argument("--lift", action="store_true", help="only the 12-second clip")
     ap.add_argument("--video", action="store_true",
                     help="encode the 30 s master and the 12.25 s lift as MP4")
-    ap.add_argument("--alpha", action="store_true",
-                    help="render plates with the footage rectangle punched transparent, "
-                         "for compositing real takes underneath")
     ap.add_argument("--carousel", action="store_true",
                     help="also write every still at Play's carousel width, for the "
                          "legibility check that store-art/README.md does at 240px")
@@ -268,9 +259,8 @@ def main() -> int:
         if args.at:
             times = args.at
             names = [f"t{t:07.3f}".replace(".", "_") for t in times]
-            print(f"rendering {len(times)} frame(s)"
-                  + (" with the footage rect punched transparent" if args.alpha else ""))
-            render_times(tl, times, names, work, OUT / "at", alpha=args.alpha)
+            print(f"rendering {len(times)} frame(s)")
+            render_times(tl, times, names, work, OUT / "at")
             return 0
 
         if args.video:

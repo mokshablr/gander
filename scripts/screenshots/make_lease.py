@@ -314,6 +314,5 @@ if __name__ == "__main__":
     build_docx(tmp)
     pdf = to_pdf(tmp)
     final = OUT / "Tenancy Agreement - 14 Alder Court.pdf"
-    if pdf != final:
-        pdf.replace(final)
+    pdf.replace(final)
     print("wrote", final, final.stat().st_size // 1024, "KB")

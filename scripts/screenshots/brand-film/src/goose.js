@@ -52,7 +52,6 @@
     const eye = F.el("ellipse", { cx: -5.75, cy: -11.2, rx: 1.12, ry: 1.12, fill: C.cream }, hs);
     // The scowl is a lid of head colour that comes down across the top of the eye at a slant.
     const brow = F.el("path", { d: "M-8.2,-13.6 L-3.6,-12.2 L-3.6,-14.6 L-8.2,-15 Z", fill: o.fill || C.goose }, hs);
-    const extras = F.g(hs); // hats and the like, in icon units, head-relative
 
     const cubic = (p0, p1, p2, p3, s) => {
       const m = 1 - s;
@@ -63,7 +62,7 @@
     };
 
     const api = {
-      root, extras, u,
+      root,
       pose(p) {
         p = Object.assign({}, REST, p);
         // flip runs 0..1 and the head turns: the profile narrows to nothing at the halfway

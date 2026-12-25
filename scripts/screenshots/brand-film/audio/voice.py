@@ -94,8 +94,6 @@ def main():
     # not help, because phonemizer resolves the path before handing it over, so the 19 MB of
     # data is copied, once, to a real directory with a short name.
     short = pathlib.Path(tempfile.gettempdir()) / "gander-espeak-data"
-    if short.is_symlink():
-        short.unlink()
     if not (short / "phontab").exists():
         import shutil
         shutil.copytree(espeakng_loader.get_data_path(), short, dirs_exist_ok=True)

@@ -213,7 +213,6 @@
         fill: o.fill || "#000",
         "text-anchor": o.anchor || "start",
         "letter-spacing": o.ls != null ? o.ls : null,
-        "dominant-baseline": o.baseline || null,
       },
       parent
     );

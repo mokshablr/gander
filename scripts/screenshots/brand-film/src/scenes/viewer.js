@@ -55,7 +55,6 @@
         return phone.title.textContent;
       };
       const files = SLOTS.map(([k, at, , name]) => ({ k, at, c: F.content[k](phone.content), title: fit(name, 206) }));
-      set.setTitle = (s) => { if (phone.title.textContent !== s) phone.title.textContent = s; };
       // An act opens a file of its own by adding it here, with the blob it wants behind it.
       set.addFile = (k, at, c, name, fill, seed) => {
         files.push({ k, at, c, title: fit(name, 206) });
@@ -124,7 +123,7 @@
           f.c.root.setAttribute("transform", `translate(${(1 - k) * 402 - kn * 402} 0)`);
           f.c.update(t - f.at);
         });
-        set.setTitle(files[i].title);
+        if (phone.title.textContent !== files[i].title) phone.title.textContent = files[i].title;
 
         {
           const a = shapes[Math.max(0, i - 1)], b = shapes[i], k = i === 0 ? 1 : E.io(F.prog(t, files[i].at - 0.1, files[i].at + 0.55));

@@ -17,7 +17,6 @@ Rendered by `render.py`. Run this file directly for a one-frame dump to stdout.
 
 from __future__ import annotations
 
-import inspect
 import pathlib
 
 import style as S
@@ -122,7 +121,7 @@ def chip(label: str, colour: str, x: int, y: int, size: int, p: float = 1.0,
             f'transform:{r}translateY({_px((1.0 - p) * RISE_PX)}px)">{label}</div>')
 
 
-def card(x: int, cy: int, w: int, src: str | None, rot: float, bright: float,
+def card(x: int, cy: int, w: int, src: str, rot: float, bright: float,
          p: float = 1.0, z: int = 2) -> str:
     """A document card: a window onto a page, not a whole page shrunk into a thumbnail.
 
@@ -130,16 +129,11 @@ def card(x: int, cy: int, w: int, src: str | None, rot: float, bright: float,
     documents or as grey noise. A whole 1080 px page inside a 315 px card puts 14 px body
     text at 4 px, under the resolution floor, where it smears however it is rendered. The
     image is therefore set 1.75x the card's width, showing a window onto the document.
-
-    `src` of None draws blank paper. Nothing uses it today: the rank-two cards it was added
-    for were cut, for the reasons recorded above A2_CHIP. It is kept because a beat added
-    later may want paper without a document on it, and because inventing it again would be
-    the moment someone reaches for a PDF crop to sit behind a VID chip instead.
     """
     h = round(w * 1.5)
     top = cy - h // 2
     inner = (f'<img src="{PAGES}/{src}" style="position:absolute;left:0;top:0;'
-             f'width:{w * 1.75:.0f}px;display:block">') if src else ""
+             f'width:{w * 1.75:.0f}px;display:block">')
     return (f'<div style="position:absolute;left:{x}px;top:{top}px;width:{w}px;'
             f'height:{h}px;z-index:{z};overflow:hidden;border-radius:8px;'
             f'background:{S.PAPER};box-shadow:{S.SHADOW_CARD};'
@@ -375,12 +369,12 @@ def _a1_cards(p: float) -> list[str]:
     return out
 
 
-def _beat_A1(tl: Timeline, t: float) -> tuple[str, list]:
+def _beat_A1(tl: Timeline, t: float, placeholder: bool = True) -> tuple[str, list]:
     p = tl.p(t, "A1.drift")
     return _a1_type() + "".join(_a1_cards(p)), []
 
 
-def _beat_A2(tl: Timeline, t: float) -> tuple[str, list]:
+def _beat_A2(tl: Timeline, t: float, placeholder: bool = True) -> tuple[str, list]:
     # p=1.0, not a restated end position. See a1_card_x.
     parts = _a1_cards(1.0)
     # A1's type is not drawn here. The frame-level cross-dissolve in frame_div handles the
@@ -408,7 +402,7 @@ def _beat_A3(tl: Timeline, t: float, placeholder: bool = True) -> tuple[str, lis
             [("a3_open", dev_x(tl, t), DEV_Y, DEV_W, DEV_H, "")])
 
 
-def _beat_B1(tl: Timeline, t: float) -> tuple[str, list]:
+def _beat_B1(tl: Timeline, t: float, placeholder: bool = True) -> tuple[str, list]:
     """The instruction, alone on the ground, and the one centred block in the film.
 
     Centred, unlike every other beat, because it is a title card: the lockup and one line on
@@ -450,7 +444,7 @@ def _beat_B3(tl: Timeline, t: float, placeholder: bool = True) -> tuple[str, lis
                              "".join(over))]
 
 
-def _beat_B4(tl: Timeline, t: float) -> tuple[str, list]:
+def _beat_B4(tl: Timeline, t: float, placeholder: bool = True) -> tuple[str, list]:
     p_travel = tl.p(t, "B4.frag_travel")
     x = round(160 + (744 - 160) * p_travel)
     y = round(520 + (392 - 520) * p_travel)
@@ -463,7 +457,7 @@ def _beat_B4(tl: Timeline, t: float) -> tuple[str, list]:
     return "".join(parts), []
 
 
-def _beat_C1(tl: Timeline, t: float) -> tuple[str, list]:
+def _beat_C1(tl: Timeline, t: float, placeholder: bool = True) -> tuple[str, list]:
     hero_y = 220   # 40 px higher than B4: this beat stacks chips and a line under the kicker
     kick_y = hero_y + S.HERO_STACK * 2 + S.HERO_TO_KICKER
     kr = S.ROLES["kicker"]
@@ -487,7 +481,7 @@ def _beat_C2(tl: Timeline, t: float, placeholder: bool = True) -> tuple[str, lis
     return "".join(parts), [("c2_night", dev_x(tl, t), DEV_Y, DEV_W, DEV_H, "")]
 
 
-def _beat_C3(tl: Timeline, t: float) -> tuple[str, list]:
+def _beat_C3(tl: Timeline, t: float, placeholder: bool = True) -> tuple[str, list]:
     # Type left, fragment right, as in B4 and C1: the first line is 1116 px and fits beside
     # the fragment only from the left margin.
     parts = [text("lead", T.C3_LINE1, COL_X, 400, tl.p(t, "C3.line1")),
@@ -496,7 +490,7 @@ def _beat_C3(tl: Timeline, t: float) -> tuple[str, list]:
     return "".join(parts), []
 
 
-def _beat_C4(tl: Timeline, t: float) -> tuple[str, list]:
+def _beat_C4(tl: Timeline, t: float, placeholder: bool = True) -> tuple[str, list]:
     y = 340
     line_h = S.HERO_STACK
     parts = [lockup(COL_X, y - 200, 300, tl.p(t, "C4.lockup"))]
@@ -533,16 +527,7 @@ def frame(tl: Timeline, t: float, placeholder: bool = True) -> tuple[str, list]:
     film that sits above a recorded take, and `compose.py` renders it as its own transparent
     plate and lays it over the footage.
     """
-    beat = tl.beat_at(t)
-    builder = _BUILDERS[beat.tag]
-    # Dispatch on the signature rather than by catching TypeError: a bare except here
-    # swallows a real TypeError raised inside the builder and retries it, which turns a
-    # one-line bug into a confusing double traceback.
-    if "placeholder" in inspect.signature(builder).parameters:
-        body, manifest = builder(tl, t, placeholder)   # type: ignore[call-arg]
-    else:
-        body, manifest = builder(tl, t)                # type: ignore[call-arg]
-    return body, manifest
+    return _BUILDERS[tl.beat_at(t).tag](tl, t, placeholder)
 
 
 def _plate(body: str, opacity: float = 1.0) -> str:

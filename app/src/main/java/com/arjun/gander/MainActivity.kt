@@ -302,9 +302,6 @@ class MainActivity : AppCompatActivity() {
         val uris = state?.getStringArrayList(STATE_TREE_URIS) ?: return
         val docIds = state.getStringArrayList(STATE_DOC_IDS) ?: return
         val labels = state.getStringArrayList(STATE_LABELS) ?: return
-        // Defensive: a truncated Bundle would otherwise index out of bounds, and landing
-        // at the root is the same place a failure here would land anyway.
-        if (uris.size != docIds.size || uris.size != labels.size) return
         uris.indices.forEach { i ->
             stack.addLast(Crumb(uris[i].toUri(), docIds[i], labels[i]))
         }

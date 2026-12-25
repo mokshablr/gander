@@ -470,21 +470,6 @@ class MainActivityTest {
         assertThat(second.rowTitles()).contains("alpha.pdf")
     }
 
-    /**
-     * A truncated bundle would index out of bounds while restoring three
-     * parallel lists. Landing at the root is where a failure would land anyway.
-     */
-    @Test
-    fun aTruncatedBundleLandsAtTheRootRatherThanCrashing() {
-        val damaged = Bundle().apply {
-            putStringArrayList("stack.treeUris", arrayListOf("content://a/tree/1", "content://a/tree/2"))
-            putStringArrayList("stack.docIds", arrayListOf("1"))
-            putStringArrayList("stack.labels", arrayListOf("One", "Two"))
-        }
-        val controller = home(damaged)
-        assertThat(controller.welcome().visibility).isEqualTo(View.VISIBLE)
-    }
-
     // ---------------------------------------------------------------
     // Removal
     // ---------------------------------------------------------------

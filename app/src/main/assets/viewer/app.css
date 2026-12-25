@@ -36,10 +36,6 @@
    * rather than one nobody can read. Written as calc() against the dp the card would
    * otherwise use, so the relationship stays legible instead of arriving as
    * pre-multiplied constants that look picked out of the air.
-   *
-   * A WebView without custom properties drops each calc() and keeps the plain px beside
-   * it, which is the small card, not a broken one. That is Chromium below 49, and
-   * minSdk 26 shipped with 58.
    */
   --vw-zoom: 1;
 }
@@ -76,15 +72,7 @@ body { padding-bottom: var(--vw-foot-room, 0px); }
  * content height, so a page overriding body is enough and no viewer has to
  * remember to restate html.
  */
-body {
-  /* Plain value first, token second. pdf.html notes that a WebView without custom
-     properties "gets app.css back": that is only true while app.css itself still says
-     something such an engine can read, so every token here is preceded by the literal
-     it resolves to in the light theme. An engine that understands var() takes the
-     second declaration; one that does not drops it and keeps the first. */
-  background: #ECE8DF;
-  background: var(--vw-ground);
-}
+body { background: var(--vw-ground); }
 
 /*
  * The card: the line a reader looks at while a document is being built, and afterwards
@@ -115,30 +103,21 @@ body {
   /* The gutter on the insets and the centring on the margins, deliberately. Stated as
      margins instead, a card narrow enough for its max-width to bind would be
      over-constrained and would sit against the left edge rather than in the middle. */
-  left: 14px;
   left: calc(14px * var(--vw-zoom));
-  right: 14px;
   right: calc(14px * var(--vw-zoom));
   margin: 0 auto;
   box-sizing: border-box;
-  max-width: 420px;
   max-width: calc(420px * var(--vw-zoom));
   /* A guard rather than a layout. Centring cuts a card taller than the screen off at
      both ends at once, and a fixed box is not something the page can be scrolled to. */
   max-height: 100vh;
   overflow-y: auto;
-  padding: 14px 18px;
   padding: calc(14px * var(--vw-zoom)) calc(18px * var(--vw-zoom));
-  border-radius: 10px;
   border-radius: calc(10px * var(--vw-zoom));
-  background: #ffffff;
   background: var(--vw-card);
-  color: #1E1B15;
   color: var(--vw-ink);
-  font-size: 15px;
   font-size: calc(15px * var(--vw-zoom));
   text-align: center;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
   box-shadow: 0 1px 4px var(--vw-shadow);
 }
 
@@ -182,15 +161,12 @@ body {
  */
 .vw-error {
   text-align: left;
-  border-left: 4px solid #8c1d18;
   border-left: calc(4px * var(--vw-zoom)) solid var(--vw-error-ink);
 }
 
 .vw-error .vw-error-title {
-  color: #8c1d18;
   color: var(--vw-error-ink);
   font-weight: 600;
-  margin-bottom: 6px;
   margin-bottom: calc(6px * var(--vw-zoom));
 }
 
@@ -198,26 +174,19 @@ body {
 .vw-error .vw-elsewhere-btn {
   display: block;
   width: 100%;
-  margin-top: 14px;
   margin-top: calc(14px * var(--vw-zoom));
   box-sizing: border-box;
-  min-height: 48px;
   min-height: calc(48px * var(--vw-zoom));
-  padding: 0 16px;
   padding: 0 calc(16px * var(--vw-zoom));
   border: 0;
-  border-radius: 6px;
   border-radius: calc(6px * var(--vw-zoom));
   font: inherit;
   font-weight: 500;
-  background: #af2d18;
   background: var(--vw-accent);
-  color: #ffffff;
   color: var(--vw-accent-ink);
 }
 
 .vw-error .vw-error-detail {
-  font-size: 13px;
   font-size: calc(13px * var(--vw-zoom));
   opacity: 0.85;
   word-break: break-word;
@@ -237,7 +206,6 @@ body {
 .vw-ask-alert {
   display: block;
   font-size: calc(13px * var(--vw-zoom));
-  color: #8c1d18;
   color: var(--vw-error-ink);
   margin-bottom: calc(10px * var(--vw-zoom));
 }
@@ -268,9 +236,7 @@ body {
   border: 0;
   border-radius: calc(6px * var(--vw-zoom));
   /* The brand accent, like every other primary action in the app. */
-  background: #AF2D18;
   background: var(--vw-accent);
-  color: #fff;
   color: var(--vw-accent-ink);
 }
 

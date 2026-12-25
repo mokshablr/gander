@@ -50,7 +50,6 @@ body { font-family: sans-serif; }
 /* The ink a chapter inherits where the book names none of its own */
 #book {
   display: block;
-  color: #1E1B15;
   color: var(--epub-ink);
 }
 
@@ -77,10 +76,8 @@ body { font-family: sans-serif; }
   border: 0;
   background: none;
   font: inherit;
-  font-size: 15px;
   font-size: calc(15px * var(--epub-own, 1));
   font-weight: 500;
-  color: #af2d18;
   color: var(--vw-accent);
 }
 
@@ -99,7 +96,6 @@ body { font-family: sans-serif; }
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 13px;
   font-size: calc(13px * var(--epub-own, 1));
   color: var(--epub-quiet);
 }

@@ -48,7 +48,6 @@
      page's px are the zoom's in here, so the bar's height is divided by it. */
   .vw-head {
     position: sticky;
-    top: 0;
     top: calc((var(--vw-top, 0px) - var(--vw-bar-gone, 0px)) / var(--vw-z));
     z-index: 3;
     display: flex;
@@ -188,7 +187,6 @@
     flex: 0 0 auto;
     position: relative;
     min-width: 48px;
-    min-height: 48px;
     min-height: calc(48px * var(--vw-type));
     max-width: 60vw;
     overflow: hidden;

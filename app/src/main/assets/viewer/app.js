@@ -433,22 +433,13 @@ vwPlaceTop();
  */
 function vwBarSaid(msg) {
   var verb = msg.charAt(0);
-  if (verb === "t") {
-    vwTopDp = Number(msg.slice(1)) || 0;
-    vwPlaceTop();
-    return true;
-  }
-  if (verb === "b") {
-    vwBarGoneDp = Number(msg.slice(1)) || 0;
-    vwPlaceTop();
-    return true;
-  }
-  if (verb === "f") {
-    vwFootDp = Number(msg.slice(1)) || 0;
-    vwPlaceTop();
-    return true;
-  }
-  return false;
+  var dp = Number(msg.slice(1)) || 0;
+  if (verb === "t") vwTopDp = dp;
+  else if (verb === "b") vwBarGoneDp = dp;
+  else if (verb === "f") vwFootDp = dp;
+  else return false;
+  vwPlaceTop();
+  return true;
 }
 
 /*

@@ -750,15 +750,10 @@ function vwDrawWheel(e) {
   });
   // The phone's theme changed with the drawing open: the ground, the ink and every colour
   // measured against them are read again
-  if (window.matchMedia) {
-    var dark = window.matchMedia("(prefers-color-scheme: dark)");
-    var again = function () {
-      if (!vwDrawn) return;
-      vwDrawPrepare(vwDrawn.sketch);
-      vwDrawQueue();
-    };
-    if (dark.addEventListener) dark.addEventListener("change", again);
-    else if (dark.addListener) dark.addListener(again);
-  }
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
+    if (!vwDrawn) return;
+    vwDrawPrepare(vwDrawn.sketch);
+    vwDrawQueue();
+  });
   vwDrawStart();
 })();

@@ -70,7 +70,6 @@
   font-weight: inherit;
   white-space: pre-wrap;
   tab-size: 36pt;
-  -moz-tab-size: 36pt;
 }
 
 /* An empty paragraph is a blank line, and an element with nothing in it has no height. */

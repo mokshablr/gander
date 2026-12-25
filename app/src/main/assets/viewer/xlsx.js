@@ -1197,7 +1197,7 @@ vwFetchDoc("buffer")
       var block = sheet.block(k);
       if (block.parentNode === grid) return block;
       if (piece.stand && piece.stand.parentNode === grid) {
-        if (watcher) watcher.unobserve(piece.stand);
+        watcher.unobserve(piece.stand);
         grid.replaceChild(block, piece.stand);
         watchLevel(block);
         var picked = cells.selected();
@@ -1230,13 +1230,11 @@ vwFetchDoc("buffer")
     }
 
     /* A screen's height either side of the screen: a piece is drawn before it scrolls into view */
-    var watcher = window.IntersectionObserver
-      ? new IntersectionObserver(function (entries) {
-          for (var i = 0; i < entries.length; i++) {
-            if (entries[i].isIntersecting) place(entries[i].target.vwPiece);
-          }
-        }, { rootMargin: "100% 0px" })
-      : null;
+    var watcher = new IntersectionObserver(function (entries) {
+      for (var i = 0; i < entries.length; i++) {
+        if (entries[i].isIntersecting) place(entries[i].target.vwPiece);
+      }
+    }, { rootMargin: "100% 0px" });
 
     function show(sheet) {
       if (current === sheet) return;
@@ -1245,7 +1243,7 @@ vwFetchDoc("buffer")
       cells.showing(sheet);
       shows++;
       sheet.lay(room());
-      if (watcher) watcher.disconnect();
+      watcher.disconnect();
       if (levelled) levelled.disconnect();
       while (grid.lastChild && grid.lastChild !== probe) grid.removeChild(grid.lastChild);
       grid.className = sheet.style.grid ? "" : "vw-nogrid";
@@ -1272,8 +1270,7 @@ vwFetchDoc("buffer")
         stand.vwPiece = k;
         piece.stand = stand;
         grid.appendChild(stand);
-        if (watcher) watcher.observe(stand);
-        else place(k);
+        watcher.observe(stand);
       });
       var art = sheet.artBlock();
       if (art) grid.appendChild(art);

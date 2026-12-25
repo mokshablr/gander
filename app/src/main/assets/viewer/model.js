@@ -930,8 +930,7 @@ function vwModelGroundColour() {
 (function () {
   vwModelGround = vwModelGroundColour();
   var attributes = { alpha: false, antialias: true, depth: true, preserveDrawingBuffer: false };
-  vwModelGl = vwModelCanvas.getContext("webgl", attributes) ||
-    vwModelCanvas.getContext("experimental-webgl", attributes);
+  vwModelGl = vwModelCanvas.getContext("webgl", attributes);
   if (!vwModelGl) {
     vwModelFail(
       "3D models cannot be shown on this phone",

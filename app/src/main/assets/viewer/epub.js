@@ -1726,8 +1726,7 @@ var vwEpub = (function () {
 
   /* The element in the middle of the screen, which a search has just brought there */
   function middle() {
-    var el = shadow.elementFromPoint
-      ? shadow.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2) : null;
+    var el = shadow.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
     return el && onPage && onPage !== el && onPage.contains(el) ? el : null;
   }
 
@@ -2124,8 +2123,7 @@ var vwEpub = (function () {
 
   /* How tall a line of the chapter's words is at the foot of the screen */
   function lineTall() {
-    var el = shadow.elementFromPoint
-      ? shadow.elementFromPoint(window.innerWidth / 2, window.innerHeight - 2) : null;
+    var el = shadow.elementFromPoint(window.innerWidth / 2, window.innerHeight - 2);
     if (!el || !onPage.contains(el)) el = onPage;
     var style = getComputedStyle(el);
     var tall = parseFloat(style.lineHeight);

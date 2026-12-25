@@ -418,7 +418,6 @@ var vwFind = (function () {
   });
 
   document.addEventListener("DOMContentLoaded", function () {
-    if (!window.MutationObserver) return;
     new MutationObserver(changed).observe(document.body, {
       childList: true, subtree: true, characterData: true
     });

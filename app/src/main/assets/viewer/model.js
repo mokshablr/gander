@@ -611,11 +611,7 @@ function vwModelDraw() {
 
   var s = 1 / frame.radius;
   var r = cam.right, u = cam.up, k = cam.back;
-  var e = [
-    -(r[0] * cam.eye[0] + r[1] * cam.eye[1] + r[2] * cam.eye[2]),
-    -(u[0] * cam.eye[0] + u[1] * cam.eye[1] + u[2] * cam.eye[2]),
-    -(k[0] * cam.eye[0] + k[1] * cam.eye[1] + k[2] * cam.eye[2])
-  ];
+  var e = vwModelToCamera(cam, [0, 0, 0]);
   // The camera's view of a point in the file's own coordinates: centred, scaled to a unit,
   // then turned and moved into the camera's terms. Column-major, as WebGL takes it.
   var c = frame.centre;

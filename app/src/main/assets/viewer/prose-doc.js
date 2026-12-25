@@ -508,18 +508,15 @@ function docApplyTap(pap, code, at, len, b) {
       if (len >= 6 && b[at + 3] === 3) {
         var pad = docU16(b, at + 4) / 20;
         var mask = b[at + 2];
-        var lo = code === 0xD634 ? 0 : b[at];
-        var hi = code === 0xD634 ? 64 : b[at + 1];
-        for (i = lo; i < hi && i < 64; i++) {
-          if (code === 0xD634) {
-            if (mask & 1) tap.pad[0] = pad;
-            if (mask & 2) tap.pad[3] = pad;
-            if (mask & 4) tap.pad[2] = pad;
-            if (mask & 8) tap.pad[1] = pad;
-            break;
-          }
+        if (code === 0xD634) {
+          if (mask & 1) tap.pad[0] = pad;
+          if (mask & 2) tap.pad[3] = pad;
+          if (mask & 4) tap.pad[2] = pad;
+          if (mask & 8) tap.pad[1] = pad;
+          break;
+        }
+        for (i = b[at]; i < b[at + 1] && i < tap.cells.length; i++) {
           cell = tap.cells[i];
-          if (!cell) continue;
           if (mask & 1) cell.padTop = pad;
           if (mask & 2) cell.padLeft = pad;
           if (mask & 4) cell.padBottom = pad;
@@ -1564,7 +1561,6 @@ function docDrawParagraph(state, para, into) {
       if (ch === 0x0B) { flush(); target().appendChild(document.createElement("br")); continue; }
       if (ch === 0x1E) { buffer += "\u2011"; continue; }
       if (ch === 0x1F) { buffer += "\u00AD"; continue; }
-      if (ch === 0x09) { buffer += "\t"; continue; }
       if (ch < 0x20 && ch !== 0x09) continue;
       buffer += text.charAt(cp);
     }
@@ -1674,8 +1670,7 @@ function docDrawStory(state, cpFrom, cpTo, into) {
     if (state.top && into === state.prose.body) {
       var breaks = (pap.pageBreakBefore && into.firstChild) || state.pendingBreak;
       state.pendingBreak = false;
-      if (breaks && !inTable) { closeTable(); into = state.prose.body = vwProseSheet(state.prose); }
-      else if (breaks) { closeTable(); into = state.prose.body = vwProseSheet(state.prose); }
+      if (breaks) { closeTable(); into = state.prose.body = vwProseSheet(state.prose); }
     }
 
     if (inTable) {

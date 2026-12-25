@@ -80,16 +80,13 @@ function fixSymbolChars(root) {
     0xF0B7: "•", 0xF0A7: "▪", 0xF0A8: "◦", 0xF076: "❖",
     0xF0D8: "➢", 0xF0FC: "✓", 0xF0B0: "°", 0xF0D0: "➔"
   };
-  var pua = new RegExp("[\\uF000-\\uF0FF]", "g");
   var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   var n;
   while ((n = walker.nextNode())) {
-    pua.lastIndex = 0;
-    if (pua.test(n.nodeValue)) {
-      pua.lastIndex = 0;
+    if (/[\uF000-\uF0FF]/.test(n.nodeValue)) {
       var face = getComputedStyle(n.parentNode).fontFamily.split(",")[0].replace(/["']/g, "");
       var known = vwIsSymbolFont(face);
-      n.nodeValue = n.nodeValue.replace(pua, function (c) {
+      n.nodeValue = n.nodeValue.replace(/[\uF000-\uF0FF]/g, function (c) {
         return known ? vwSymbolBullet(face, c) : map[c.charCodeAt(0)] || "•";
       });
     }

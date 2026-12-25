@@ -166,9 +166,8 @@ var vwFind = (function () {
     var node = flat.nodes[i];
     if (flat.exact[i]) return Math.min(k, node.data.length);
     var raw = node.data;
-    var spacedBefore = flat.spaced[i];
     var emitted = 0;
-    var space = spacedBefore;
+    var space = flat.spaced[i];
     for (var r = 0; r < raw.length; r++) {
       if (emitted >= k) return r;
       if (/\s/.test(raw.charAt(r))) {

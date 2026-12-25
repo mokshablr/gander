@@ -723,8 +723,6 @@ var vwEpub = (function () {
       for (var name in z.files) names[name.toLowerCase()] = name;
       if (!entry("META-INF/container.xml")) throw new Error("not a book");
       return readLocks();
-    }, function () {
-      throw new Error("not a book");
     }).catch(function () {
       throw problem("Could not open this book", "It is not an EPUB, or the file is damaged.");
     }).then(function () {

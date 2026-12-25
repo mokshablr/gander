@@ -231,9 +231,7 @@ function odtReadStyle(index, node) {
   var p = odtChild(node, "style", "paragraph-properties");
   if (p) {
     var align = odtAttr(p, "fo", "text-align");
-    if (align) bag.align = { start: "start", end: "end", left: "left", right: "right",
-      center: "center", justify: "justify" }[align] || null;
-    if (!bag.align) delete bag.align;
+    if (/^(start|end|left|right|center|justify)$/.test(align)) bag.align = align;
 
     box(p, "margin", function (S) {
       return { Top: "before", Right: "right", Bottom: "after", Left: "left" }[S];

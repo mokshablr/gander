@@ -287,8 +287,7 @@ var vwSpot = (function () {
       if (parts.length <= wanted) return;
       clearInterval(wait);
       var go = function () {
-        var box = partsOf()[wanted].getBoundingClientRect();
-        window.scrollTo(window.pageXOffset, window.pageYOffset + box.top - edge());
+        scrollToBox(partsOf()[wanted].getBoundingClientRect());
       };
       go();
       hold(go, parts[0].parentNode);

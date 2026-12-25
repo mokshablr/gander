@@ -271,6 +271,18 @@ def test_a_first_query_sent_whole_goes_to_its_hit(viewer, page, port, made):
     assert middle
 
 
+def test_scrolling_on_with_a_search_open_stays_where_it_was_put(viewer, page, port, made):
+    """Pages land as the reader scrolls, and none of them is a reason to go back to the hit."""
+    p = open_and_attach(viewer, page, port, made("near.pdf", words_on({1: "heron here"})))
+    p.query("heron")
+    p.wait_for_count(1, 1)
+    for y in range(400, 4400, 400):
+        page.evaluate("y => window.scrollTo(0, y)", y)
+        page.wait_for_timeout(100)
+        wait_for_band(page)
+        assert abs(page.evaluate("scrollY") - y) < 2
+
+
 # ---------------------------------------------------------------------------
 # The page indicator, the other message on the same channel
 # ---------------------------------------------------------------------------

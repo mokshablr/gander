@@ -15,6 +15,8 @@
 - Links work in a PDF that needs a password. A tap on one did nothing.
 - Searching a PDF for a pasted or swiped word goes to the first place it is found. The count said
   1 of however many while the page stayed where it was.
+- Scrolling through a PDF with the search bar open stays where you put it. It could jump back to
+  the word found each time another page came in.
 
 ## 2.15 (2026-12-20)
 

@@ -189,6 +189,9 @@ var finding = {
   pages: null,
   matches: [],
   active: -1,
+  /* The page the last step went to, until it has been drawn, and where the step left the scroll */
+  seeking: 0,
+  top: 0,
   building: false,
   built: 0
 };
@@ -764,7 +767,13 @@ function draw(slot) {
        the hits on it have to be put back: a Range does not survive its nodes. Whole
        registry rather than this page's part of it, because that is one code path
        over about eleven drawn pages rather than two that have to agree. */
-    if (finding.query) { paint(); reveal(); }
+    if (finding.query) {
+      paint();
+      /* The hit is centred again when its own page lands, and when a page above it lands and
+         changes shape under a reader who hasn't moved. Anyone who has scrolled on is left alone. */
+      if (still() || (finding.seeking === slot.n && onScreen(slot))) reveal();
+      if (finding.seeking === slot.n) finding.seeking = 0;
+    }
     /* A page arriving while the reader is pinched in wants its sharp patch, and no
        event is going to say so: they are holding still, waiting for this. */
     scheduleRefine();
@@ -2184,12 +2193,17 @@ function stepTo(i) {
   finding.active = ((i % n) + n) % n;
   var slot = slots[finding.matches[finding.active].page - 1];
   slot.box.scrollIntoView({ block: "center" });
+  finding.seeking = slot.state === "drawn" ? 0 : slot.n;
+  finding.top = window.scrollY;
   want(slot);
   pump();
   paint();
   reveal();
   report();
 }
+
+/* Whether the page is scrolled to where the last step to a hit left it */
+function still() { return Math.abs(window.scrollY - finding.top) < 1; }
 
 /* Centre the active hit, once there is one to centre. Scrolling to the page is done
    by the caller and is what happens when this cannot: a page whose text would not
@@ -2200,6 +2214,7 @@ function reveal() {
   var r = activeRanges[0].getBoundingClientRect();
   if (!r.height && !r.width) return;
   window.scrollBy(0, r.top - window.innerHeight / 2);
+  finding.top = window.scrollY;
 }
 
 /*

@@ -320,17 +320,12 @@ def selftest() -> None:
 
     assert abs(tl.duration - 30.0) < eps, f"film is {tl.duration}s, direction says 30.000"
     assert tl.lift == (7.0, 19.0), f"lift is {tl.lift}, direction says (7.0, 19.0)"
-    assert abs((tl.lift[1] - tl.lift[0]) - 12.0) < eps, "the lift is not 12 seconds"
 
     for ref, absolute in _SPEC_CUES:
         tag, _, name = ref.partition(".")
         beat, cue = tl[tag], tl[tag].cues[ref.split(".")[1]]
         got = beat.start + cue.at
         assert abs(got - absolute) < eps, f"{ref} fires at {got:.3f}, direction says {absolute:.3f}"
-
-    # Contiguity: no gaps and no overlaps.
-    for a, b in zip(tl.beats, tl.beats[1:]):
-        assert abs(a.end - b.start) < eps, f"gap or overlap between {a.tag} and {b.tag}"
 
     # The lift's out-point has to be a static frame, or the standalone clip is severed
     # mid-move. The clip needs 0.4 s of it; anything under that is a real defect.

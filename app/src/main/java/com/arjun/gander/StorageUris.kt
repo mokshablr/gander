@@ -70,9 +70,6 @@ internal fun parentDocUri(
         }
 
     when {
-        uri.scheme == "file" ->
-            File(uri.path!!).parent?.let(::folderUri)
-
         uri.authority == EXTERNAL_STORAGE_AUTHORITY ->
             parentDocId(DocumentsContract.getDocumentId(uri))?.let {
                 DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, it)

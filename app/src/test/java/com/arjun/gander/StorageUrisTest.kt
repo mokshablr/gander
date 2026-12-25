@@ -95,17 +95,12 @@ class StorageUrisTest {
     }
 
     // ---------------------------------------------------------------
-    // parentDocUri: the four shapes a document arrives in
+    // parentDocUri: the shapes a document arrives in
     // ---------------------------------------------------------------
 
+    /** The only ones Gander opens are its own, in its cache. */
     @Test
-    fun aFileUriResolvesThroughItsPath() {
-        val uri = Uri.fromFile(java.io.File("$PRIMARY/Documents/lease.pdf"))
-        assertThat(docIdOf(parentOf(uri))).isEqualTo("primary:Documents")
-    }
-
-    @Test
-    fun aFileUriOutsideSharedStorageHasNoFolder() {
+    fun aFileUriHasNoFolder() {
         val uri = Uri.fromFile(java.io.File("/data/data/com.example/files/x.pdf"))
         assertThat(parentOf(uri)).isNull()
     }

@@ -374,21 +374,11 @@ var vwEpub = (function () {
    * in the encoding its first line declares, which is where XML and CSS both say it.
    */
   function decode(b) {
-    var as = "utf-8";
-    if (b.length >= 2 && b[0] === 0xFF && b[1] === 0xFE) as = "utf-16le";
-    else if (b.length >= 2 && b[0] === 0xFE && b[1] === 0xFF) as = "utf-16be";
-    else {
-      var head = "";
-      for (var i = 0; i < b.length && i < 200; i++) head += String.fromCharCode(b[i]);
-      var said = /^\s*<\?xml[^>]*encoding\s*=\s*["']([\w.-]+)["']/i.exec(head) ||
-        /^\s*@charset\s+["']([\w.-]+)["']/i.exec(head);
-      if (said) as = said[1];
-    }
-    try {
-      return new TextDecoder(as).decode(b);
-    } catch (e) {
-      return new TextDecoder("utf-8").decode(b);
-    }
+    var head = "";
+    for (var i = 0; i < b.length && i < 200; i++) head += String.fromCharCode(b[i]);
+    var said = /^\s*<\?xml[^>]*encoding\s*=\s*["']([\w.-]+)["']/i.exec(head) ||
+      /^\s*@charset\s+["']([\w.-]+)["']/i.exec(head);
+    return vwDecoder(vwEncodingOf(b, said && said[1])).decode(b);
   }
 
   function text(path) {

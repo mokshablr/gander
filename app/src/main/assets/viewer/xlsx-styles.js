@@ -142,14 +142,7 @@ function vwXmlFlag(xml, name) {
 
 /* A part of the file as text. Excel writes UTF-8; a part may be UTF-16, with a byte order mark. */
 function vwXmlText(bytes) {
-  if (!bytes) return "";
-  var encoding = bytes[0] === 0xFF && bytes[1] === 0xFE ? "utf-16le"
-    : bytes[0] === 0xFE && bytes[1] === 0xFF ? "utf-16be" : "utf-8";
-  try {
-    return new TextDecoder(encoding).decode(bytes);
-  } catch (e) {
-    return "";
-  }
+  return bytes ? vwDecoder(vwEncodingOf(bytes, null)).decode(bytes) : "";
 }
 
 function vwRgb(hex) {

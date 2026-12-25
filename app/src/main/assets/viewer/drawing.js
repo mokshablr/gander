@@ -99,31 +99,9 @@ function vwDrawMost() {
   return Math.round(Math.min(gb, 8) * VW_DRAW_POINTS_PER_GB);
 }
 
-/* The file's length from the URL, as model.js reads it and for the same reason, or -1. */
-function vwDrawFileLength() {
-  var n = parseInt(vwParams.get("length"), 10);
-  return n > 0 ? n : -1;
-}
-
 function vwDrawStart() {
   vwDrawCanvas.setAttribute("data-state", "loading");
-  var card = document.getElementById("vw-status");
-  var total = vwDrawFileLength();
-  fetch(vwDocUrl())
-    .then(function (r) {
-      if (!r.ok) throw new Error("Could not read the file (HTTP " + r.status + ")");
-      return r.arrayBuffer();
-    })
-    .then(function (buffer) {
-      // A large drawing takes a moment to read: the card goes up at once, and gets a frame to
-      // be drawn in before the reading starts, see VW_BUSY_BYTES
-      var size = total > 0 ? total : buffer.byteLength;
-      if (size < VW_BUSY_BYTES || !card) return buffer;
-      card.classList.remove("vw-wait");
-      return new Promise(function (resolve) {
-        requestAnimationFrame(function () { setTimeout(function () { resolve(buffer); }, 0); });
-      });
-    })
+  vwFetchDoc("buffer")
     .then(function (buffer) {
       var sketch;
       try {

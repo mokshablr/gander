@@ -134,7 +134,7 @@ enum class FileKind(val page: String) {
             "txt", "log", "json", "xml", "yaml", "yml",
             "kt", "java", "py", "js", "ts", "css", "sh", "zsh", "bash",
             "c", "cpp", "h", "hpp", "rs", "go", "rb", "php", "sql", "swift", "dart",
-            "gradle", "properties", "toml", "ini", "cfg", "conf", "tex", "r", "csv",
+            "gradle", "properties", "toml", "ini", "cfg", "conf", "tex", "r",
             // Subtitles, a playlist and the notes that come with a download, all text under
             // another name. The playlist is text even when it is labelled audio: see
             // playlistMimes.

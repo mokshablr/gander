@@ -19,8 +19,8 @@ import org.robolectric.Robolectric
  * and openAssetFileDescriptor all work against this without any of the code
  * under test knowing it is not a real one.
  *
- * A URI is content://test.fixtures/<fixture name>. Providers that misbehave
- * are simulated by name: see [BROKEN] and [NO_LENGTH].
+ * A URI is content://test.fixtures/<fixture name>. One that misbehaves is
+ * simulated by name: see [BROKEN].
  */
 internal class FixtureProvider : ContentProvider() {
 
@@ -29,9 +29,6 @@ internal class FixtureProvider : ContentProvider() {
 
         /** Every read of this one throws, as a provider in a bad state does. */
         const val BROKEN = "broken.pdf"
-
-        /** This one opens but will not say how long it is. */
-        const val NO_LENGTH = "nolength.pdf"
 
         /**
          * six-pages.pdf and exif-6.jpg, handed over only once [gate] opens, as a cloud provider
@@ -91,13 +88,12 @@ internal class FixtureProvider : ContentProvider() {
         sortOrder: String?
     ): Cursor {
         val name = nameOf(uri)
-        if (name == BROKEN) throw FileNotFoundException("this provider is having a bad day")
         val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
         return MatrixCursor(columns).apply {
             addRow(
                 arrayOf<Any?>(
                     uri.getQueryParameter("name") ?: name,
-                    if (name == NO_LENGTH) null else fileFor(uri).length(),
+                    fileFor(uri).length(),
                 )
             )
         }

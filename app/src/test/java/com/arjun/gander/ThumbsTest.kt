@@ -230,7 +230,6 @@ class ThumbsTest {
      */
     @Test
     fun forgettingAFolderTakesItsThumbnailsWithIt() {
-        FixtureProvider.install()
         val tree = DocumentsContract.buildTreeDocumentUri(FixtureProvider.AUTHORITY, "photos")
         val inFolder = DocumentsContract.buildDocumentUriUsingTree(tree, "tiny.png")
         val alone = FixtureProvider.uriFor("tiny.png")
@@ -307,7 +306,6 @@ class ThumbsTest {
     /** The control for the next: a photo on the phone is kept on disk, so the check can see one. */
     @Test
     fun aPhotoOnThePhoneIsKeptOnDisk() {
-        FixtureProvider.install()
         val uri = FixtureProvider.uriFor("tiny.png")
         loadAndWait(uri)
         assertThat(cached()).containsExactly(cacheFileFor(uri.toString()).name)
@@ -319,7 +317,6 @@ class ThumbsTest {
      */
     @Test
     fun aPhotoInsideAZipIsNeverKeptOnDisk() {
-        FixtureProvider.install()
         Robolectric.buildContentProvider(ArchiveProvider::class.java).create(ArchiveProvider.authority(context))
         val raf = RandomAccessFile(Fixtures.file("archive.zip"), "r")
         val entry = ZipSource(raf.channel, 0, raf.length(), raf).use {

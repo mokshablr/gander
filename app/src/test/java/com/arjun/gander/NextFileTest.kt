@@ -15,7 +15,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.Executor
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -34,11 +33,7 @@ class NextFileTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        Settings.setSortOrder(context, Settings.SortOrder.NAME_AZ)
     }
-
-    @After
-    fun tearDown() = Settings.setSortOrder(context, Settings.SortOrder.NAME_AZ)
 
     private val folder = listOf(
         ChildDoc("d/f.txt", "f.txt", "text/plain", 60, 6),

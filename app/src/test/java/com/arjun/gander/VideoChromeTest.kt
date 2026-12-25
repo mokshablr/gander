@@ -54,7 +54,6 @@ class VideoChromeTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         FixtureProvider.install()
-        Thumbs.resetForTests()
     }
 
     private fun open(uri: Uri): ActivityController<ViewerActivity> {

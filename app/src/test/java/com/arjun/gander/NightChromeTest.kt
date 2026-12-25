@@ -26,7 +26,6 @@ import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlin.math.pow
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -54,12 +53,6 @@ class NightChromeTest {
         context = ApplicationProvider.getApplicationContext()
         FixtureProvider.install()
         Thumbs.resetForTests()
-        Settings.setNight(context, false)
-    }
-
-    @After
-    fun tearDown() {
-        Settings.setNight(context, false)
     }
 
     private fun open(fixture: String): ViewerActivity {

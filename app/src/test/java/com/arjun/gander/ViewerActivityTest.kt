@@ -2890,6 +2890,30 @@ class ViewerActivityTest {
         assertThat(ShadowDialog.getLatestDialog()).isNull()
     }
 
+    /**
+     * Cancel means the file stays shut, and the password unkept, even when the one typed before
+     * it was right and is still being tried.
+     */
+    @Test
+    fun cancellingThePasswordBoxWhileItIsTriedOpensNothing() {
+        val held = ArrayList<Runnable>()
+        var holding = false
+        val controller = zip(loader = Executor { if (holding) held += it else it.run() })
+        controller.tap("private")
+        controller.tap("locked.txt")
+        val (box, field) = passwordBox()
+        holding = true
+        field.setText("gander")
+        box.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).performClick()
+        box.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE).performClick()
+        assertThat(held).isNotEmpty()
+        held.forEach { it.run() }
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertThat(shadowOf(controller.get()).nextStartedActivity).isNull()
+        assertThat(ArchivePasswords.get(FixtureProvider.uriFor("archive.zip"))).isNull()
+    }
+
     // ---------------------------------------------------------------
     // Pictures in the list
     // ---------------------------------------------------------------
@@ -2921,30 +2945,7 @@ class ViewerActivityTest {
 
     // ---------------------------------------------------------------
     // The code page names are read in
-
-    /**
-     * Cancel means the file stays shut, and the password unkept, even when the one typed before
-     * it was right and is still being tried.
-     */
-    @Test
-    fun cancellingThePasswordBoxWhileItIsTriedOpensNothing() {
-        val held = ArrayList<Runnable>()
-        var holding = false
-        val controller = zip(loader = Executor { if (holding) held += it else it.run() })
-        controller.tap("private")
-        controller.tap("locked.txt")
-        val (box, field) = passwordBox()
-        holding = true
-        field.setText("gander")
-        box.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).performClick()
-        box.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE).performClick()
-        assertThat(held).isNotEmpty()
-        held.forEach { it.run() }
-        shadowOf(Looper.getMainLooper()).idle()
-
-        assertThat(shadowOf(controller.get()).nextStartedActivity).isNull()
-        assertThat(ArchivePasswords.get(FixtureProvider.uriFor("archive.zip"))).isNull()
-    }
+    // ---------------------------------------------------------------
 
     /**
      * A reading of the names that fails, the file gone or its grant lapsed, leaves the list saying
@@ -2975,8 +2976,6 @@ class ViewerActivityTest {
         assertThat(controller.titles()).containsExactly(context.getString(R.string.archive_unreadable))
         assertThat(controller.get().isFinishing).isTrue()
     }
-
-    // ---------------------------------------------------------------
 
     private fun ActivityController<ViewerActivity>.encodingItem(): android.view.MenuItem =
         get().findViewById<MaterialToolbar>(R.id.toolbar).menu.findItem(R.id.action_name_encoding)

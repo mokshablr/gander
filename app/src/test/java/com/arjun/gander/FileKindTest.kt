@@ -65,8 +65,7 @@ class FileKindTest {
             "doc" to PROSE, "dot" to PROSE,
             "ppt" to PROSE, "pps" to PROSE, "pot" to PROSE,
 
-            // Spreadsheets. csv is here and not in the text list: see
-            // csvIsASpreadsheetBecauseSheetsAreCheckedFirst below.
+            // Spreadsheets
             "xlsx" to XLSX, "xls" to XLSX, "xlsm" to XLSX, "xlsb" to XLSX,
             "xltx" to XLSX, "csv" to XLSX, "ods" to XLSX,
 
@@ -197,18 +196,6 @@ class FileKindTest {
         assertThat(FileKind.detect("txt", "application/pdf")).isEqualTo(TEXT)
         assertThat(FileKind.detect("pdf", "text/plain")).isEqualTo(PDF)
         assertThat(FileKind.detect("png", "application/octet-stream")).isEqualTo(IMAGE)
-    }
-
-    /**
-     * csv appears in both the spreadsheet and the text sets, and the
-     * spreadsheet branch is checked first, so it opens as a sheet. The text
-     * membership is unreachable. Pinned because it looks like an accident and
-     * is not: a CSV is more useful in a grid than in a monospace block.
-     */
-    @Test
-    fun csvIsASpreadsheetBecauseSheetsAreCheckedFirst() {
-        assertThat(FileKind.detect("csv", null)).isEqualTo(XLSX)
-        assertThat(FileKind.detect("csv", "text/csv")).isEqualTo(XLSX)
     }
 
     // ---------------------------------------------------------------

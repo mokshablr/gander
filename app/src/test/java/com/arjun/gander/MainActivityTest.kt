@@ -61,13 +61,6 @@ class MainActivityTest {
         context = ApplicationProvider.getApplicationContext()
         FixtureProvider.install()
         Thumbs.resetForTests()
-        context.getSharedPreferences("recents", Context.MODE_PRIVATE)
-            .edit().clear().commit()
-        context.contentResolver.persistedUriPermissions.forEach {
-            context.contentResolver.releasePersistableUriPermission(
-                it.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        }
     }
 
     /**

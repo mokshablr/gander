@@ -269,6 +269,19 @@ body { background: var(--vw-ground); }
 }
 
 /*
+ * The cards in night mode. The tokens above turn over with the *system* scheme, and night mode
+ * exists for a reader whose system is not dark: without this, an error or a password prompt is a
+ * white card most of the screen wide on an otherwise black page. The values are the night tokens'
+ * own, so a phone that is in dark mode sees no change and the two routes agree.
+ */
+@media screen {
+  html.vw-night .vw-status { background: #2D2A23; color: #E7E2D9; }
+  html.vw-night .vw-status.vw-error { border-left-color: #F2B8B5; }
+  html.vw-night .vw-error-title { color: #F2B8B5; }
+  html.vw-night .vw-elsewhere-btn { background: #FFB39E; color: #650B00; }
+}
+
+/*
  * Find in page, in every viewer that searches through find.js, in the colours pdf.html gives its
  * own matches: the current one stronger than the rest.
  */

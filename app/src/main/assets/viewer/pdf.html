@@ -135,20 +135,7 @@
     box-shadow: 0 calc(-1 * var(--pg-edge)) 0 var(--pg-edge-colour),
                 0 var(--pg-edge) 0 var(--pg-edge-colour);
   }
-  /*
-   * The cards go over too, and they have to be named here rather than left to
-   * app.css. Those tokens turn over with the *system* scheme, and night mode exists
-   * for a reader whose system is not dark: without this, asking for the password on
-   * an encrypted PDF puts a card most of the screen wide, white, with a white input
-   * in it, on an otherwise black page, and it stays there until they type.
-   *
-   * The values are app.css's own night tokens, so a phone that is in dark mode sees
-   * no change and the two routes agree.
-   */
-  html.vw-night .vw-status { background: #2D2A23; color: #E7E2D9; }
-  html.vw-night .vw-status.vw-error { border-left-color: #F2B8B5; }
-  html.vw-night .vw-error-title { color: #F2B8B5; }
-  html.vw-night .vw-elsewhere-btn { background: #FFB39E; color: #650B00; }
+  /* The cards' parts that only this page has, turned over for the reason app.css gives */
   html.vw-night .vw-ask-input { background: #17130A; color: #E7E2D9; border-color: #6B6250; }
   html.vw-night .vw-ask-alert { color: #F2B8B5; }
   html.vw-night .vw-ask-btn, html.vw-night .vw-simple-btn { background: #FFB39E; color: #650B00; }

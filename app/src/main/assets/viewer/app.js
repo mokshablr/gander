@@ -675,6 +675,10 @@ function vwLength(v) {
   return String(Number(v.toPrecision(2)));
 }
 
+function vwEscape(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
 /* Anything can be asked for as text, including a multi-gigabyte binary, so the
    text viewer reads a page at a time and lets the reader ask for the next one
    rather than committing the whole file to the DOM up front. */

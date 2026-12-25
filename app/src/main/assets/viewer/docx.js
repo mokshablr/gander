@@ -410,10 +410,6 @@ function vwDrawWordAgain(buf) {
  */
 var VW_XML_PACKAGE = "http://schemas.microsoft.com/office/2006/xmlPackage";
 
-function vwEscapeXml(s) {
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
-}
-
 function vwWordFromPackage(buf) {
   var head = new Uint8Array(buf, 0, Math.min(buf.byteLength, 2));
   if (head[0] === 0x50 && head[1] === 0x4B) return Promise.resolve(buf);
@@ -440,8 +436,8 @@ function vwWordFromPackage(buf) {
     } else {
       continue;
     }
-    types += '<Override PartName="/' + vwEscapeXml(name) + '" ContentType="' +
-      vwEscapeXml(part.getAttributeNS(VW_XML_PACKAGE, "contentType") || "") + '"/>';
+    types += '<Override PartName="/' + vwEscape(name) + '" ContentType="' +
+      vwEscape(part.getAttributeNS(VW_XML_PACKAGE, "contentType") || "") + '"/>';
   }
   zip.file("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' + types + "</Types>");

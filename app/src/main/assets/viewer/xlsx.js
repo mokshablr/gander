@@ -111,10 +111,6 @@ function columnName(c) {
   return s;
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
 /* [v] as Excel's General format writes it to [places] significant digits: 1234.5, 0.0012, 1.2E+12,
    as a power of ten wherever [power] says */
 function generalNumber(v, places, power) {
@@ -740,10 +736,10 @@ Sheet.prototype.contentHtml = function (d, wrap) {
   var cell = d.cell;
   if (!cell || !d.text) return "";
   var rich = !d.cut && cell.h && cell.h.length <= CELL_MOST_CHARS * 2 && /<span|<b>|<i>|<u>|<s>/.test(cell.h);
-  var html = rich ? richHtml(String(cell.h)) : escapeHtml(d.text);
+  var html = rich ? richHtml(String(cell.h)) : vwEscape(d.text);
   html = wrap ? html.replace(/\n/g, "<br>") : html.replace(/<br\s*\/?>/gi, " ").replace(/\s*\n\s*/g, " ");
   var target = cell.l && cell.l.Target;
-  if (target && String(target).charAt(0) !== "#") html = '<a href="' + escapeHtml(target) + '">' + html + "</a>";
+  if (target && String(target).charAt(0) !== "#") html = '<a href="' + vwEscape(target) + '">' + html + "</a>";
   return html;
 };
 
@@ -757,9 +753,9 @@ function richHtml(h) {
   return (function rebuild(node) {
     var html = "";
     for (var c = node.firstChild; c; c = c.nextSibling) {
-      if (c.nodeType !== 1) html += c.nodeType === 3 ? escapeHtml(c.data) : "";
+      if (c.nodeType !== 1) html += c.nodeType === 3 ? vwEscape(c.data) : "";
       else if (c.tagName === "BR") html += "<br>";
-      else if (!RICH_TAGS[c.tagName]) html += escapeHtml(c.textContent);
+      else if (!RICH_TAGS[c.tagName]) html += vwEscape(c.textContent);
       else {
         var tag = c.tagName.toLowerCase(), style = "", css = c.getAttribute("style") || "";
         var size = /(?:^|;)\s*font-size:\s*(\d+(?:\.\d+)?)pt\s*;/.exec(css);

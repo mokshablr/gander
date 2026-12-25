@@ -71,16 +71,10 @@ var vwMath = (function () {
     return -1;
   }
 
-  function escapeHtml(s) {
-    return s.replace(/[&<>"]/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
-    });
-  }
-
   function mark(tex, display, block) {
     var tag = block ? "div" : "span";
     return "<" + tag + ' class="vw-math' + (display ? " vw-math-display" : "") + '">' +
-      escapeHtml(tex.trim()) + "</" + tag + ">" + (block ? "\n" : "");
+      vwEscape(tex.trim()) + "</" + tag + ">" + (block ? "\n" : "");
   }
 
   var extension = {

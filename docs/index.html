@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-play="live">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,8 +20,8 @@
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <!-- The alt text deliberately states no download size. That figure is asserted in
-     five places already and every one of them has to move together; see the list
-     in docs/social-preview.html. This is not becoming a sixth. -->
+     several places already and every one of them has to move together; see the list
+     in docs/social-preview.html. This is not becoming one more. -->
 <meta property="og:image:alt" content="Gander: take a gander at any file. An open source Android viewer for PDF, DOCX, XLSX, PPTX, JPG, MP4, MP3 and Markdown. Zero permissions, no ads or trackers, fully offline.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Gander: take a gander at any file">
@@ -74,16 +74,9 @@
      centre and the margins are the same surface, and the depth comes from how
      far that ground falls rather than from stacking surfaces.
 
-     Light took four attempts, and the failures had two causes. The first was
-     range: a near-white page has nowhere left to go up, so a brighter top edge
-     cannot read as a glow, and the light has to be spent on the fall instead.
-     This one drops 0.133 in OKLCH lightness from the top edge to the bottom,
-     against 0.094 for the version before it and 0.043 for dark. The second was
-     hue. Warm paper that holds its saturation while it darkens turns to gold,
-     which is what happened at 0.018 rising to 0.043. Here the chroma falls with
-     the lightness, 0.024 down to 0.019, the same ratio dark uses, and the shade
-     lands on warm stone rather than tan, which is what shade on paper actually
-     does. Nothing here is white; the brightest pixel is #fcf6eb. */
+     Light spends its range on the fall, because a near-white page has nowhere
+     left to go up and a brighter top edge cannot read as a glow. The chroma
+     falls with the lightness, or the shade would turn to gold. */
   :root {
     --desk-top:  #f5e9da;
     --desk-bot:  #d2c9bd;
@@ -409,8 +402,7 @@
   }
 
   /* Sized and weighted to read as part of the heading rather than a speck
-     beside it. It was already on the heading's baseline; at a third the height
-     and regular weight it just looked dropped. */
+     beside it. */
   h2 .num {
     font-family: var(--mono);
     font-size: 0.9rem;
@@ -585,48 +577,9 @@
     to   { border-left-color: var(--red); }
   }
 
-  /* ---- the ask ----
-     One line directly under the numbers. Until now the first thing a visitor
-     could act on was two screens down, past three sections of explanation, which
-     is a strange way to treat somebody who arrived already convinced. It points
-     at the section rather than straight at the opt-in URL on purpose: joining
-     the group under a different Google account than the phone's is the step that
-     fails silently, so it has to be read before it is done. */
-
-  /* Sits directly under the claim, above the explanation, because the page used
-     to carry no ask at all until 886px: past the fold on a phone, and set as a
-     sentence when it got there. The lede argues the case for whoever wants it;
-     this is for whoever already agrees. It points at the section rather than at
-     the opt-in URL, because joining the group under a different Google account
-     than the phone's is the step that fails silently, so it has to be read
-     first. */
+  /* ---- the ask ---- */
 
   .cta { margin: 1.7rem 0 1.7rem; }
-
-  .cta .btn {
-    display: inline-block;
-    font-family: var(--geo);
-    font-weight: 700;
-    font-size: 0.86rem;
-    letter-spacing: 0.015em;
-    padding: 0.7rem 1.15rem;
-    background: var(--ink);
-    color: var(--desk-top);
-    text-decoration: none;
-    border-radius: 2px;
-  }
-
-  .cta .btn:hover { background: var(--red); color: var(--desk-top); }
-
-  .cta .btn:focus-visible { outline-offset: 3px; }
-
-  .cta .aside {
-    display: inline-block;
-    margin-left: 0.7rem;
-    font-family: var(--serif);
-    font-size: 0.95rem;
-    color: var(--ink-soft);
-  }
 
   /* Google's badge, unmodified and served from here rather than hot-linked.
      Their guidelines set a 28px floor and ask for clear space of a quarter of
@@ -694,43 +647,6 @@
     color: var(--ink-faint);
   }
 
-  /* ---- the two Play states inside one list row ----
-     Both live in a single <li> so that the row's own rules, and the list's top
-     border, do not depend on which of the two is showing. */
-
-  ul.kept li > div > :last-child { margin-bottom: 0; }
-
-  ul.kept ol { margin: 0.75rem 0 0.9rem; padding-left: 1.2rem; }
-  ul.kept ol li { padding: 0; border: 0; margin-bottom: 0.45rem; }
-  /* :first-child is class-level, so ul.kept li:first-child above outranks a
-     plain descendant selector and would draw its rule across the nested list. */
-  ul.kept ol li:first-child { border-top: 0; }
-  ul.kept ol li:last-child { margin-bottom: 0; }
-
-
-  /* ---- the launch switch ----
-     Both Play states ship in the markup; data-play on <html> decides which one
-     is shown.
-
-     ALREADY FLIPPED, 2026-09-12, and deliberately ahead of the listing.
-     Arjun's call: the live state went up before the store listing returns 200,
-     so this page shows the Play badge pointing at a listing that still 404s,
-     and the closed-test and APK links stay hidden until it goes live. That is
-     intentional. Do not set this back to "pending". Line 2 here matches what is
-     on cPanel so that re-uploading this file cannot silently revert it.
-
-     Edit that tag by hand. A find-and-replace for data-play="live" would
-     rewrite the selector below it as well, which switches nothing and quietly
-     hides both states at once.
-
-     Written as html[...] and kept last of the ordinary rules so nothing outranks
-     them, and nothing else in this stylesheet may set display on a .when-*
-     element. It cannot collide with the theme switcher: that only ever writes
-     data-theme, and no data-theme rule mentions display. */
-
-  html[data-play="pending"] .when-live    { display: none; }
-  html[data-play="live"]    .when-pending { display: none; }
-
   @media print {
     body {
       background: #fff;
@@ -746,7 +662,6 @@
     .stats { border: 1px solid #999; border-left-width: 2px; background: none; }
     .fingerprint { background: none; border: 1px solid #999; }
     blockquote { background: none; border: 1px solid #999; border-left-width: 2px; }
-    .cta .btn { background: none; color: #000; border: 1px solid #999; }
     .shot img { border: 1px solid #999; }
     a { color: #000; text-decoration: none; }
     a[href^="http"]::after {
@@ -818,9 +733,7 @@
   it makes, but as a <strong>capability it does not have</strong>.</p>
 
   <p class="cta">
-    <span class="when-pending"><a class="btn" href="#get-it">Join the closed test</a><span
-    class="aside">or <a href="https://github.com/mokshablr/gander/releases">download the APK</a></span></span>
-    <a class="when-live" href="https://play.google.com/store/apps/details?id=com.arjun.gander"><img
+    <a href="https://play.google.com/store/apps/details?id=com.arjun.gander"><img
       class="badge" src="play-badge.png" width="646" height="250" alt="Get it on Google Play"></a>
   </p>
 
@@ -927,34 +840,11 @@
     <h2><span class="num">04</span> Get it</h2>
 
     <ul class="kept">
-      <!-- Both Play states are here at once and the data-play attribute on <html>
-           picks one. At T0 change it to "live" and re-upload this file; nothing
-           else on the page has to move. -->
       <li>
-        <div class="when-pending">
-          <b>Join the closed test on Google Play</b>
-          <p>Google will not let a new developer account publish until twelve
-          people have used the app for fourteen continuous days, and that is the
-          only thing left between Gander and everyone who will never install an
-          APK by hand. A closed test is an ordinary Play install: it updates
-          itself, and it stays put when the app goes public.</p>
-          <ol>
-            <li>Join <a href="https://groups.google.com/g/gander-testers">the
-            tester group</a>, using the same Google account your phone's Play
-            Store is signed in to. This is the step that goes wrong quietly.</li>
-            <li>Open <a href="https://play.google.com/apps/testing/com.arjun.gander">the
-            opt-in link</a> and accept.</li>
-            <li>Install it, and set it as your default for PDFs.</li>
-          </ol>
-          <p>Questions go in <a href="https://github.com/mokshablr/gander/discussions/14">the
-          discussion thread</a>.</p>
-        </div>
-        <div class="when-live">
-          <b>Google Play</b>
-          <p>Gander is on
-          <a href="https://play.google.com/store/apps/details?id=com.arjun.gander">Google
-          Play</a>, and updates itself from there.</p>
-        </div>
+        <b>Google Play</b>
+        <p>Gander is on
+        <a href="https://play.google.com/store/apps/details?id=com.arjun.gander">Google
+        Play</a>, and updates itself from there.</p>
       </li>
       <li>
         <b>Download the APK</b>

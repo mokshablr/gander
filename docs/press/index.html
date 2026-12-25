@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-play="live">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -184,23 +184,6 @@ footer{margin-top:40px;padding-top:18px;border-top:2px solid var(--ink);
   font-family:var(--geo);font-size:13.5px;color:var(--ink-faint)}
 .print-only{display:none}
 
-/* ---- the launch switch ----
-   Both Play states ship in the markup; data-play on <html> decides which one is
-   shown.
-
-   ALREADY FLIPPED to "live", 2026-09-16, and deliberately ahead of the listing,
-   matching what docs/index.html has done since 2026-09-12. Arjun's call. The
-   Play row in the facts table therefore points at a listing that still 404s,
-   and the "not live yet, the APK on GitHub is the current route" row is hidden.
-   That is intentional. Do not set this back to "pending". Line 2 here matches
-   what is on cPanel so that re-uploading this file cannot silently revert it.
-
-   Edit that tag by hand. A find-and-replace for data-play="live" would rewrite
-   the selectors below as well, which switches nothing and quietly hides both
-   states at once. */
-html[data-play="pending"] .when-live{display:none}
-html[data-play="live"] .when-pending{display:none}
-
 @media print{
   body{background:#fff;color:#000;font-size:11pt}
   .wrap{padding:0;max-width:none}
@@ -317,8 +300,7 @@ html[data-play="live"] .when-pending{display:none}
       <tr><th scope="row" class="k">Source</th><td><a href="https://github.com/mokshablr/gander">github.com/mokshablr/gander</a></td></tr>
       <tr><th scope="row" class="k">Site</th><td><a href="https://arjun.maniyani.com/gander/">arjun.maniyani.com/gander</a></td></tr>
       <tr><th scope="row" class="k">Privacy policy</th><td><a href="../privacy.html">arjun.maniyani.com/gander/privacy.html</a></td></tr>
-      <tr class="when-live"><th scope="row" class="k">Google Play</th><td><a href="https://play.google.com/store/apps/details?id=com.arjun.gander">play.google.com/store/apps/details?id=com.arjun.gander</a></td></tr>
-      <tr class="when-pending"><th scope="row" class="k">Google Play</th><td>Not live yet. The APK on GitHub is the current route.</td></tr>
+      <tr><th scope="row" class="k">Google Play</th><td><a href="https://play.google.com/store/apps/details?id=com.arjun.gander">play.google.com/store/apps/details?id=com.arjun.gander</a></td></tr>
     </tbody>
   </table></div>
 </section>
@@ -604,7 +586,7 @@ CA:7C:15:9F:22:A7:E2:4B</span>
        Update behaviour, which has never been tested on this app, so it was cut. Do not re-add it
        until someone has installed the GitHub APK under a tester account and watched Play offer
        Update rather than Installed. -->
-  <p class="when-live note">The Play build and the GitHub release carry the same <strong>app signing
+  <p class="note">The Play build and the GitHub release carry the same <strong>app signing
   key</strong>. That is the key Google Play publishes under App integrity, and its SHA-256 is the
   value above. If an APK you pulled off a device shows a different digest, it came from neither
   route.</p>

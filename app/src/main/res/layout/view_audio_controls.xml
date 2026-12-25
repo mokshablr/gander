@@ -37,7 +37,6 @@
             android:layout_height="200dp"
             android:layout_gravity="center_horizontal"
             android:layout_marginBottom="36dp"
-            android:adjustViewBounds="true"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_audio_placeholder" />
 

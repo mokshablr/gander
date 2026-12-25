@@ -77,8 +77,6 @@ private fun letters(head: ByteArray): String =
  * reads as text is not one. Rich Text and an OpenDocument saved as one XML file are text too,
  * and the prose page reads those, so they stay with it.
  */
-internal fun dotOpensAsText(stream: InputStream): Boolean = dotReadsAsText(head(stream))
-
 private fun dotReadsAsText(head: ByteArray): Boolean = isText(head) && !startsAsProseText(head)
 
 /**
@@ -87,7 +85,7 @@ private fun dotReadsAsText(head: ByteArray): Boolean = isText(head) && !startsAs
  * Word can also save a document as one XML file holding every part of a .docx, and some systems
  * hand those out named .doc. The prose page would take it for a flat OpenDocument and fail, so
  * it goes to the Word page, which zips it back up. A .dot that reads as text is a Graphviz graph,
- * as [dotOpensAsText] says, and a .pot that does is a translation template, gettext's. A .ppt
+ * as [dotReadsAsText] says, and a .pot that does is a translation template, gettext's. A .ppt
  * that is a zip is a .pptx under the old name, which the prose page would take for an
  * OpenDocument and fail on, so it goes to the slides. Everything else is a Word or PowerPoint
  * 97-2003 file for the prose page.

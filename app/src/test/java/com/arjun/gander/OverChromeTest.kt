@@ -97,7 +97,6 @@ class OverChromeTest {
     private val ViewerActivity.toolbar get() = findViewById<MaterialToolbar>(R.id.toolbar)
     private val ViewerActivity.container get() = findViewById<FrameLayout>(R.id.container)
     private val ViewerActivity.stage get() = container.parent as FrameLayout
-    private val ViewerActivity.readout get() = findViewById<TextView>(R.id.pageIndicator)
 
     /** What holds the title bar over a picture. */
     private val ViewerActivity.top get() = toolbar.parent as View
@@ -215,12 +214,12 @@ class OverChromeTest {
     fun aFoldersPhotoCountKeepsClearOfTheBarsAtTheBottom() {
         // As the layout has it, read on the card for a file Gander can't open, where nothing floats
         val card = open(FixtureProvider.uriNamed("opaque.xyz", "slides.key"))
-        val lift = (card.readout.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+        val lift = (card.readout.indicator.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
         val viewer = folderPhoto()
 
         ViewCompat.dispatchApplyWindowInsets(viewer.root, bars())
 
-        assertThat((viewer.readout.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin)
+        assertThat((viewer.readout.indicator.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin)
             .isEqualTo(lift + navigationBar.bottom)
     }
 

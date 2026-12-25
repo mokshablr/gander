@@ -40,7 +40,7 @@ class ZipNamesTest {
         names.map { RawName(it.toByteArray(Charset.forName(charset)), utf8 = false) }
 
     private fun decode(names: List<String>, charset: String, locale: Locale) =
-        ZipNames.decode(legacy(names, charset), locale)
+        ZipNames.read(legacy(names, charset), locale).names
 
     // ---------------------------------------------------------------
     // Written on Windows, read anywhere
@@ -303,7 +303,7 @@ class ZipNamesTest {
     fun theUtf8FlagIsTakenAtItsWord() {
         val name = "季度报告.txt"
         val raw = RawName(name.toByteArray(Charsets.UTF_8), utf8 = true)
-        assertThat(ZipNames.decode(listOf(raw), russian)).containsExactly(name)
+        assertThat(ZipNames.read(listOf(raw), russian).names).containsExactly(name)
     }
 
     /**
@@ -314,7 +314,7 @@ class ZipNamesTest {
     fun flaggedAndUnflaggedNamesInOneArchiveAreEachReadTheirOwnWay() {
         val flagged = RawName("Отчёт.txt".toByteArray(Charsets.UTF_8), utf8 = true)
         val gbk = legacy(listOf("季度报告/会议记录.txt", "照片/北京旅行.txt"), "GBK")
-        assertThat(ZipNames.decode(listOf(flagged) + gbk, english))
+        assertThat(ZipNames.read(listOf(flagged) + gbk, english).names)
             .containsExactly("Отчёт.txt", "季度报告/会议记录.txt", "照片/北京旅行.txt").inOrder()
     }
 
@@ -323,7 +323,7 @@ class ZipNamesTest {
     fun theUnicodePathFieldWinsWhenItsChecksumMatches() {
         val legacyName = "Otchet.txt".toByteArray()
         val field = byteArrayOf(1) + le32(crc(legacyName)) + "Отчёт.txt".toByteArray()
-        assertThat(ZipNames.decode(listOf(RawName(legacyName, false, field)), english))
+        assertThat(ZipNames.read(listOf(RawName(legacyName, false, field)), english).names)
             .containsExactly("Отчёт.txt")
     }
 
@@ -332,21 +332,21 @@ class ZipNamesTest {
     fun aStaleUnicodePathFieldIsIgnored() {
         val legacyName = "Renamed.txt".toByteArray()
         val field = byteArrayOf(1) + le32(crc("Otchet.txt".toByteArray())) + "Отчёт.txt".toByteArray()
-        assertThat(ZipNames.decode(listOf(RawName(legacyName, false, field)), english))
+        assertThat(ZipNames.read(listOf(RawName(legacyName, false, field)), english).names)
             .containsExactly("Renamed.txt")
     }
 
     @Test
     fun asciiNamesAreLeftAlone() {
         val raw = legacy(listOf("reports/q3.pdf", "notes.txt"), "US-ASCII")
-        assertThat(ZipNames.decode(raw, chinese)).containsExactly("reports/q3.pdf", "notes.txt")
+        assertThat(ZipNames.read(raw, chinese).names).containsExactly("reports/q3.pdf", "notes.txt")
     }
 
     /** Bytes that no candidate can read still come out as a name, not as an exception. */
     @Test
     fun namesNothingCanReadStillComeOut() {
         val raw = listOf(RawName(byteArrayOf(0x81.toByte(), 0x7F, 0xFF.toByte(), 0x80.toByte()), false))
-        assertThat(ZipNames.decode(raw, english)).hasSize(1)
+        assertThat(ZipNames.read(raw, english).names).hasSize(1)
     }
 
     private fun crc(bytes: ByteArray): Long = CRC32().apply { update(bytes) }.value

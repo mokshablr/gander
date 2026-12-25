@@ -74,7 +74,6 @@ class BookViewerTest {
     private val ViewerActivity.web
         get() = findViewById<FrameLayout>(R.id.container).children.filterIsInstance<WebView>().single()
     private val ViewerActivity.menu get() = findViewById<MaterialToolbar>(R.id.toolbar).menu
-    private val ViewerActivity.readout get() = findViewById<TextView>(R.id.pageIndicator)
 
     /** What harbour.epub's page sends of its list, in the shape of test_epub.py's. */
     private val bookList = "contents\n0 1 auto en Title page\n0 2 auto en One: The Lamp Room\n" +
@@ -240,11 +239,11 @@ class BookViewerTest {
     fun aBooksReadoutIsHowFarThroughItTheReaderIs() {
         val viewer = book().get()
         viewer.pageSays("page 5 9")
-        assertThat(viewer.readout.text.toString()).isEqualTo("50%")
-        assertThat(viewer.readout.contentDescription.toString()).isEqualTo("50% through the book")
+        assertThat(viewer.readout.indicator.text.toString()).isEqualTo("50%")
+        assertThat(viewer.readout.indicator.contentDescription.toString()).isEqualTo("50% through the book")
         // And a tap on it asks for no page
-        assertThat(viewer.readout.isClickable).isFalse()
-        viewer.readout.performClick()
+        assertThat(viewer.readout.indicator.isClickable).isFalse()
+        viewer.readout.indicator.performClick()
         assertThat(ShadowDialog.getLatestDialog()).isNull()
     }
 
@@ -252,8 +251,8 @@ class BookViewerTest {
     fun aPdfsReadoutIsStillItsPage() {
         val viewer = open("six-pages.pdf").get()
         viewer.pageSays("page 5 6")
-        assertThat(viewer.readout.text.toString()).isEqualTo("5/6")
-        assertThat(viewer.readout.isClickable).isTrue()
+        assertThat(viewer.readout.indicator.text.toString()).isEqualTo("5/6")
+        assertThat(viewer.readout.indicator.isClickable).isTrue()
     }
 
     @Test

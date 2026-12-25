@@ -140,7 +140,7 @@ class ReadsAsTextTest {
         }
     }
 
-    private fun dotIsText(bytes: ByteArray): Boolean = dotOpensAsText(ByteArrayInputStream(bytes))
+    private fun dotIsText(bytes: ByteArray): Boolean = opensAs(bytes, "dot") == FileKind.TEXT
 
     /** Graphviz saves its graphs as .dot, and a graph is text, comment first or not. Issue #58. */
     @Test

@@ -40,9 +40,6 @@ internal class SwipeToRemove(context: Context, private val adapter: RowAdapter) 
             0
         }
 
-    // Holding a row does nothing now, which is the point of #39
-    override fun isLongPressDragEnabled(): Boolean = false
-
     override fun onMove(
         recyclerView: RecyclerView,
         viewHolder: RecyclerView.ViewHolder,

@@ -143,7 +143,7 @@ enum class FileKind(val page: String) {
             // A .vhd is also a virtual disk's name, which is not a file opened on a phone.
             "v", "vh", "sv", "svh", "vhd", "vhdl",
             // A Graphviz graph, shown as the text it is written in. Its other name, .dot, is a
-            // Word template's too, so the viewer asks a .dot's first bytes: see dotOpensAsText.
+            // Word template's too, so the viewer asks a .dot's first bytes: see dotReadsAsText.
             // Issue #58.
             "gv"
         )

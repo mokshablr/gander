@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -18,29 +17,19 @@ import android.os.Looper
 import android.print.PrintManager
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
-import android.text.InputType
 import android.view.GestureDetector
-import android.view.Gravity
 import android.view.KeyEvent
-import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.MimeTypeMap
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
-import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.ImageButton
-import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -53,12 +42,9 @@ import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
-import androidx.webkit.WebMessageCompat
-import androidx.webkit.WebMessagePortCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
 import com.arjun.gander.FileKind.Companion.detect
 import com.google.android.material.appbar.MaterialToolbar
 import java.io.File
@@ -842,7 +828,8 @@ open class ViewerActivity : AppCompatActivity() {
     private val nightChrome by lazy { NightChrome(this) }
 
     /** Where in the document the reader is, and the page or place kept. See [PageReadout]. */
-    private val readout: PageReadout by lazy {
+    @androidx.annotation.VisibleForTesting
+    internal val readout: PageReadout by lazy {
         PageReadout(
             this, nightChrome, channel, { webView },
             searchOpen = { search.isOpen },
@@ -850,20 +837,6 @@ open class ViewerActivity : AppCompatActivity() {
             touchExploration = ::touchExplorationOn,
         )
     }
-
-    // What the tests read and set, kept where they look for them
-    @androidx.annotation.VisibleForTesting
-    internal var pageTotal: Int
-        get() = readout.pageTotal
-        set(value) { readout.pageTotal = value }
-
-    @androidx.annotation.VisibleForTesting
-    internal var listedContents: List<ContentsEntry>
-        get() = readout.listedContents
-        set(value) { readout.listedContents = value }
-
-    @androidx.annotation.VisibleForTesting
-    internal fun showContentsList() = readout.showContentsList()
 
     private val accessibility: AccessibilityManager? by lazy {
         getSystemService(ACCESSIBILITY_SERVICE) as? AccessibilityManager

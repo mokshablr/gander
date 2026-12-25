@@ -141,10 +141,6 @@ internal object ZipNames {
     fun keyOf(charset: Charset?): String? =
         charset?.let { c -> CHOICES.firstOrNull { it.second.name() == c.name() }?.first }
 
-    /** Every name in one archive, decoded. Same order, same count. */
-    fun decode(names: List<RawName>, locale: Locale = Locale.getDefault()): List<String> =
-        read(names, locale).names
-
     /**
      * Every name in one archive, decoded, and the code page it took. [chosen] is one the reader
      * picked, which is used for every name that does not say otherwise, in place of a guess.

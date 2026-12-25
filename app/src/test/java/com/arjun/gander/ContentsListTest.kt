@@ -86,8 +86,8 @@ class ContentsListTest {
             .setDataAndType(uri, "application/pdf")
         return closing.build(ViewerActivity::class.java, intent).setup().get().apply {
             // Only a real WebView says these
-            pageTotal = 6
-            listedContents = outline
+            readout.pageTotal = 6
+            readout.listedContents = outline
         }
     }
 

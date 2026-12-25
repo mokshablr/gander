@@ -318,7 +318,7 @@ class NightChromeTest {
 
     /** Go to page, the box a PDF has. Only a real WebView says how many pages there are. */
     private fun ViewerActivity.openGoToPage(): AlertDialog {
-        pageTotal = 6
+        readout.pageTotal = 6
         findViewById<MaterialToolbar>(R.id.toolbar).menu.performIdentifierAction(R.id.action_go_to_page, 0)
         return ShadowDialog.getLatestDialog() as AlertDialog
     }

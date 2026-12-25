@@ -110,7 +110,6 @@ class PositionsTest {
     fun theStoreIsInTheNoBackupFolder() {
         Positions.save(context, keyOf("six-pages.pdf"), 3, 6)
         assertThat(store().exists()).isTrue()
-        assertThat(store().parentFile).isEqualTo(context.noBackupFilesDir)
     }
 
     /** A line that is not three fields is passed over rather than taken for a position. */

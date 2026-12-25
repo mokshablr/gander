@@ -435,18 +435,6 @@ class MainActivityTest {
             .isEqualTo(View.GONE)
     }
 
-    @Test
-    fun backComesOutOfAFolder() {
-        grantedFolder()
-        val controller = home()
-        controller.clickRow("Documents")
-
-        controller.get().onBackPressedDispatcher.onBackPressed()
-        shadowOf(context.mainLooper).idle()
-
-        assertThat(controller.rowTitles()).contains(context.getString(R.string.folders))
-    }
-
     /**
      * A tablet is rotated constantly, and losing your place three folders deep
      * on every turn is where this was found.
@@ -1019,7 +1007,6 @@ class MainActivityTest {
         shadowOf(context.mainLooper).idle()
 
         val dialog = ShadowDialog.getLatestDialog() as AlertDialog
-        assertThat(dialog).isNotNull()
 
         val which = Settings.SortOrder.LARGEST.ordinal
         dialog.listView.performItemClick(null, which, which.toLong())

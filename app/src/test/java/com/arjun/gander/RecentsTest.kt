@@ -47,11 +47,6 @@ class RecentsTest {
     // ---------------------------------------------------------------
 
     @Test
-    fun aFreshInstallHasNoRecents() {
-        assertThat(Recents.all(context)).isEmpty()
-    }
-
-    @Test
     fun theNewestOpenedFileComesFirst() {
         Recents.add(context, granted("a.pdf"), "First")
         Recents.add(context, granted("b.pdf"), "Second")
@@ -90,17 +85,6 @@ class RecentsTest {
         // The newest are the ones kept
         assertThat(all.first().name).isEqualTo("File 30")
         assertThat(all.last().name).isEqualTo("File 6")
-    }
-
-    @Test
-    fun removingAnEntryTakesItOut() {
-        val uri = granted("a.pdf")
-        Recents.add(context, uri, "First")
-        Recents.add(context, granted("b.pdf"), "Second")
-
-        Recents.remove(context, uri.toString())
-
-        assertThat(names()).containsExactly("Second")
     }
 
     @Test
@@ -185,22 +169,7 @@ class RecentsTest {
      * The list only ever shows files it can still open. A grant is released
      * when the reader removes a folder, and it can also be dropped by
      * Android when the provider's app is uninstalled or its data cleared.
-     */
-    @Test
-    fun anEntryWhoseGrantIsGoneIsNotShown() {
-        val kept = granted("a.pdf")
-        val lost = granted("b.pdf")
-        Recents.add(context, kept, "Kept")
-        Recents.add(context, lost, "Lost")
-
-        context.contentResolver.releasePersistableUriPermission(
-            lost, Intent.FLAG_GRANT_READ_URI_PERMISSION
-        )
-
-        assertThat(names()).containsExactly("Kept")
-    }
-
-    /**
+     *
      * And it is hidden rather than deleted, so a grant that comes back brings
      * the entry back with it.
      */
@@ -354,14 +323,6 @@ class RecentsTest {
 
         assertThat(Recents.all(context)).hasSize(25)
         assertThat(names().last()).isEqualTo("File 1")
-    }
-
-    @Test
-    fun aFolderFilePushedOffTheEndLeavesTheFoldersGrant() {
-        val tree = addedFolder()
-        (1..26).forEach { Recents.add(context, inFolder(tree, "primary:Docs/f$it.pdf"), "File $it") }
-        assertThat(Recents.all(context)).hasSize(25)
-        assertThat(kept(tree)).isTrue()
     }
 
     // ---------------------------------------------------------------

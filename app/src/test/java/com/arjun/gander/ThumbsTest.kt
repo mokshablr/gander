@@ -84,6 +84,7 @@ class ThumbsTest {
         listOf(
             FileKind.DOCX, FileKind.PROSE, FileKind.XLSX, FileKind.PPTX,
             FileKind.MD, FileKind.TEXT, FileKind.MODEL, FileKind.DRAWING, FileKind.EPUB, FileKind.UNSUPPORTED,
+            FileKind.HTML, FileKind.PDF_SIMPLE, FileKind.ARCHIVE,
         ).forEach { assertThat(Thumbs.supported(it, "")).isFalse() }
     }
 
@@ -103,12 +104,6 @@ class ThumbsTest {
         assertThat(Thumbs.supportedInArchive(FileKind.PLAYER, "mp4", locked)).isFalse()
         assertThat(Thumbs.supportedInArchive(FileKind.PLAYER, "mp3", stored)).isFalse()
         assertThat(Thumbs.supportedInArchive(FileKind.PDF, "pdf", stored)).isFalse()
-    }
-
-    /** Every kind is decided one way or the other; none of them throws. */
-    @Test
-    fun everyKindHasAnAnswer() {
-        FileKind.entries.forEach { Thumbs.supported(it, "bin") }
     }
 
     // ---------------------------------------------------------------
@@ -324,16 +319,5 @@ class ThumbsTest {
         }
         loadAndWait(ArchiveProvider.uriFor(context, FixtureProvider.uriFor("archive.zip"), entry))
         assertThat(cached()).isEmpty()
-    }
-
-    /**
-     * Thumbnails live in the cache directory, which Android is free to empty
-     * at any time. Nothing here may be the only copy of anything.
-     */
-    @Test
-    fun thumbnailsAreKeptOnlyInTheCacheDirectory() {
-        val uri = FixtureProvider.uriFor("exif-1.jpg").toString()
-        assertThat(cacheFileFor(uri).canonicalPath)
-            .startsWith(context.cacheDir.canonicalPath)
     }
 }

@@ -119,7 +119,9 @@ def bracket_records(fixture_path):
 # Drawing
 # ---------------------------------------------------------------------------
 
-def test_a_binary_stl_is_drawn(viewer, page):
+def test_a_binary_stl_is_drawn(viewer, page, fixture_path):
+    # As SolidWorks, among others, begins one: with the word a text STL begins with
+    assert fixture_path("bracket.stl").read_bytes()[:5] == b"solid"
     open_model(viewer, page, "bracket.stl")
     assert state(page) == "drawn"
     assert triangles(page) == BRACKET_TRIANGLES
@@ -227,14 +229,6 @@ def test_a_face_with_a_corner_out_of_range_is_not_drawn(viewer, page, made):
 # ---------------------------------------------------------------------------
 # Binary files the header gets wrong
 # ---------------------------------------------------------------------------
-
-def test_a_binary_file_that_begins_with_solid_is_read_as_binary(viewer, page, fixture_path):
-    """SolidWorks, among others, begins a binary file's header with the word a text STL
-    begins with. The fixture is one of those."""
-    assert fixture_path("bracket.stl").read_bytes()[:5] == b"solid"
-    open_model(viewer, page, "bracket.stl")
-    assert triangles(page) == BRACKET_TRIANGLES
-
 
 def test_a_count_of_zero_means_read_to_the_end(viewer, page, made, fixture_path):
     header, records = bracket_records(fixture_path)

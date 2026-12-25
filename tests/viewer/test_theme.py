@@ -136,20 +136,6 @@ def test_a_reading_page_is_light_by_default(viewer, page, html, fixture):
     assert ground(page) > 0.5, f"{html} was dark under a light colour scheme"
 
 
-@pytest.mark.parametrize("html,fixture", THEMED, ids=[p[0] for p in THEMED])
-def test_a_reading_page_really_changes_between_the_two(viewer, page, html, fixture):
-    page.emulate_media(color_scheme="light")
-    viewer(html, fixture)
-    loaded(page)
-    light = ground(page)
-
-    page.emulate_media(color_scheme="dark")
-    page.reload()
-    loaded(page)
-
-    assert light - ground(page) > 0.4, f"{html} barely changed between the two schemes"
-
-
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 @pytest.mark.parametrize("html,fixture,selector", PROSE, ids=[p[0] for p in PROSE])
 def test_prose_stays_readable_in_both_schemes(

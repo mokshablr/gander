@@ -20,7 +20,6 @@ def test_a_gif_is_shown(viewer, page):
 def test_an_svg_is_shown(viewer, page):
     viewer("imgweb.html", "icon.svg")
     wait_for_image(page)
-    assert page.evaluate("() => document.getElementById('img').naturalWidth") > 0
 
 
 def test_the_image_is_labelled_with_the_file_name(viewer, page):

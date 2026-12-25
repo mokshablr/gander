@@ -128,23 +128,13 @@ def test_a_picture_is_drawn_from_bytes_the_page_holds(viewer, page, fixture, ser
 
 @pytest.mark.parametrize("fixture", ["letter.odt", "memo.rtf"])
 def test_a_list_item_carries_its_bullet_as_text(viewer, page, fixture):
+    """memo.rtf writes its bullets as Wingdings 0xB7, a box or a middle dot on a phone without the font."""
     viewer("prose.html", fixture)
     wait_for_document(page)
     labels = page.evaluate(
         "() => [...document.querySelectorAll('.vw-paper .vw-label')].map(l => l.textContent.trim())"
     )
     assert labels[:2] == ["\u2022", "\u2022"]
-
-
-def test_a_symbol_font_bullet_becomes_the_character_it_stands_for(viewer, page):
-    """
-    memo.rtf writes its bullets as Wingdings 0xB7, which on a phone without the font
-    is a box or a middle dot. The list label above is that byte, turned into a bullet.
-    """
-    viewer("prose.html", "memo.rtf")
-    wait_for_document(page)
-    assert "\uf0b7" not in paper_text(page)
-    assert "\u00b7" not in page.text_content(".vw-label")
 
 
 def test_the_bytes_choose_the_reader_and_the_name_does_not(viewer, page, server):

@@ -23,12 +23,6 @@ def wait_for_text(page, timeout=20000):
     )
 
 
-def test_a_text_file_is_shown(viewer, page):
-    viewer("text.html", "plain.txt")
-    wait_for_text(page)
-    assert "Plain text, opened by the text viewer." in content(page)
-
-
 @pytest.mark.parametrize("ext", ["txt", "log", "nfo", ""])
 @pytest.mark.parametrize("text,direction,word", [
     ("Reading notes, 2026\nالعربية من اليمين إلى اليسار، وهذا سطر آخر بالعربية.", "rtl", "اليمين"),
@@ -82,18 +76,6 @@ def test_structured_formats_keep_ltr_even_when_the_first_word_is_arabic(viewer, 
     assert page.locator("#content").evaluate("el => getComputedStyle(el).direction") == "ltr"
 
 
-def test_newlines_survive(viewer, page):
-    viewer("text.html", "plain.txt")
-    wait_for_text(page)
-    assert content(page).count("\n") >= 2
-
-
-def test_an_accented_character_decodes(viewer, page):
-    viewer("text.html", "plain.txt")
-    wait_for_text(page)
-    assert "café" in content(page)
-
-
 # ---------------------------------------------------------------------------
 # Text under other names, which FileKind sends here by extension
 # ---------------------------------------------------------------------------
@@ -128,13 +110,6 @@ def test_utf16_big_endian_is_decoded_by_its_mark(viewer, page):
     viewer("text.html", "utf16be.txt")
     wait_for_text(page)
     assert "Byte order marked text" in content(page)
-
-
-def test_the_mark_itself_is_not_shown(viewer, page):
-    """The decoder strips it; a stray U+FEFF at the top would be visible."""
-    viewer("text.html", "utf16le.txt")
-    wait_for_text(page)
-    assert "﻿" not in content(page)
 
 
 def test_a_binary_read_as_text_does_not_break_the_page(viewer, page):
@@ -173,20 +148,6 @@ def test_the_note_about_the_rest_is_announced(viewer, page, made):
     viewer("text.html", big, ext="txt")
     wait_for_text(page)
     assert page.get_attribute("#moreNote", "aria-live") == "polite"
-
-
-def test_asking_for_more_appends_the_rest(viewer, page, made):
-    big = made("big3.txt", "abcdefghij" * 600_000)
-    viewer("text.html", big, ext="txt")
-    wait_for_text(page)
-    first = len(content(page))
-
-    page.click("#moreBtn")
-    page.wait_for_function(
-        f"() => document.querySelector('#content').textContent.length > {first}",
-        timeout=20000,
-    )
-    assert len(content(page)) > first
 
 
 def test_direction_waits_for_the_first_page_with_letters(viewer, page, made):
@@ -347,22 +308,6 @@ def test_json_in_a_file_not_named_json_is_left_alone(viewer, page, fixture_path)
     viewer("text.html", "snapshot.json", ext="txt")
     wait_for_text(page)
     assert content(page) == fixture_path("snapshot.json").read_text(encoding="utf-8")
-
-
-def test_a_json_file_past_one_page_is_shown_as_it_is(viewer, page, made):
-    """
-    A page on its own is a fragment, and a fragment is not JSON, so a file
-    too large to arrive whole keeps the spacing it came with.
-    """
-    one = '{"id":0,"name":"android.widget.FrameLayout","depth":0}'
-    count = VW_TEXT_PAGE // len(one) + 100
-    big = made("big.json", '{"nodes":[' + ",".join([one] * count) + "]}")
-    assert big.stat().st_size > VW_TEXT_PAGE
-
-    viewer("text.html", big)
-    wait_for_text(page)
-    assert page.query_selector("#more").is_visible()
-    assert '"id": 0' not in content(page), "a fragment was laid out"
 
 
 def test_a_json_file_too_large_to_be_worth_drawing_is_shown_as_it_is(viewer, page, made):

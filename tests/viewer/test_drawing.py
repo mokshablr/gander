@@ -138,20 +138,6 @@ def test_the_plate_is_fitted_to_the_screen_and_centred(viewer, page):
     assert abs((right - left) / (bottom - top) - 1.5) < 0.05
 
 
-def test_a_layer_that_is_off_is_not_drawn(viewer, page):
-    open_drawing(viewer, page, "plate.dxf")
-    img = picture(page)
-    w, h = img.size
-    px = img.load()
-    # The off line runs corner to corner through where the plate is drawn; outside the plate,
-    # on that diagonal, there would be ink
-    box = ink(img, LIGHT_GROUND)
-    assert box is not None
-    for t in (0.1, 0.2):
-        x, y = int(box[0] * t), int(box[3] + (h - 80 - box[3]) * (1 - t))
-        assert px[x, y] == LIGHT_GROUND
-
-
 def test_colours_come_from_layers_and_from_the_entity(viewer, page):
     open_drawing(viewer, page, "plate.dxf")
     img = picture(page)

@@ -6,7 +6,12 @@ links.pdf is A4, 595 by 842 points. Page 1 has a link on each line, at the heigh
 make_fixtures.py gives them, and page 3 of 5 has a "Notes" heading its internal link goes to.
 """
 
+import io
+
 import pytest
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.pdfencrypt import StandardEncryption
+from reportlab.pdfgen import canvas
 
 from helpers import RECORD_OFFERS, offered, wait_for_pdf, wait_for_page
 
@@ -100,3 +105,22 @@ def test_a_link_to_a_place_goes_to_it_partway_down_its_page(viewer, page):
     top = at(page, (0, 320), 2)[1]
     assert abs(top) <= 2, f"Notes' place is {top} px from the top of the screen"
     assert offered(page) == []
+
+
+def test_a_link_works_in_a_file_that_asked_for_its_password(viewer, page, made):
+    out = io.BytesIO()
+    c = canvas.Canvas(out, pagesize=A4, encrypt=StandardEncryption("swan"))
+    c.linkURL("https://example.com/press", (60, 690, 300, 720))
+    c.showPage()
+    c.save()
+    page.add_init_script(RECORD_OFFERS)
+    viewer("pdf.html", made("locked.pdf", out.getvalue()))
+    page.fill("#vw-pw", "swan")
+    page.keyboard.press("Enter")
+    wait_for_pdf(page, pages=1)
+    wait_for_page(page, 0)
+    # Enter clicks the card's button, and a tap straight after that is a double tap's second
+    page.wait_for_timeout(SETTLE_MS)
+    tap(page, WEBSITE)
+    page.wait_for_timeout(SETTLE_MS)
+    assert offered(page) == ["https://example.com/press"]

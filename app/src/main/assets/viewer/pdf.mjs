@@ -2632,7 +2632,7 @@ document.addEventListener("click", function (e) {
   lastClickAt = now;
   clearTimeout(linkTimer);
   linkTimer = 0;
-  if (second || selectedAtDown || locked || !doc || e.defaultPrevented) return;
+  if (second || selectedAtDown || !doc || e.defaultPrevented) return;
   var box = e.target.closest ? e.target.closest(".pg") : null;
   var slot = box && box._slot;
   if (!slot) return;

@@ -12,6 +12,7 @@
   password asks for it, as a PDF does, and a wrong one can be tried again. Gander used to say only
   that the file was protected (thanks @yeahnowhere). An `.xls` that is protected but needs no
   password in Excel opens without being asked about.
+- Links work in a PDF that needs a password. A tap on one did nothing.
 
 ## 2.15 (2026-12-20)
 

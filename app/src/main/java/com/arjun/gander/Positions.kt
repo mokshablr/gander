@@ -69,19 +69,10 @@ object Positions {
      * [length] is its size as the provider reported it, or -1.
      */
     fun keyFor(resolver: ContentResolver, uri: Uri, length: Long): String? = runCatching {
-        val head = ByteArray(HEAD_BYTES)
-        var filled = 0
-        val input = resolver.openInputStream(uri) ?: return null
-        input.use {
-            while (filled < head.size) {
-                val n = it.read(head, filled, head.size - filled)
-                if (n < 0) break
-                filled += n
-            }
-        }
-        if (filled == 0) return null
+        val head = resolver.openInputStream(uri)?.use { it.head(HEAD_BYTES) } ?: return null
+        if (head.isEmpty()) return null
         val digest = MessageDigest.getInstance("SHA-256")
-        digest.update(head, 0, filled)
+        digest.update(head)
         digest.update(length.toString().toByteArray())
         digest.digest().take(16).joinToString("") { "%02x".format(it) }
     }.getOrNull()

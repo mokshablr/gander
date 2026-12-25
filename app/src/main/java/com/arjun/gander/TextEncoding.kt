@@ -30,16 +30,7 @@ internal object TextEncoding {
     }
 
     /** Reads up to [HEAD_BYTES] from [stream], fewer only when it ends sooner. */
-    fun readHead(stream: InputStream): ByteArray {
-        val buf = ByteArray(HEAD_BYTES)
-        var n = 0
-        while (n < buf.size) {
-            val got = stream.read(buf, n, buf.size - n)
-            if (got < 0) break
-            n += got
-        }
-        return buf.copyOf(n)
-    }
+    fun readHead(stream: InputStream): ByteArray = stream.head(HEAD_BYTES)
 
     private fun hasByteOrderMark(b: ByteArray): Boolean {
         fun at(i: Int) = b.getOrNull(i)?.toInt()?.and(0xFF)

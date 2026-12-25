@@ -23,7 +23,7 @@ private val BLANKS = setOf(0x20, 0x09, 0x0A, 0x0D)
  * as text (issue #51).
  */
 internal fun unknownFileOpensAs(stream: InputStream, length: Long): FileKind {
-    val head = head(stream)
+    val head = stream.head(TEXT_HEAD_BYTES)
     return when {
         isBinaryStl(head, length) || startsAsTextStl(head) -> FileKind.MODEL
         startsAsDxf(head) -> FileKind.DRAWING
@@ -91,7 +91,7 @@ private fun dotReadsAsText(head: ByteArray): Boolean = isText(head) && !startsAs
  * 97-2003 file for the prose page.
  */
 internal fun wordFileOpensAs(stream: InputStream, ext: String): FileKind {
-    val head = head(stream)
+    val head = stream.head(TEXT_HEAD_BYTES)
     return when {
         startsAsWordXmlPackage(head) -> FileKind.DOCX
         FileKind.isLegacyDeck(ext, null) && startsAsZip(head) -> FileKind.PPTX
@@ -109,17 +109,6 @@ private const val XML_PACKAGE_NS = "http://schemas.microsoft.com/office/2006/xml
 
 private fun startsAsWordXmlPackage(head: ByteArray): Boolean =
     startsAsProseText(head) && String(head, Charsets.UTF_8).contains(XML_PACKAGE_NS)
-
-private fun head(stream: InputStream): ByteArray {
-    val head = ByteArray(TEXT_HEAD_BYTES)
-    var filled = 0
-    while (filled < head.size) {
-        val n = stream.read(head, filled, head.size - filled)
-        if (n < 0) break
-        filled += n
-    }
-    return head.copyOf(filled)
-}
 
 /**
  * Text has no zero byte in it and nearly everything else has one early, which is how git and

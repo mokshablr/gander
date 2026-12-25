@@ -576,15 +576,7 @@ internal object ZipReader {
 
     /** Whether [open] gives a stream whose first bytes read without an error. */
     private fun opens(open: () -> InputStream): Boolean = try {
-        open().use { input ->
-            val probe = ByteArray(PROBE_BYTES)
-            var read = 0
-            while (read < probe.size) {
-                val n = input.read(probe, read, probe.size - read)
-                if (n < 0) break
-                read += n
-            }
-        }
+        open().use { it.readUpTo(ByteArray(PROBE_BYTES)) }
         true
     } catch (_: Exception) {
         // Anything at all: a wrong key makes garbage, and garbage is what this is here to catch

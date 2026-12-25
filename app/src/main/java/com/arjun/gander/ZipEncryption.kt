@@ -278,12 +278,7 @@ internal object WinZipAes {
                 done += n
             }
             val code = ByteArray(CODE_SIZE)
-            var got = 0
-            while (got < CODE_SIZE) {
-                val n = input.read(code, got, CODE_SIZE - got)
-                if (n < 0) throw EOFException("zip ends early")
-                got += n
-            }
+            if (input.readUpTo(code) < CODE_SIZE) throw EOFException("zip ends early")
             if (!MessageDigest.isEqual(code, mac.doFinal().copyOf(CODE_SIZE))) {
                 throw ZipException("entry is damaged")
             }

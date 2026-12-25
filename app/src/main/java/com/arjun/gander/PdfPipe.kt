@@ -93,12 +93,7 @@ internal fun pagePixelCap(memoryClass: Int): Long =
  */
 internal fun readAnswer(input: InputStream, count: Int): ByteArray? {
     val bytes = ByteArray(count)
-    var have = 0
-    while (have < count) {
-        val n = input.read(bytes, have, count - have)
-        if (n < 0) return null
-        have += n
-    }
+    if (input.readUpTo(bytes) < count) return null
     return if (input.read() == -1) bytes else null
 }
 
@@ -160,7 +155,8 @@ internal class PagePng(
             while (y < height) {
                 if (stop()) return false
                 val n = minOf(strip, height - y)
-                if (!readFully(rows, input, 4 * width * n)) return false
+                val count = 4 * width * n
+                if (rows.readUpTo(input, count) < count) return false
                 for (row in 0 until n) {
                     filterRow(input, 4 * width * row, line)
                     deflater.setInput(line)
@@ -220,16 +216,6 @@ internal class PagePng(
         out.write(ByteBuffer.allocate(8).putInt(length).put(type).array())
         out.write(data, 0, length)
         out.write(ByteBuffer.allocate(4).putInt(crc.value.toInt()).array())
-    }
-
-    private fun readFully(input: InputStream, into: ByteArray, count: Int): Boolean {
-        var have = 0
-        while (have < count) {
-            val n = input.read(into, have, count - have)
-            if (n < 0) return false
-            have += n
-        }
-        return true
     }
 
     companion object {

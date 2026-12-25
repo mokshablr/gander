@@ -809,17 +809,15 @@ function vwXlsxBorder(xml, theme, palette) {
   function side(names) {
     for (var k = 0; k < names.length; k++) {
       var el = vwXmlFirst(xml, names[k]);
-      if (!el) continue;
-      var colour = vwXmlFirst(el[1], "color");
-      return vwBorderLine(vwXmlAttr(el[0], "style"), colour && !vwXmlOn(colour[0], "auto") ? vwXlColour(colour[0], theme, palette) : null);
+      if (el) return vwXlsxLine(el, theme, palette);
     }
     return null;
   }
   return { l: side(["left", "start"]), r: side(["right", "end"]), t: side(["top"]), b: side(["bottom"]) };
 }
 
-/* A table style's line between its rows or its columns, [el] its horizontal or vertical element */
-function vwInnerLine(el, theme, palette) {
+/* One line of a border, or a table style's between its rows or its columns, [el] its element */
+function vwXlsxLine(el, theme, palette) {
   var colour = vwXmlFirst(el[1], "color");
   return vwBorderLine(vwXmlAttr(el[0], "style"), colour && !vwXmlOn(colour[0], "auto") ? vwXlColour(colour[0], theme, palette) : null);
 }
@@ -1278,8 +1276,8 @@ function vwXlsxStyles(wb, looks) {
       var inside = vwXmlFirst(dxf[1], "border");
       if (inside) {
         var h = vwXmlFirst(inside[1], "horizontal"), v = vwXmlFirst(inside[1], "vertical");
-        if (h) e.lineh = vwInnerLine(h, theme, palette);
-        if (v) e.linev = vwInnerLine(v, theme, palette);
+        if (h) e.lineh = vwXlsxLine(h, theme, palette);
+        if (v) e.linev = vwXlsxLine(v, theme, palette);
       }
       var size = vwXmlAttr(element[0], "size");
       if (size) e.size = +size;
@@ -1291,22 +1289,11 @@ function vwXlsxStyles(wb, looks) {
 
   // Each sheet's part, from the workbook's list of its sheets and where its relationships point
   var book = dir.workbooks[0].replace(/^\//, "");
-  var folder = book.replace(/[^\/]*$/, "");
-  var targets = {};
-  vwXmlAll(vwXmlText(part(folder + "_rels/" + book.slice(folder.length) + ".rels")), "Relationship")
-    .forEach(function (rel) { targets[vwXmlAttr(rel[0], "Id")] = vwXmlAttr(rel[0], "Target"); });
+  var targets = vwRelations(book, part);
   var list = vwXmlFirst(vwXmlText(part(book)), "sheets");
   var paths = vwXmlAll(list ? list[1] : "", "sheet").map(function (sheet) {
     var id = /\s[\w.-]+:id\s*=\s*["']([^"']*)["']/.exec(sheet[0]);
-    var target = id && targets[id[1]];
-    if (!target) return null;
-    if (target.charAt(0) === "/") return target.slice(1);
-    var path = (folder + target).split("/"), out = [];
-    path.forEach(function (step) {
-      if (step === "..") out.pop();
-      else if (step !== ".") out.push(step);
-    });
-    return out.join("/");
+    return id && targets[id[1]] ? targets[id[1]].path : null;
   });
 
   var sheetParts = paths.map(function (path) { return path ? part(path) : null; });

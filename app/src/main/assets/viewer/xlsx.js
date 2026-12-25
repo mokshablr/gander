@@ -445,12 +445,7 @@ Sheet.prototype.filled = function (r, c) {
 Sheet.prototype.cellsOf = function (r, cols, rows) {
   var out = [], list = this.rowMerges[r];
   for (var i = 0; i < cols.length; i++) {
-    var c = cols[i], merge = null;
-    if (list) {
-      for (var q = 0; q < list.length; q++) {
-        if (c >= list[q].s.c && c <= list[q].e.c) { merge = list[q]; break; }
-      }
-    }
+    var c = cols[i], merge = list ? this.mergeAt(r, c) : null;
     if (!merge) {
       out.push([c, 1, 1, null]);
       continue;

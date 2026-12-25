@@ -192,8 +192,7 @@ var finding = {
   /* The page the last step went to, until it has been drawn, and where the step left the scroll */
   seeking: 0,
   top: 0,
-  building: false,
-  built: 0
+  building: false
 };
 
 /*
@@ -1971,7 +1970,6 @@ function buildIndex() {
   if (finding.pages || finding.building) return;
   finding.building = true;
   finding.pages = new Array(doc.numPages);
-  finding.built = 0;
 
   var next = 1;
   function step() {
@@ -1995,7 +1993,6 @@ function buildIndex() {
          document because one page will not parse would be the worse answer. */
       finding.pages[n - 1] = "";
     }).then(function () {
-      finding.built = n;
       /* Results grow as the index does rather than the box waiting for the end of a
          long document, so the count climbs while it works. Only the page just read
          is scanned; see the note on rerun() about why not all of them. */

@@ -97,7 +97,7 @@ def sketch(page, text):
       const fills = [];
       for (const k in s.fills) fills.push({ colour: s.fills[k].colour, faint: s.fills[k].faint, xy: s.fills[k].xy });
       return { min: s.min, max: s.max, shape: s.shape, count: s.count, units: s.units,
-        strokes: strokes, fills: fills, texts: s.texts, skipped: s.skipped, paper: !!s.paper };
+        strokes: strokes, fills: fills, texts: s.texts, skipped: s.skipped };
     }""", text)
 
 

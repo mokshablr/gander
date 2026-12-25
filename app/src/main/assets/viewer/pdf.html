@@ -232,9 +232,8 @@
      * Nothing here sets user-select: none on an ancestor of this, so the caret lands in
      * it either way; measured, and the seam reads identically with this line reverted.
      * It is declared so that staying true is a property of this rule rather than of
-     * what the rest of the stylesheet happens not to say, the same argument as the
-     * spacing properties on .hiddenCanvasElement. Without it, an ancestor rule added
-     * later would silently reopen the strip.
+     * what the rest of the stylesheet happens not to say. Without it, an ancestor rule
+     * added later would silently reopen the strip.
      */
     user-select: text;
   }
@@ -405,33 +404,6 @@
 
   /* An image standing in for text is not text to select. */
   .textLayer span[role="img"] { user-select: none; cursor: default; }
-
-  /*
-   * pdf.js's measuring canvas, which is not part of any page.
-   *
-   * TextLayer appends one of these to the body and reads glyph widths off it to
-   * compute --scale-x. Upstream's stylesheet hides it and ours did not, so it stood
-   * in the body at the HTML default 300x150 until the first measurement zeroed its
-   * backing store. A 2D context does not care about layout, which is why it can be
-   * hidden and still measure.
-   *
-   * The two spacing properties are upstream's too, and are the half worth
-   * understanding: this element inherits from the body, and inherited letter-spacing
-   * reaches measureText and corrupts the width every --scale-x is derived from.
-   * Nothing here sets either, so nothing is wrong today. They are declared so that
-   * stays a property of this rule rather than of what the rest of the stylesheet
-   * happens not to say.
-   */
-  .hiddenCanvasElement {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 0;
-    height: 0;
-    display: none;
-    letter-spacing: normal;
-    word-spacing: normal;
-  }
 
   /*
    * Search hits. Registered as Ranges through CSS.highlights rather than by wrapping

@@ -96,10 +96,8 @@
   border-collapse: collapse;
   max-width: 100%;
 }
-.vw-paper td, .vw-paper th {
+.vw-paper td {
   vertical-align: top;
-  font-weight: inherit;
-  text-align: inherit;
   padding: 0;
 }
 

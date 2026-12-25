@@ -272,7 +272,6 @@ Sheet.prototype.lay = function (room) {
     if (m.e.r > lastRow) lastRow = Math.min(m.e.r, Math.max(cellRow, m.s.r) + MERGE_REACH);
     if (m.e.c > lastCol) lastCol = Math.min(m.e.c, Math.max(cellCol, m.s.c) + MERGE_REACH);
   });
-  this.merges = merges;
 
   // Columns: every one to the last cell, then empty ones to the edge of the screen
   var fitted = style.widths ? null : this.fit(lastCol);

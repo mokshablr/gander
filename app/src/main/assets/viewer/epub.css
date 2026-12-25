@@ -103,9 +103,3 @@ body { font-family: sans-serif; }
   font-size: calc(13px * var(--epub-own, 1));
   color: var(--epub-quiet);
 }
-
-/* A book printed from here would be the one chapter on screen, so nothing offers it; this
-   only keeps the page's own parts off any paper that does come out. */
-@media print {
-  .epub-bar, .epub-turn { display: none !important; }
-}

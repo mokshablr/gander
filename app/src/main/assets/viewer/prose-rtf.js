@@ -163,7 +163,7 @@ function rtfCopy(bag) {
  */
 function rtfFlow(container, top) {
   return { container: container, top: top, para: null, run: null, runKey: null,
-    label: null, rows: [], cells: [], cell: null, nested: [], fresh: true };
+    label: null, rows: [], cells: [], cell: null, nested: [] };
 }
 
 /* ------------------------------------------------------------------------------------
@@ -336,7 +336,6 @@ function rtfClosePara(state, flow, pf, always) {
   flow.para = null;
   flow.run = null;
   flow.runKey = null;
-  flow.fresh = false;
 }
 
 /* ------------------------------------------------------------------------------------
@@ -560,9 +559,6 @@ function rtfDestination(word) {
       return "listtext";
     case "sv":
       return "shapevalue";
-    case "shppict": case "shpinst": case "shp": case "shptxt": case "fldrslt": case "field":
-    case "ud": case "result": case "object": case "shpgrp": case "sp":
-      return "same";
     default:
       return RTF_SKIPPED[word] ? "skip" : null;
   }
@@ -576,7 +572,6 @@ function rtfWord(state, word, param, has) {
   if (g.fresh) {
     g.fresh = false;
     var dest = rtfDestination(word);
-    if (dest === "same") dest = null;
     if (g.starred && !dest && !/^(shppict|shpinst|ud|fldrslt)$/.test(word)) dest = "skip";
     g.starred = false;
     if (dest) {
@@ -700,7 +695,6 @@ function rtfWord(state, word, param, has) {
     case "trrh": state.row.height = param; return;
     case "trqc": state.row.align = "center"; return;
     case "trqr": state.row.align = "right"; return;
-    case "clmgf": state.row.pending.mergesAcross = true; return;
     case "clmrg": state.row.pending.mergedAcross = true; return;
     case "clvmgf": state.row.pending.mergesDown = true; return;
     case "clvmrg": state.row.pending.mergedDown = true; return;

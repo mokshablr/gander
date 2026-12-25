@@ -40,10 +40,8 @@ function vwProseOpen(container) {
     count: 0,
     base: "",         // the class every sheet carries: the document's default font
     layout: null,
-    sheet: null,
     body: null,       // where the reader appends paragraphs and tables
-    notes: null,
-    urls: []
+    notes: null
   };
 }
 
@@ -93,7 +91,6 @@ function vwProseSheet(prose, layout) {
   if (layout.footer) part("vw-footer", layout.footer);
 
   prose.wrap.appendChild(sheet);
-  prose.sheet = sheet;
   prose.body = body;
   prose.notes = null;
   return body;
@@ -230,7 +227,6 @@ function vwProseDeclare(s, bag) {
   }
 
   if (bag.valign) s.verticalAlign = bag.valign;
-  if (bag.width != null) s.width = vwProsePt(bag.width);
   if (bag.minHeight != null) s.height = vwProsePt(bag.minHeight);
 }
 
@@ -532,7 +528,6 @@ function vwProsePicture(prose, bytes, width, height, alt) {
     return box;
   }
   var url = URL.createObjectURL(new Blob([bytes], { type: type }));
-  prose.urls.push(url);
   return vwProseImg(url, width, height, alt);
 }
 

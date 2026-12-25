@@ -114,7 +114,6 @@ def main():
         " * and a colour, a colour as [theme, tint] or a value. size is how many rows or columns a stripe is.\n"
         " */\n"
         "var VW_TABLE_STYLES = " + body + ";\n"
-        "var VW_TABLE_ELEMENTS = " + json.dumps(ELEMENTS) + ";\n"
     )
     print(f"{OUT.relative_to(OUT.parents[5])}: {len(table)} entries, {OUT.stat().st_size:,} bytes")
 

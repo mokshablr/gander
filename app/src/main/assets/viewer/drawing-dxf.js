@@ -1359,7 +1359,6 @@ function vwDxfDraw(d, sk, ctx, ent) {
         // A solid fill, or a pattern too fine to draw line by line, drawn faint
         var fill = { colour: colour, faint: !solid };
         for (var pi = 0; pi < hp.paths.length; pi++) vwDxfRun(sk, plane, hp.paths[pi], true, fill, true);
-        if (solid) sk.fillsAreas = true;
       }
       sk.count++;
       return;
@@ -1784,7 +1783,6 @@ function vwDxfRead(text, most) {
     else vwDxfDraw(d, sk, ctx, e);
   }
   if (!sk.count && paper.length) {
-    sk.paper = true;
     for (var p = 0; p < paper.length; p++) vwDxfDraw(d, sk, ctx, paper[p]);
   }
   vwDxfRays(sk);

@@ -288,9 +288,7 @@ function vwDrawPrepare(sketch) {
     d.texts.push({
       x: text.x - ox, y: text.y - oy, ax: text.ax, ay: text.ay, bx: text.bx, by: text.by,
       lines: vwDrawWrap(text), h: text.h, v: text.v, block: text.block, spacing: text.spacing,
-      fit: text.fit, colour: vwDrawPaint(text.colour),
-      // How far the words reach from their anchor, in heights, to leave out what is off screen
-      reach: 1
+      fit: text.fit, colour: vwDrawPaint(text.colour)
     });
   }
   for (var q = 0; q < sketch.points.length; q++) {
@@ -350,7 +348,7 @@ function vwDrawWrap(text) {
   return out;
 }
 
-/* Each text's widest line, in heights, and so how far it reaches. */
+/* Each text's widest line, in heights, and so how far it reaches, to leave out what is off screen. */
 function vwDrawMeasureTexts(texts) {
   var ctx = vwDrawCtx;
   ctx.font = vwDrawFont(100);

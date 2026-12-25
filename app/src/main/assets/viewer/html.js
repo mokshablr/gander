@@ -16,7 +16,7 @@
  * to the reader by the app, as in the other documents (#91). A link within the page scrolls to
  * its place, and a link to another file is plain text.
  */
-var vwHtml = (function () {
+(function () {
   /*
    * What DOMPurify takes out beyond its own list. Stylesheets are read before it runs and put in
    * the shadow tree as they are; a linked one names a file Gander was not given. The rest would
@@ -176,6 +176,4 @@ var vwHtml = (function () {
       vwSpot.keep(function () { return body; });
     })
     .catch(function (e) { vwOpenFailed("Could not show this web page", String(e)); });
-
-  return { encodingOf: encodingOf };
 })();

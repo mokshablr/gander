@@ -350,7 +350,6 @@ function docApplyChp(chp, base, code, at, len, b) {
     case 0x2A53: chp.strike = b[at] ? "double" : false; break;
     case 0x0855: chp.special = !!b[at]; break;
     case 0x0806: chp.data = !!b[at]; break;
-    case 0x080A: chp.ole = !!b[at]; break;
     case 0x2A3E: chp.underline = DOC_KUL[b[at]] !== undefined ? DOC_KUL[b[at]] : true; break;
     case 0x2A42: chp.color = DOC_ICO[b[at] & 31] || null; break;
     case 0x6870: chp.color = docCv(b, at); break;
@@ -358,8 +357,6 @@ function docApplyChp(chp, base, code, at, len, b) {
     case 0x4845: chp.rise = docI16(b, at); break;
     case 0x2A48: chp.position = b[at] === 1 ? "super" : b[at] === 2 ? "sub" : null; break;
     case 0x4A4F: chp.ftc = docU16(b, at); break;
-    case 0x4A50: chp.ftcFE = docU16(b, at); break;
-    case 0x4A51: chp.ftcOther = docU16(b, at); break;
     case 0x8840: chp.spacing = docI16(b, at) / 20; break;
     case 0x2A0C: chp.highlight = DOC_ICO[b[at] & 31] || null; break;
     case 0x4866: chp.background = docShd80(b, at); break;
@@ -369,7 +366,6 @@ function docApplyChp(chp, base, code, at, len, b) {
     case 0x4A30: chp.istd = docU16(b, at); break;
     case 0x2A33: break;   // plain: handled by the caller, which resets to the style
     case 0x0800: chp.deleted = !!b[at]; break;
-    case 0x0802: chp.fieldHidden = !!b[at]; break;
   }
 }
 
@@ -428,14 +424,12 @@ function docApplyPap(pap, code, at, len, b) {
 function docApplyTap(pap, code, at, len, b) {
   // 108 twips either side of a cell's text is Word's own default, used when a row
   // says nothing, which a row Word itself wrote often does
-  var tap = pap.tap || (pap.tap = { edges: [], cells: [], left: 0, gap: 5.4, pad: [null, null, null, null] });
+  var tap = pap.tap || (pap.tap = { edges: [], cells: [], gap: 5.4, pad: [null, null, null, null] });
   var i, n, cell;
   switch (code) {
     case 0x5400: case 0x548A: tap.align = ["left", "center", "right"][docU16(b, at)] || null; break;
-    case 0x9601: tap.left = docI16(b, at) / 20; break;
     case 0x9602: tap.gap = docI16(b, at) / 20; break;
     case 0x9407: tap.height = docI16(b, at) / 20; break;
-    case 0x3404: tap.header = !!b[at]; break;
     case 0xD608: case 0xD606:
       n = b[at];
       if (n > 63 || len < 1 + (n + 1) * 2) break;
@@ -449,7 +443,7 @@ function docApplyTap(pap, code, at, len, b) {
         if (t + tcSize > at + len) { tap.cells.push({}); continue; }
         var grf = docU16(b, t);
         cell = {
-          mergedAcross: !!(grf & 2), mergesAcross: !!(grf & 1),
+          mergedAcross: !!(grf & 2),
           vertMerge: !!(grf & 0x20), vertRestart: !!(grf & 0x40),
           valign: ["top", "middle", "bottom"][(grf >> 7) & 3] || "top"
         };
@@ -570,10 +564,8 @@ function docOpen(bytes) {
     table: file.stream(flags & 0x200 ? "1Table" : "0Table"),
     data: file.stream("Data"),
     old: old,
-    nFib: nFib,
     lid: docU16(main, 6),
-    fcMin: docU32(main, 0x18),
-    fcMac: docU32(main, 0x1C)
+    fcMin: docU32(main, 0x18)
   };
   if (!doc.table) {
     if (old) doc.table = main;   // a Word 6 file keeps its tables in the one stream
@@ -821,7 +813,7 @@ function docRunFrom(runs, cp) {
 function docStyles(doc) {
   var b = doc.table;
   var entry = doc.at.stsh;
-  var styles = { list: [], done: {}, headings: {} };
+  var styles = { list: [], done: {} };
   if (!entry || entry.lcb < 4 || entry.fc + entry.lcb > b.length) return styles;
 
   var cbStshi = docU16(b, entry.fc);
@@ -841,19 +833,16 @@ function docStyles(doc) {
     var istdBase = docU16(b, std + 2) >> 4;
     var cupx = docU16(b, std + 4) & 0x0F;
     var nameAt = std + cbStd;
-    var name = "";
     var upxAt;
     if (doc.old) {
       var cch = b[nameAt];
-      for (var c = 0; c < cch; c++) name += String.fromCharCode(b[nameAt + 1 + c]);
       upxAt = nameAt + 1 + cch + 1;
     } else {
       var cch2 = docU16(b, nameAt);
-      for (var c2 = 0; c2 < cch2 && c2 < 128; c2++) name += String.fromCharCode(docU16(b, nameAt + 2 + c2 * 2));
       upxAt = nameAt + 2 + cch2 * 2 + 2;
     }
     if (upxAt & 1) upxAt++;
-    var style = { sti: sti, stk: stk, base: istdBase === 0x0FFF ? null : istdBase, name: name, papx: null, chpx: null };
+    var style = { base: istdBase === 0x0FFF ? null : istdBase, papx: null, chpx: null };
     var stop = std + cb;
     for (var u = 0; u < cupx && upxAt + 2 <= stop; u++) {
       var cbUpx = docU16(b, upxAt);
@@ -964,7 +953,7 @@ function docLists(doc) {
     if (at + 28 > end) return null;
     var lvl = {
       start: docI32(b, at), nfc: b[at + 4], align: ["left", "center", "right"][b[at + 5] & 3] || "left",
-      legal: !!(b[at + 5] & 4), noRestart: !!(b[at + 5] & 8), follow: b[at + 15],
+      follow: b[at + 15],
       papx: null, chpx: null, text: "", places: []
     };
     var cbChpx = b[at + 24];

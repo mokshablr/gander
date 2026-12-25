@@ -976,10 +976,6 @@ function vwReadRtf(buffer, container) {
   state.group = { dest: "body", cf: rtfNewChar(state), pf: rtfNewPara(), uc: 1, flow: body, fresh: false };
   var stack = [];
 
-  /*
-   * The first sheet waits for the first word of the body, because the paper size, the
-   * default font and the header all come before it and a sheet is made with all three.
-   */
   state.sheet = function () {
     var layout = state.layout;
     layout.header = function (el) {

@@ -595,7 +595,6 @@ var vwEpub = (function () {
     }
     var tongue = all(doc, "language")[0];
     if (tongue && clean(tongue.textContent)) host.lang = clean(tongue.textContent);
-    // After the language, which the title takes where the package names none
 
     var spineEl = all(doc, "spine")[0];
     var goes = spineEl ? clean(spineEl.getAttribute("page-progression-direction")).toLowerCase() : "";
@@ -1925,7 +1924,7 @@ var vwEpub = (function () {
   };
 
   /* What the app sends besides search: "e<n>" for an entry of the contents list, which the app
-     shows, and "x" for Back while something of the page's own is open over the book */
+     shows, and "x" for Back while there is a place to go back to, as over() says */
   window.vwPageCommand = function (msg) {
     var verb = msg.charAt(0);
     if (verb === "e" && opened) goToEntry(vwContentsEntry(contentsKept, msg));
@@ -2176,9 +2175,8 @@ var vwEpub = (function () {
   /*
    * A tap on the outer third of the page turns it, as in a reading app: the right a screen on and
    * the left a screen back, or the other way round in a book read right to left, where Next is on
-   * the left. A link, a control, a selection being let go of, a page pinched larger, or anything
-   * open over the book keeps the tap, and so does a click no finger made, from a key or a screen
-   * reader, which has no side.
+   * the left. A link, a control, a selection being let go of or a page pinched larger keeps the
+   * tap, and so does a click no finger made, from a key or a screen reader, which has no side.
    */
   document.addEventListener("click", function (e) {
     if (e.defaultPrevented || e.detail === 0 || selectedAtDown || shown < 0 || !onPage) return;

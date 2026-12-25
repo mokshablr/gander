@@ -39,7 +39,7 @@ var VW_MODEL_MARGIN = 1.12;
 var VW_MODEL_ZOOM_MIN = 0.25;
 var VW_MODEL_ZOOM_MAX = 100;
 
-/* Screen widths a drag across the narrower side of the screen turns the model through. */
+/* Radians a drag across the narrower side of the screen turns the model through. */
 var VW_MODEL_TURN = 3.6;
 
 /*
@@ -510,7 +510,7 @@ function vwModelQueue() {
   requestAnimationFrame(vwModelDraw);
 }
 
-/* The model's centre and radius, which the view works in: the model is one unit across. */
+/* The model's centre and radius, which the view works in: the model reaches one unit from its centre. */
 function vwModelFrame(mesh) {
   var c = [0, 1, 2].map(function (i) { return (mesh.min[i] + mesh.max[i]) / 2; });
   var h = [0, 1, 2].map(function (i) { return (mesh.max[i] - mesh.min[i]) / 2; });

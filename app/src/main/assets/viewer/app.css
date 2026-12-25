@@ -2,10 +2,8 @@
  * The palette, once.
  *
  * These are the app's own roles, and every viewer that links this file reads them
- * rather than retyping the hex. Before this they were hand-copied into five pages,
- * which is how text.html and md.html came to keep a cool ground under a warm card:
- * the shared rule moved and their own copy did not. A viewer that wants a different
- * ground now sets the token, so the card, the accent and the ink follow it.
+ * rather than retyping the hex. A viewer that wants a different ground sets the token,
+ * so the card, the accent and the ink follow it.
  *
  * pdf.html, pptx.html and imgweb.html paint their own and are still left alone.
  */
@@ -32,8 +30,8 @@
    * arrives at about 6 dp and the 420px cap at under half the screen, so the sentence
    * that is the only thing on the screen is the one thing on it nobody can read.
    *
-   * So the card multiplies every measurement back up by this, and the five viewers with
-   * no viewport meta - pdf, docx, pptx, xlsx and imgweb - set it to 980/360 rounded up.
+   * So the card multiplies every measurement back up by this, and the six viewers with no
+   * viewport meta - pdf, pdfsimple, docx, prose, pptx and imgweb - set it to 980/360 rounded up.
    * Sized for the narrowest phone, so a wide one gets a card that is a little generous
    * rather than one nobody can read. Written as calc() against the dp the card would
    * otherwise use, so the relationship stays legible instead of arriving as
@@ -180,9 +178,7 @@ body {
 
 /*
  * An error is the same card as every other, with its title and a stripe down its side in the
- * error colour. It was a card filled red, which on a dark phone came out as a slab of dark red
- * that read as an alarm rather than as a file Gander could not show, and it looked like no other
- * card in the app: the password prompt and the unknown-format card are both this plain card.
+ * error colour.
  */
 .vw-error {
   text-align: left;
@@ -286,11 +282,8 @@ body {
  * worked since they were written. The values are the app's own night roles, so passing
  * from the file list into a document does not change temperature.
  *
- * pdf.html, pptx.html and imgweb.html paint their own dark ground and are left alone.
  * The document itself stays as the document: a Word page is paper and is white at
- * midnight too. Turning the contents over is a separate thing and is asked for
- * separately: night mode, issue #19, which lives in pdf.html because it is a colour
- * matrix over the finished page rather than anything a stylesheet can say.
+ * midnight too. Turning the contents over is night mode, which is asked for separately.
  */
 @media (prefers-color-scheme: dark) {
   :root {

@@ -6,11 +6,10 @@
  * and "c" come in, and "<at> <total> <done>" goes back, <at> counting from one and nought when
  * there is nothing to be at. See PortMessage.kt, which reads it.
  *
- * These pages were searched with Chromium's own find until now, which sees only what is in the
- * DOM, and two of them keep part of their document out of it: a workbook draws one sheet at a
- * time, and a large text file its first five megabytes until asked for more. A match on the
- * second sheet was never found, and the count said so as if it had looked. Here each page is
- * searched in its own text, all of it, highlighted in the colours a PDF's matches have.
+ * Chromium's own find sees only what is in the DOM, and two of these pages keep part of their
+ * document out of it: a workbook draws one sheet at a time, and a large text file its first five
+ * megabytes until asked for more. Here each page is searched in its own text, all of it,
+ * highlighted in the colours a PDF's matches have.
  *
  * A page marks the element its document is drawn into with data-vw-find. One whose document is
  * not all in that element at once also defines window.vwFindParts, see parts().

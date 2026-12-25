@@ -348,9 +348,9 @@ function blank(slot) {
    * fling settled at 550 MB and stayed there with nothing left on screen to account
    * for it. With it, the same fling settles back to roughly where it opened.
    *
-   * cleanup() declines while a render is outstanding, which is why this runs only
-   * for a page in the drawn state, and it is safe to call again later: the page is
-   * rebuilt from the file if the reader comes back to it.
+   * cleanup() declines while a render is outstanding, and does its work once that ends, as
+   * above. It is safe to call again later: the page is rebuilt from the file if the reader
+   * comes back to it.
    */
   if (slot.page) {
     slot.page.cleanup();
@@ -1529,24 +1529,11 @@ function textLayerFor(slot, page, viewport) {
 }
 
 /*
- * A note on what is deliberately not here.
- *
- * pdf.js's viewer bounds a stray selection with an .endOfContent block that it moves
- * next to the growing end of the range on every selectionchange, and this file carried
- * a port of it. It is gone, and the stylesheet rules for it with it, because padRows()
- * below leaves nothing for it to catch: measured across the two documents from issue
- * #22, hit boxes now cover 100% of a page and 96% of the worst illustrated one, where
- * that machinery existed only to answer the uncovered part.
- *
- * It was not free, either. It ran on every selectionchange, which a finger produces
- * about fifty times a second, and moved the block in every registered layer. When that
- * churn landed in a layer above the viewport, Chromium's scroll anchoring compensated
- * and jumped the view: traced at 3418 to 2899 in a single step. Guarding the churn made
- * it cheaper; removing it makes a drag touch the DOM not at all.
- *
- * If a document ever turns up that padRows() cannot cover, the symptom is a selection
- * that freezes at a constant length while the finger keeps moving, and the answer is to
- * find the hole rather than to put this back.
+ * Left out on purpose: the .endOfContent block that pdf.js's viewer moves next to the
+ * growing end of a selection, to bound a stray one. padRows() below leaves it nothing to
+ * catch, and moving it on every selectionchange makes Chromium's scroll anchoring jump the
+ * view. A selection that freezes while the finger keeps moving means a hole in padRows()
+ * to find, not a reason to put the block back.
  */
 
 /* Rows are sorted twice, so the comparators are shared rather than a fresh closure
@@ -1570,7 +1557,7 @@ function padRows(container, divs) {
    * back out of a computed style.
    *
    * pdf.js writes --scale-x and --rotate inline on each span and --min-font-size once
-   * on the container; the stylesheet contract above says so. The transform it composes
+   * on the container; the stylesheet contract in pdf.html says so. The transform it composes
    * is rotate() scaleX(--scale-x) scale(1 / --min-font-size), so a padding written here
    * is not rendered at the size it is written: sideways it is scaled by
    * --scale-x / --min-font-size, and not by --scale-x, and downwards by
@@ -2059,7 +2046,7 @@ function rerun() {
  * Put the highlights on the pages that are currently showing.
  *
  * Only drawn pages have anything to highlight, so this covers the band and draw()
- * calls markSlot again for a page that comes back later. The registry is rebuilt
+ * calls this again for a page that comes back later. The registry is rebuilt
  * whole each time rather than edited, because a Range whose nodes have been thrown
  * away is not something to keep.
  */
@@ -2247,8 +2234,8 @@ function report() {
  * the rest of this file would lead you to write. An observer's root rect is the layout
  * viewport by specification, and is deliberately unaffected by pinch zoom on the
  * grounds that zooming is a magnifying glass and must not change layout. This page
- * lays out at a fixed 980 CSS px that the WebView zooms to fit, see the note in the
- * head, so an observer would confidently name the page under the middle of a viewport
+ * lays out at a fixed 980 CSS px that the WebView zooms to fit, see the note in
+ * pdf.html's head, so an observer would confidently name the page under the middle of a viewport
  * the reader cannot see. distance() lives with that same approximation because
  * ordering renders by it is close enough. A number on screen is not.
  */
@@ -2685,9 +2672,7 @@ function askPassword(updatePassword, reason) {
 /*
  * getDocument hands back a loading task and the password callback lives on that
  * task, so chaining .promise straight off the call throws away the only object
- * that could have carried it. That was the whole of this bug: onPassword could
- * never fire, and an encrypted PDF fell through to the bottom .catch to show its
- * reader a raw PasswordException. Both ways in below go past here.
+ * that could have carried it. Both ways in below go past here.
  */
 function vwUnlockable(task) {
   task.onPassword = askPassword;
@@ -2814,11 +2799,9 @@ function vwFailure(e) {
  * Both bands are in pixels off PAGE_PITCH rather than percentages of the viewport,
  * for the reason set out beside DRAW_PAGES.
  *
- * Neither observer unobserves anything. The first version of this dropped each
- * target as it fired, which was how it guaranteed a page was drawn once, and it also
- * meant a page leaving the band was never heard about again. Being told when a page
- * goes away is the whole basis of cancelling and releasing, so the guarantee has
- * moved into the slot state instead: want() ignores anything not blank.
+ * Neither observer unobserves anything, since hearing that a page has left the band is
+ * what cancels and releases it. A page is still drawn only once: want() ignores anything
+ * not blank.
  *
  * Both are built again when a pinch settles the pages at another width. A margin is
  * fixed when an observer is made, and the bands are counted in pages as the pages are
@@ -2855,7 +2838,7 @@ function observePages() {
 }
 
 /* Skipped entirely below the pdf.js floor. The card is already on screen from the
-   classic guard above, so reading the document would only end in vwStatusDone
+   guard in pdf-setup.js, so reading the document would only end in vwStatusDone
    hiding the very element that card lives in. A function rather than a bare
    promise so nothing is fetched just by evaluating this. */
 if (!vwPdfBlocked) {
@@ -2903,10 +2886,7 @@ if (!vwPdfBlocked) {
 
            The underscore is not decoration. Element.slot is a real DOM property, a
            DOMString reflecting the shadow-DOM slot attribute, so assigning an object
-           to box.slot stores "[object Object]" and reads it back as that string.
-           Every page then failed the state check in want() and stayed blank, with
-           only page 1 ever drawn, which looks like a memory improvement right up
-           until you look at the screen. */
+           to box.slot stores "[object Object]" and reads it back as that string. */
         box._slot = slot;
         slots.push(slot);
         frag.appendChild(box);
@@ -2930,7 +2910,7 @@ if (!vwPdfBlocked) {
       var unscaled = page.getViewport({ scale: 1 });
       pages.style.setProperty(
         "--pg-ratio", String(unscaled.width / unscaled.height));
-      /* Derived rather than measured: the same number the CSS above will lay out to,
+      /* Derived rather than measured: the same number the CSS in pdf.html will lay out to,
          without a layout read to ask what it did. The gap is read from --pg-gap rather
          than written here a second time; see the token's note in the stylesheet. */
       PAGE_PITCH = PAGE_WIDTH * (unscaled.height / unscaled.width) +

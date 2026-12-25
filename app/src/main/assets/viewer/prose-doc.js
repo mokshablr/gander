@@ -2,7 +2,7 @@
 
 /*
  * Word 97-2003, the binary .doc, read into the pages prose-draw.js draws. Discussion
- * #27 and the README's oldest caveat.
+ * #27.
  *
  * A .doc is a small filesystem (the "compound file": a FAT and a directory of streams)
  * holding three streams that matter. WordDocument starts with the FIB, a table of

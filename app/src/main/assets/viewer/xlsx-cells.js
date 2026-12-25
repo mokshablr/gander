@@ -35,7 +35,7 @@ function vwSheetCells(grid, bar, host) {
   }
   /* The td of row [tr] at [x] across the screen, or null */
   function cellAcross(tr, x) {
-    // A box inside CSS host.zoom() reads in the host.zoom()'s own px before Chromium 128, and in the page's since: see seen()
+    // A box inside CSS zoom reads in the zoom's own px before Chromium 128, and in the page's since: see seen()
     var at = x * (host.probe.getBoundingClientRect().height / 100 || 1) / host.zoom();
     for (var i = 0; i < tr.cells.length; i++) {
       var box = tr.cells[i].getBoundingClientRect();

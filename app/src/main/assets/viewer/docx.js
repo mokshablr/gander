@@ -19,12 +19,8 @@ document.createElement = function (name, options) {
 /*
  * docx-preview draws a run set as subscript or superscript twice and keeps the second
  * drawing: renderRun, in 0.4.0 and still in 0.4.1 and on its main branch. Whatever the
- * first drawing did besides make elements stays done. A tab in it joins the tabs that are
- * lined up against their paragraph's stops half a second after the document is up, though
- * it sits in no paragraph, and that pass throws on it. That put "Cannot read properties of
- * null (reading 'getBoundingClientRect')" over a lab report that had drawn whole, and left
- * every tab after it unaligned. A footnote marker in such a run is counted twice the same
- * way, so the first note is numbered 2 and listed twice under the page.
+ * first drawing did besides make elements stays done: an endnote marker in such a run is
+ * counted twice, so the first note is numbered 2, and a picture is loaded twice.
  *
  * The renderer makes every element through the h function in its options, calling it as
  * its own method, and its first call is for the stylesheet, before any run is drawn. That
@@ -393,10 +389,7 @@ function vwPicturesInLine(container) {
 
 /*
  * A second drawing makes its pictures afresh, so the first one's are let go. The first drawing
- * leaves the page before the second is parsed: docx-preview lines up every tab half a second
- * after it draws, laying the page out once per tab, and on the first drawing's pages that pass
- * came in the middle of the second parse. On a 498-page file it took over 3 s; on pages already
- * gone it lays nothing out.
+ * leaves the page before the second is parsed, so that both are not held at once.
  */
 function vwDrawWordAgain(buf) {
   var container = document.getElementById("container");

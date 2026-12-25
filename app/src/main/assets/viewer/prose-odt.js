@@ -2,7 +2,7 @@
 
 /*
  * OpenDocument text, the .odt that LibreOffice, OpenOffice and Google Docs write, read
- * into the pages prose.js draws. Issue #4.
+ * into the pages prose-draw.js draws. Issue #4.
  *
  * An .odt is a zip of XML. content.xml is the document, styles.xml is the named styles,
  * the page and its header and footer, and Pictures/ is what it says. JSZip opens the zip
@@ -77,7 +77,7 @@ var ODT_LINE_STYLES = {
   "double-thin": "double", groove: "groove", ridge: "ridge", inset: "inset", outset: "outset"
 };
 
-/* "0.5pt solid #000000", in any order, as the border bag prose.js takes. */
+/* "0.5pt solid #000000", in any order, as the border bag prose-draw.js takes. */
 function odtBorder(text) {
   if (!text || /^\s*(none|hidden)\s*$/.test(text)) return { width: 0 };
   var out = { width: 0.75, style: "solid", color: "#000000" };
@@ -156,7 +156,7 @@ function odtStyleNode(index, scope, family, name) {
 }
 
 /*
- * The formatting in one style element, as a bag for prose.js. Keys that begin with an
+ * The formatting in one style element, as a bag for prose-draw.js. Keys that begin with an
  * underscore are this reader's own notes, a page break or a list style, and are taken
  * off before the bag becomes a class.
  */

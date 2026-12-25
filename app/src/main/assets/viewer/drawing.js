@@ -199,7 +199,7 @@ function vwDrawDescribe(sketch) {
 // Turning the sketch into what is drawn
 // ---------------------------------------------------------------------------
 
-/* The ground and the ink, read back from the page, as rgb arrays. */
+/* The ground and the ink, read back from the page. */
 function vwDrawColours() {
   var style = getComputedStyle(document.body);
   vwDrawGround = style.backgroundColor;

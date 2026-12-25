@@ -22,18 +22,12 @@
 
   /*
    * Where the document sits when there is less of it than there is screen, the same as
-   * pdf.html and pptx.html do. A Letter page drawn at the width of a phone was a little
-   * over half a screen tall when this was written, and is about two thirds now that the
-   * rule below fills the width; either way a three-line letter stood at the top with the
-   * rest of the display left as empty ground below it.
+   * pdf.html and pptx.html do.
    *
-   * Only three declarations are new. docx-preview's own stylesheet already makes this a
-   * column flex container and gives it align-items: center, which is what has always put
-   * a page in the middle of the screen from side to side; this adds the other axis. That
-   * is a dependency on the vendored file, and it is the one align-items: center has been
-   * riding on since this viewer was written. It also fails safe: a docx-preview that
-   * stopped being flex would make justify-content inert and put the page back at the top,
-   * which is where it is today.
+   * docx-preview's own stylesheet makes this a column flex container with align-items:
+   * center, which puts a page in the middle from side to side; justify-content adds the
+   * other axis. It depends on that vendored file, and fails safe: a wrapper that stopped
+   * being flex would leave the page at the top.
    *
    * min-height leaves the wrapper free to grow, so a document longer than the screen has
    * no free space to distribute and lays out exactly as it did. Only one that already
@@ -56,11 +50,8 @@
    * A page fills the width of the screen, the way a PDF page and a slide already do.
    *
    * docx-preview writes the section its real paper width, 612pt for Letter and 595pt for
-   * A4, which lands at 816 and 794 CSS px against the 980 this WebView lays out at. So a
-   * Word page has been drawn at 83% of the screen with the rest left as ground, and it is
-   * worse than that from the reader's side: the document's own 90pt page margins are
-   * inside those 816 px, so the column of text was 576 px, under sixty per cent of the
-   * screen, where a PDF of the same paper gets all of it.
+   * A4, which lands at 816 and 794 CSS px against the 980 this WebView lays out at, so
+   * left alone it would leave a sixth of the screen as ground.
    *
    * zoom and not transform: scale, and that is the whole reason this is workable. A
    * transform paints at a different size and leaves the layout box alone, so the page
@@ -69,8 +60,7 @@
    * adds up. Nothing is reflowed and no line break moves; it is the same page, larger.
    *
    * The ratio is fitPageWidth()'s to work out, because only it knows how wide the paper
-   * turned out to be. The fallback of 1 is what an engine without custom properties gets,
-   * and it is the page exactly as it was drawn before this rule existed.
+   * turned out to be. The fallback of 1 holds until it has.
    *
    * flex: none because docx-preview leaves these shrinkable. Their min-height holds them
    * up today, so that half is guarding the invariant rather than fixing a bug.

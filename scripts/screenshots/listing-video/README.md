@@ -17,8 +17,8 @@ the way it is, and it is worth keeping if the film is ever recut.
 
 **The recorded takes are not in git.** They are screen recordings from a specific phone in a
 specific state, they are large, and they cannot be regenerated without that phone.
-`shoot.py` writes them outside the repository and `trim.py` cuts them; `standins.py` fills
-the same rectangles with placeholders so the cut is watchable without them.
+`shoot.py` writes them outside the repository and `trim.py` cuts them. `render.py --video`
+makes a watchable cut without them, with labelled holes.
 
 ## Run it
 
@@ -53,7 +53,6 @@ split between them is the point. The rest handle the shoot and the composite.
 | `trim.py` | Cuts the raw recordings down to the four takes. screenrecord is variable frame rate; this is where that is dealt with. |
 | `compose.py` | Places footage into the manifest rectangles and encodes. **The real deliverables come from here**, not from `render.py --video`. |
 | `audit.py` | Refuses to build if any asset is shown larger than its source. |
-| `standins.py` | Placeholder footage, so the drawn layer could be watched before the shoot. |
 
 That split is the point: retiming the film is one number in `timeline.py`, changing a line is
 one string in `words.py`, and neither touches layout.

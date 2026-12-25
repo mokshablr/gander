@@ -13,18 +13,6 @@ single most important element in the film and it was being blown up **3.66x** fr
 kit's 720 px stand-in. A native 1080 capture only gets that to 2.44x, so it is not a problem
 the shoot fixes by itself: the proof block is about 46% of the screen's width, so displaying
 it 1200 px wide needs a source roughly 2,600 px across, and no phone screen is that wide.
-
-**The fix is to make Android render it wider.** `wm size` and `wm density` raised together
-keep the same dp layout while rendering it at more pixels, and Android draws text as vectors,
-so the result is genuinely sharp rather than interpolated. It is the same supersampling
-`store-art/README.md` uses for the feature graphic, "rendered at 4x, Lanczos down", applied
-to a device instead of a Chrome page. `shoot.py --proof` does it and restores the device
-afterwards.
-
-That capture is a still, which is what the fragment needs: it appears only after B3's scroll
-has settled, so one frame carries it. Taking it separately, at higher render resolution, in
-the same session and on the same screen, changes nothing about what it says. The words are
-still Android's own and still unedited.
 """
 
 from __future__ import annotations
@@ -84,9 +72,7 @@ def needed_source_width() -> int:
     """How wide the App info capture has to be for the proof never to be upscaled.
 
     This is a property of the layout alone, so it must not depend on whatever image happens
-    to be at APPINFO. It used to divide by the current source's width, which meant that with
-    the 720 px stand-in in place it answered "you need 594 px" while that same stand-in was
-    being upscaled 1.67x: the number went down exactly when the problem appeared.
+    to be at APPINFO.
     """
     return round(S.PROOF_SRC_W * (layers.FRAG_W_B3 / S.PROOF_CROP[2]))
 

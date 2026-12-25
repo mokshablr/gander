@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Normalise raw screenrecord takes to constant 60 fps and cut each beat's exact length.
 
-    python3 trim.py --list                 # what is in out/raw, and where it can be cut
-    python3 trim.py --auto                 # cut every take from its detected in-point
+    python3 trim.py --list                 # the raw takes, and the beats that need them
+    python3 trim.py --auto                 # cut every take from its IN_POINT
     python3 trim.py --cut a3_open 1.85     # cut one take from an explicit in-point
 
 **screenrecord writes variable-frame-rate video.** It emits a frame only when the screen
@@ -11,11 +11,9 @@ frames, about 8 fps. Nothing downstream can use that, because every beat needs a
 count at 60. `fps=60` resamples it, duplicating frames across the holds, which is correct:
 the screen genuinely was not changing.
 
-**In-points are found, not timed.** Trying to make an action land on an exact frame during
-capture is hopeless against a variable frame rate, so takes are recorded with generous head
-and tail and the interesting moment is located afterwards, by looking for the first frame
-that differs materially from the opening one. A bad in-point then costs a re-trim rather
-than a re-shoot.
+**In-points are measured by eye, in `IN_POINT`.** An action cannot be made to land on an exact
+frame against a variable frame rate, so takes are recorded with generous head and tail, and a
+bad in-point costs a re-trim rather than a re-shoot.
 
 B2 and B3 come from a single recording, `b23`, and are split here. That they were never cut
 apart is the film's argument; timeline.py asserts that boundary stays a hard cut.
@@ -30,22 +28,18 @@ import sys
 
 from timeline import FPS, Timeline
 
-# Asked of shoot.py, not restated. Two files each holding their own idea of where the raw
-# takes live is how --auto reported "skipped, no a3.mp4" while a3.mp4 sat on disk.
+# Where the raw takes live is shoot.py's to say.
 import shoot
 
 HERE = pathlib.Path(__file__).parent
 RAW = shoot.RAW
 TAKES = shoot.OUT
 
-# Which raw recording each take comes from, and where in it. b23 holds two beats end to end.
-SOURCE = {"a3_open": ("a3", 0), "b2_walkout": ("b23", 0), "b3_appinfo": ("b23", 1),
-          "c2_night": ("c2", 0)}
+# Which raw recording each take comes from. b23 holds two beats end to end.
+SOURCE = {"a3_open": "a3", "b2_walkout": "b23", "b3_appinfo": "b23", "c2_night": "c2"}
 
-# Where each beat begins in its recording, in seconds. **Measured by looking, not detected.**
-# Scene detection finds the largest change, which is the event itself, so every take came
-# back trimmed to start exactly when the interesting thing had already happened: c2 began on
-# the night-mode flip with 0.3 s left.
+# Where each beat begins in its recording, in seconds. Measured by looking: scene detection
+# finds the event itself, so it would start every beat too late.
 IN_POINT = {
     "a3_open":    2.40,   # 0.6 s of recents, then the tap and the render
     "b2_walkout": 1.90,   # a moment on the document, the home gesture at 2.2
@@ -53,8 +47,7 @@ IN_POINT = {
     "c2_night":   1.80,   # day page, the overflow, the flip at 3.8, then night
 }
 # The capture's own resolution. **Never cropped to the seat's shape**: the seat's aspect is
-# derived from this, not the other way round. Cropping to a 1080x1920 target took 246 px off
-# the top and bottom of every take and cut the status and navigation bars away.
+# derived from this, not the other way round.
 import layers as _layers
 
 DEV_W, DEV_H = _layers.CAPTURE
@@ -68,7 +61,7 @@ def _run(cmd: list[str]) -> str:
 
 
 def normalise(src: pathlib.Path, dst: pathlib.Path) -> pathlib.Path:
-    """Variable rate to constant 60 fps, cropped to the device's own aspect."""
+    """Variable rate to constant 60 fps, at the capture's own size."""
     _run(["ffmpeg", "-y", "-i", str(src),
           "-vf", f"fps={FPS},scale={DEV_W}:{DEV_H}",
           "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
@@ -78,7 +71,7 @@ def normalise(src: pathlib.Path, dst: pathlib.Path) -> pathlib.Path:
 def cut(take: str, start: float, tl: Timeline) -> pathlib.Path:
     beat = next(b for b in tl.beats if b.footage == take)
     n = round(beat.dur * FPS)
-    raw_name, index = SOURCE[take]
+    raw_name = SOURCE[take]
     src = RAW / f"{raw_name}.mp4"
     if not src.exists():
         sys.exit(f"no raw take at {src}. Run shoot.py --take {raw_name}.")
@@ -127,15 +120,14 @@ def main() -> int:
         for b in tl.beats:
             if b.footage:
                 print(f"    {b.footage:<12} {b.tag}  {b.dur:.3f}s  "
-                      f"{round(b.dur * FPS)} frames  from '{SOURCE[b.footage][0]}'")
+                      f"{round(b.dur * FPS)} frames  from '{SOURCE[b.footage]}'")
         return 0
 
     if args.cut:
         cut(args.cut[0], float(args.cut[1]), tl)
         return 0
 
-    for take in SOURCE:
-        raw_name, _index = SOURCE[take]
+    for take, raw_name in SOURCE.items():
         src = RAW / f"{raw_name}.mp4"
         if not src.exists():
             print(f"  {take:<12} skipped, no {src.name}")

@@ -3,14 +3,14 @@
 
 Same pattern as `../store-art/pano.py`, rotated. That file renders one 7560x1920 canvas and
 slices it into seven Play frames with `magick`; this renders a horizontal filmstrip of N
-film frames in one Chrome pass and slices it the same way, because launching Chrome 1,680
-times to get 1,680 frames would take half an hour and gain nothing.
+film frames in one Chrome pass and slices it the same way, because launching Chrome 1,800
+times to get 1,800 frames would take half an hour and gain nothing.
 
     python3 render.py --stills            # one frame per beat, plus a contact sheet
     python3 render.py --at 10.4 13.0      # specific times, for checking a cue
     python3 render.py --all               # every frame of the film
     python3 render.py --lift              # only the 12-second clip's frames
-    python3 render.py --video             # the 28 s master and the 12.25 s lift, as MP4
+    python3 render.py --video             # the 30 s master and the 12.25 s lift, as MP4
 
 Output goes to `out/`, which is gitignored for the same reason `store-art`'s renders are:
 it is regenerable and large.
@@ -98,10 +98,8 @@ def render_times(tl: Timeline, times: list[float], names: list[str],
                  clear: bool = True, alpha: bool = False) -> list[pathlib.Path]:
     """Render an arbitrary list of times, in strips, and slice them.
 
-    The output directory is emptied first. Frame names carry their timestamp, so a retime
-    renames every file and a stale frame from the previous timing would otherwise sit
-    alongside the new ones looking exactly as legitimate. That is not hypothetical: it is
-    how the first pass at this beat was reviewed twice and judged unchanged.
+    The output directory is emptied first. Frame names carry their timestamp, so after a
+    retime a stale frame would sit beside the new ones looking exactly as legitimate.
     """
     if clear and outdir.exists():
         for old in outdir.glob("*.png"):
@@ -130,7 +128,7 @@ def render_times(tl: Timeline, times: list[float], names: list[str],
 
 
 def render_video(tl: Timeline, work: pathlib.Path) -> None:
-    """The 28 s master and the 12.25 s lift, with placeholder footage.
+    """The 30 s master and the 12.25 s lift, with placeholder footage.
 
     **Timing is the one thing stills cannot show**, and the beat sheet is almost entirely
     timing: whether a 120 ms stagger reads as two beats, whether B2's 2.8 s feels like a real
@@ -139,19 +137,15 @@ def render_video(tl: Timeline, work: pathlib.Path) -> None:
 
     Only distinct frames are rendered. The drawn layer is deduplicated by the HTML it
     generates, which is exact rather than approximate: identical markup renders identically.
-    About four fifths of the film is a held frame, so this turns a 1,680-frame render into a
-    395-frame one, and the sequence is rebuilt from symlinks rather than from 1.7 GB of
+    About three quarters of the film is a held frame, so this turns a 1,800-frame render into
+    a 433-frame one, and the sequence is rebuilt from symlinks rather than from 1.7 GB of
     duplicated PNGs.
     """
     seq = OUT / "seq"
     uniq = OUT / "uniq"
-    # The sequence is rebuilt every run; the rendered frames are not. **Cached frames are
-    # named by the hash of the HTML that produced them, never by frame index.** Keying on
-    # the index looks right and is wrong: editing a beat changes what frame 42 contains
-    # without changing that it is frame 42, so the cache serves the old picture and the edit
-    # silently does not appear. That is the same failure as the stale stills, which is why
-    # render_times clears its directory, and it is worth being paranoid about twice.
-    # Content addressing makes a changed frame a new file and orphans the old one.
+    # The sequence is rebuilt every run; the rendered frames are not. Cached frames are named
+    # by the hash of the HTML that produced them, never by frame index, which would go on
+    # serving the old picture after an edit.
     if seq.exists():
         shutil.rmtree(seq)
     seq.mkdir(parents=True)
@@ -244,7 +238,7 @@ def main() -> int:
     ap.add_argument("--all", action="store_true", help="every frame of the film")
     ap.add_argument("--lift", action="store_true", help="only the 12-second clip")
     ap.add_argument("--video", action="store_true",
-                    help="encode the 28 s master and the 12.25 s lift as MP4")
+                    help="encode the 30 s master and the 12.25 s lift as MP4")
     ap.add_argument("--alpha", action="store_true",
                     help="render plates with the footage rectangle punched transparent, "
                          "for compositing real takes underneath")

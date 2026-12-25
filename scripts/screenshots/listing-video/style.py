@@ -5,25 +5,16 @@ Taken from `../store-art/pano.py` and `../store-art/fg7.py` rather than reinvent
 video and the seven shipped Play screenshots are provably the same system. Nothing here is
 a preference; every value has a source, named beside it.
 
-**The hero sets at 152 px, not the 300 px first specified, and that was a measured
-correction rather than a taste one.** Do not confuse it with `HERO_STACK`, which is 168: that
-is the pitch between stacked hero lines, derived further down from the ink this size actually
-makes. The 300 figure came from scaling `pano.py`'s 168 px hero from a 1080-wide portrait
-frame to a 1920-wide one. It does not survive landscape:
-"everything." sets 1419 px at 300 px, which leaves 381 px of a 1920 frame for the card row
-and makes `fg7.py`'s composition impossible. The deeper reason is that a 1920x1080 frame
-shown at Play's carousel width is 169 px tall where a 1080x1920 screenshot is 533 px, so a
-landscape film has a third of the vertical room and cannot carry the portrait type scale.
+**The hero sets at 152 px.** Do not confuse it with `HERO_STACK`, which is 168: that is the
+pitch between stacked hero lines, derived further down from the ink this size actually makes.
+A landscape frame at Play's carousel width has a third of a portrait screenshot's height, so
+it cannot carry `pano.py`'s type scale; `fg7.py`, which is landscape too, is the precedent.
 
-The right precedent is the feature graphic, which is landscape and which Play already shows
-at browse size: `fg7.py` sets its hero at 96 px on a 1024 canvas, about 9.4% of the frame
-width, and 152 px on 1920 is 7.9% of it, in the same band, which makes A1 an ordinary beat
-rather than a special case. **The binding constraint is width, measured not guessed:**
-"everything." is the film's widest hero word, and a beat that keeps the card row has only
-780 px to give it, because `fg7.py`'s leftmost card sits at x=480 on its 1024 canvas, which
-is x=900 here. Sizes above this print the hero on top of the cards. Every other size below is a ratio against the hero, sourced in the
-comment beside it. **Re-run `measure.py` after touching any of this**: it measures the real
-strings in Jost against each beat's real room, which is the only check that catches this.
+**The binding constraint is width:** "everything." is the film's widest hero word, and a beat
+that keeps the card row has only 780 px to give it. Sizes above this print the hero on top of
+the cards. Every other size below is a ratio against the hero, sourced in the comment beside
+it. **Re-run `measure.py` after touching any of this**: it measures the real strings in Jost
+against each beat's real room.
 """
 
 from __future__ import annotations
@@ -39,9 +30,7 @@ GRID = 8          # every coordinate is a multiple of this, per fg7.py
 # How wide a type block may be when it owns the whole frame. **The only room constant here,
 # on purpose.** A beat that shares the frame with the card row or a device has its room
 # computed by `layers.py` from where those things actually sit, and `measure.py` asks
-# `layers.py` rather than restating it. Two more constants used to live here, both 780, both
-# read by nothing: restating a number that layout already knows is how two lines came to
-# overflow silently when the card row moved.
+# `layers.py` rather than restating it.
 ROOM_FULL = W - M * 2        # 1680: type owns the frame
 
 # ---------------------------------------------------------------------------
@@ -98,16 +87,12 @@ class Role:
 
 
 # pano.py: h1 is 168/700/-.045em/.92 and .kick is 44/500/1.3 with a 34 px top margin. The
-# film's hero is the same 168, so pano's ratios carry over unscaled; the two roles that come
-# from fg7 instead are marked, and they are scaled by 1920/1024 from that file's 1024 canvas.
+# hero keeps pano's ratios at 152; the two roles that come from fg7 instead are marked, and
+# they are scaled by 1920/1024 from that file's 1024 canvas.
 ROLES = {
     "hero":      Role(152, 700, -0.045, 0.92, INK),
-    # B1 and C3's opening line. **Not `statement` at 88/500, which is what it was until
-    # 2026-09-12 and which is fg7's *kicker* style doing a headline's job.** Standing alone
-    # on an empty frame a medium-weight geometric face at 88 px reads as under-set, and it
-    # left 773 px of the frame empty to its right. At 120/700 it measures 1469 px, fills the
-    # frame the way every other beat does, and sits in the same family as the hero without
-    # competing with it.
+    # B1 and C3's opening line. Not `statement`, which reads as under-set when it stands
+    # alone on an empty frame; at 120/700 the line fills the frame as every other beat does.
     "lead":      Role(120, 700, -0.025, 1.15, INK),
     "statement": Role(88,  500, -0.020, 1.20, INK),   # fg7's kicker, scaled
     "sub":       Role(56,  500,  0.000, 1.35, MUTED),
@@ -146,20 +131,8 @@ HERO_STACK = 168
 # expected, or a beat gets crowded, the fragment grows and the layout gives way, not the
 # other way round. `check_proof()` enforces it and `render.py` refuses to render below it.
 #
-# The measurement, taken off docs/press/assets/gander-permissions.png at threshold 205
-# because both proof rows are deliberately greyed out and a normal ink threshold misses
-# them entirely:
-#
-#     "Permissions"              y 718-743   h 26px   x  45-240
-#     "No permissions requested" y 761-782   h 22px   x  44-328
-#
-# The crop takes both rows with padding. Taking the Notifications row above them as well,
-# which the first pass did, costs a third of the magnification to show a line that proves
-# nothing.
-# **Re-derived 2026-09-12 from the real device**, a 3240 px render captured by
-# `shoot.py --proof`, cropped to the two Permissions rows using their exact bounds from the
-# view tree rather than a pixel threshold. The crop is already the proof block alone, so
-# PROOF_CROP covers the whole file.
+# The numbers come from proof.png, which `shoot.py --proof` crops to the two Permissions rows by
+# their bounds in the view tree, so PROOF_CROP covers the whole file.
 PROOF_SRC_W = 1455
 PROOF_CROP = (0, 0, 1455, 471)
 PROOF_GLYPH_H = 104                  # "No permissions requested" glyph height, source px
@@ -193,8 +166,6 @@ def min_frag_w() -> float:
 # Motion grammar.
 # ---------------------------------------------------------------------------
 
-RISE_PX = 24          # rule 1: arrivals rise 24 px
-FRAG_SCALE = 2.6      # rule 7: B3 lifts the App info row to this magnification
 FRAG_ROT = 1.6        # degrees, matching the store screenshots' fragment tilt
 
 # fg7.py's elevation language: one soft layered shadow and no outline. A border and a heavy
@@ -219,12 +190,9 @@ def snap(x: float) -> int:
 def head(extra_css: str = "", alpha: bool = False) -> str:
     """The shared document head. Every render loads Jost the same way store-art does.
 
-    `alpha` drops the body background. **It is not optional for a transparent render and it
-    has caught the same pipeline out twice.** Chrome's `--default-background-color=00000000`
-    makes the viewport transparent but does nothing about an opaque `body{background}`, so a
-    plate meant to carry alpha comes back solid black and paints over whatever it is
-    composited onto. It defeated the first attempt at punching a hole through the drawn
-    layer, and then defeated the over-plate in compose.py in exactly the same way.
+    `alpha` drops the body background. Chrome's `--default-background-color=00000000` makes
+    the viewport transparent but does nothing about an opaque `body{background}`, so a plate
+    meant to carry alpha would come back solid black and paint over what is under it.
     """
     bg = "" if alpha else "background:#000;"
     return ('<!doctype html><html><head><meta charset="utf-8">'

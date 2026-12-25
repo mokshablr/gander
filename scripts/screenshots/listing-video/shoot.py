@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Capture the film's takes off a real device over adb.
 
-    python3 shoot.py --check           # device, build, screenrecord behaviour
+    python3 shoot.py --check           # device, build, and the sizes the film needs
     python3 shoot.py --proof           # the high-resolution App info still
     python3 shoot.py --take a3_open    # one take
     python3 shoot.py --all             # all four
@@ -38,7 +38,6 @@ import time
 
 import audit
 import layers
-from timeline import Timeline
 
 ADB = pathlib.Path.home() / "Library/Android/sdk/platform-tools/adb"
 PKG = "com.arjun.gander"
@@ -106,11 +105,6 @@ def check() -> int:
     got = w * PROOF_MULTIPLIER
     print(f"proof       needs about {need}px wide; {PROOF_MULTIPLIER}x render gives {got}px "
           f"-> {'ok' if got >= need else 'STILL SHORT, raise PROOF_MULTIPLIER'}")
-
-    print("\nscreenrecord across a ViewerActivity launch:")
-    print("  Not yet tested. This has gone silent on the emulator when ViewerActivity is\n"
-          "  created mid-clip, and A3 and C2 both do that. Run --take a3_open and look at\n"
-          "  the result before trusting a long take.")
     return 0
 
 
@@ -216,8 +210,7 @@ def capture_proof() -> int:
               f"PROOF_MULTIPLIER and retake. **")
     else:
         print(f"  {got[0]}px against the {need}px the proof needs: enough to downscale.")
-    print("\nNext: compose.py --extract-proof to re-derive the crop, then point "
-          "layers.APPINFO at it,\nthen measure.py and audit.py.")
+    print("\nNext: copy it over proof.png beside this script, then run measure.py and audit.py.")
     return 0
 
 
@@ -235,15 +228,8 @@ def capture_proof() -> int:
 # B2 and B3 are captured as ONE take and split at trim time. That they are unbroken is the
 # film's argument; timeline.py asserts the B2-to-B3 boundary stays a hard cut.
 
-# **Kept outside git, in dist/, and that is deliberate.** The three screenrecord captures
-# cannot be regenerated without the phone in a specific state: light theme, night mode off,
-# and Gander's recents holding the six sample documents. Getting them took five failed takes.
-#
-# But committing them would break this repo's own settled convention, which is generators in
-# and captures out: `.gitignore` already excludes `docs/screenshots/v1.14/` and
-# `docs/screenshots/demo-build/` for exactly this reason, and no .mp4 had ever been committed
-# here. `dist/` is already ignored and already holds the per-release artifacts that matter,
-# which is the same shape of problem. See dist/listing-video-footage/README.md.
+# Kept outside git, in dist/: captures stay out of the repository and these cannot be shot
+# again without the phone in a specific state. See dist/listing-video-footage/README.md.
 RAW = pathlib.Path(__file__).resolve().parents[3] / "dist" / "listing-video-footage"
 
 # The document every take opens. It carries the photographic plate C2's night mode needs, and
@@ -403,13 +389,8 @@ def take_b23() -> pathlib.Path:
 
     # --- the take, replaying known taps ---
     #
-    # **Tight, because the beat is 2.8 s and the interaction is real.** The first version
-    # waited 4.7 s in deliberate sleeps between the home gesture and App info, so B3 began
-    # while the launcher's popup was still up and Android's screen only arrived near its end.
-    # Speeding the footage afterwards would fix the symptom and break the film: motion rule 5
-    # is that recorded footage is never ramped, because the whole argument is that nothing
-    # was edited. So the capture is tightened instead, to roughly what the interaction
-    # actually takes.
+    # Tight, because the beat is 2.8 s and recorded footage is never sped up: the sleeps are
+    # roughly what the interaction actually takes.
     _open_survey()
     _rec_start("b23")
     time.sleep(0.6)
@@ -421,8 +402,6 @@ def take_b23() -> pathlib.Path:
     time.sleep(1.4)
     adb("shell", "input", "swipe", "540", "1700", "540", "1150", "700")
     # **B3 is four seconds of Android's own screen**, and the fragment lifts 1.4 s into it.
-    # The first version left 2.1 s of App info after the scroll, so B3 opened on the
-    # launcher's popup and the proof was magnified out of a screen that had not arrived.
     time.sleep(5.5)
     return _rec_stop("b23")
 
@@ -546,7 +525,6 @@ def main() -> int:
         return capture_proof()
 
     one_device()
-    tl = Timeline()
     jobs = {"a3_open": take_a3, "b23": take_b23, "c2_night": take_c2}
     todo = list(jobs) if args.all else [args.take]
     unknown = [t for t in todo if t not in jobs]

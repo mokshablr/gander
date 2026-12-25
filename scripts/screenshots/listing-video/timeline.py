@@ -25,15 +25,6 @@ from dataclasses import dataclass, field
 # ---------------------------------------------------------------------------
 
 FPS = 60
-W, H = 1920, 1080
-
-# Left margin. fg7.py uses 64 on a 1024 canvas; this is the same proportion, and the film
-# inherits fg7's composition rather than inventing a second one.
-M = 120
-
-# Every coordinate in the film is a multiple of this, following fg7.py's own rule.
-GRID = 8
-
 
 def frames(seconds: float) -> int:
     """Seconds to a whole frame count, rounded to even frames.
@@ -52,9 +43,6 @@ def _clamp01(x: float) -> float:
     return 0.0 if x < 0.0 else (1.0 if x > 1.0 else x)
 
 
-def linear(t: float) -> float:
-    return _clamp01(t)
-
 
 def ease_out(t: float) -> float:
     """Cubic ease-out. The film's default arrival, per motion rule 1."""
@@ -68,7 +56,7 @@ def ease_in_out(t: float) -> float:
     return 4.0 * t ** 3 if t < 0.5 else 1.0 - ((-2.0 * t + 2.0) ** 3) / 2.0
 
 
-EASINGS = {"linear": linear, "out": ease_out, "inout": ease_in_out}
+EASINGS = {"out": ease_out, "inout": ease_in_out}
 
 
 # ---------------------------------------------------------------------------
@@ -157,10 +145,6 @@ BEATS: list[Beat] = [
         "fragment": Cue(at=1.400, dur=0.240, ease="out"),
     }),
     Beat("B4", "The payoff", 4.000, cues={
-        # B4 had a "ground" cue here describing an 8-frame ground dissolve. It was never
-        # read by layers.py: dead config, left from
-        # the first commit. DISSOLVE_IN now crosses the whole plate at this boundary, which
-        # is what that cue was trying to say, so it is gone rather than wired up.
         "frag_travel": Cue(at=0.133, dur=0.400, ease="inout"),
         "hero_ink":   arrive(0.900),
         "hero_hot":   arrive(1.020),
@@ -191,9 +175,8 @@ BEATS: list[Beat] = [
 
 # How many frames each beat dissolves IN from the one before it. Zero is a hard cut.
 #
-# Motion rule 6 used to make every transition hard. Watched end to end that read as choppy,
-# so the drawn boundaries now cross. **Three boundaries stay hard and each for its own
-# reason, none of them stylistic:**
+# Drawn boundaries cross, because hard cuts all the way through read as choppy. **Three stay
+# hard and each for its own reason, none of them stylistic:**
 #
 #   A3 -> B1   the lift's in-point. The standalone clip has to start clean, and a dissolve
 #              carries the previous beat's frames across the boundary into it.
@@ -277,13 +260,6 @@ class Timeline:
         if cue.dur <= 0.0:
             return 1.0
         return EASINGS[cue.ease]((t - start) / cue.dur)
-
-    def settled(self, t: float, ref: str) -> bool:
-        """True once every item of a cue has finished moving."""
-        tag, _, name = ref.partition(".")
-        beat = self._by_tag[tag]
-        cue = beat.cues[name]
-        return t >= beat.start + cue.at + cue.span()
 
     def still_from(self, tag: str) -> float:
         """Absolute time from which a beat is a completely static frame.

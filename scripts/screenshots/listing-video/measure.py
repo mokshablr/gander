@@ -36,10 +36,6 @@ ROW_H = 300
 CANVAS_W = 3600
 
 # How much width a beat's type actually has. **Asked of layers.py, never restated here.**
-# This file used to carry its own copy of the geometry and assume every block began at the
-# left margin. Two lines overflowed silently when the card row moved, and later C3's first
-# line ran off the right edge of the frame while this reported it fitting, because C3's type
-# did not start at the margin at all. Ask the layout.
 def room_for(beat: str, role: str = "") -> tuple[int, str]:
     x, w = layers.type_room(beat, role)
     where = "full width" if w >= style.ROOM_FULL else f"x={x}, {w}px to the next element"

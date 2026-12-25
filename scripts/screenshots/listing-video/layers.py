@@ -28,15 +28,9 @@ REPO = pathlib.Path(__file__).resolve().parents[3]
 PAGES = REPO / "scripts/screenshots/store-art/pages"
 LOCKUP = REPO / "scripts/screenshots/store-art/lockup.png"
 
-# The capture Android's App info screen was shot on, used as the B3 fragment's stand-in so
-# the composition can be judged before the real take exists. 720x813, cropped to the
-# Permissions row. This is a real screenshot of the real screen, so the placeholder is
-# honest about proportions even though the final frames come from the new shoot.
-# The proof still. `shoot.py --proof` writes it here: the App info screen rendered at 3x by
-# raising wm size and density together, captured with screencap, and cropped to the two
-# Permissions rows using their exact bounds from the view tree. 1455 px wide against the
-# 1200 px B3 shows it at, so it downscales. The press kit's 720 px capture, which stood in
-# until the shoot, left the film's most important element blown up 3.66x.
+# The proof still, from `shoot.py --proof`: the App info screen rendered at 3x and cropped to
+# the two Permissions rows. 1455 px wide against the 1200 px B3 shows it at, so it downscales.
+# The press kit's 720 px capture stands in if it is missing, and audit.py then refuses the build.
 APPINFO = pathlib.Path(__file__).parent / "proof.png"
 if not APPINFO.exists():
     APPINFO = REPO / "docs/press/assets/gander-permissions.png"
@@ -164,14 +158,11 @@ def lockup(x: int, y: int, w: int, p: float = 1.0) -> str:
             f'width:{w}px;display:block;{rise(p)}">')
 
 
-def frag(x: int, y: int, w: int, scale: float = 1.0, p: float = 1.0,
-         rot: float = 0.0, placeholder: bool = True) -> str:
+def frag(x: int, y: int, w: int, p: float = 1.0, rot: float = 0.0) -> str:
     """The proof, lifted out of the capture and floated in front of the device.
 
     pano.py's `.frag`: the one element in the film allowed an outline, because it has to
-    read as a cutout rather than as an object. In the finished film its content is a crop of
-    the live B3 frame; until the shoot exists it stands in with the press kit's own capture
-    of the same screen, which is the real screen at the real proportions.
+    read as a cutout rather than as an object.
 
     **`w` is governed by legibility, not by composition.** `style.PROOF_MIN_PX` is the rule
     and `check_proof()` enforces it: this thing has to be readable when the frame is shown at
@@ -181,18 +172,12 @@ def frag(x: int, y: int, w: int, scale: float = 1.0, p: float = 1.0,
     cx, cy, cw, ch = S.PROOF_CROP
     k = w / cw                      # source-to-frame scale
     h = round(ch * k)
-    # **Always drawn.** This used to be gated on `placeholder`, which meant the real render
-    # produced an empty dark card: the film's entire proof, missing, in the one beat it
-    # exists for. `placeholder` distinguishes a labelled footage hole from a seat; it was
-    # never meant to decide whether the proof has content.
-    img = ""
-    if APPINFO.exists():
-        img = (f'<img src="{APPINFO}" style="position:absolute;'
-               f'left:{-cx * k:.1f}px;top:{-cy * k:.1f}px;'
-               f'width:{S.PROOF_SRC_W * k:.1f}px;display:block">')
+    img = (f'<img src="{APPINFO}" style="position:absolute;'
+           f'left:{-cx * k:.1f}px;top:{-cy * k:.1f}px;'
+           f'width:{S.PROOF_SRC_W * k:.1f}px;display:block">')
     return (f'<div style="position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;'
             f'overflow:hidden;{S.FRAG_CHROME};'
-            f'transform:rotate({_px(rot)}deg) scale({_px(scale)});'
+            f'transform:rotate({_px(rot)}deg);'
             f'opacity:{_px(p)}">{img}</div>')
 
 
@@ -217,21 +202,8 @@ def hole(x: int, y: int, w: int, h: int, clip: str, note: str = "",
     impossible on exactly the beats that carry the argument.
     """
     if alpha:
-        # The seat the recorded take sits in. Just the card's shadow and a dark well, no
-        # label and no progress bar.
-        #
-        # **It is not transparent, and it deliberately is not.** The first attempt punched a
-        # hole with `mix-blend-mode: destination-out` so footage could show through from
-        # underneath, and that was wrong twice over: Chrome composites the page onto an
-        # opaque body background so the hole came back solid, and more fundamentally a
-        # dissolving plate carries `opacity < 1`, which creates a stacking context and
-        # confines the blend to that plate rather than erasing the frame beneath it. The
-        # footage would have appeared instantly inside a soft cut.
-        #
-        # So the take goes **on top** of this plate rather than behind it, masked to the same
-        # rounded rect, with its opacity following the dissolve. No blend modes anywhere, one
-        # render path, and the cross-fade falls out for free. `compose.py` does the placing;
-        # this only has to look right underneath.
+        # The seat the recorded take sits in: the card's shadow and a dark well, no label and
+        # no progress bar. It is opaque because the take goes on top of it; compose.py says why.
         return (f'<div style="position:absolute;left:{x}px;top:{y}px;width:{w}px;'
                 f'height:{h}px;border-radius:28px;background:#12100B;'
                 f'box-shadow:{S.SHADOW_CARD}"></div>')
@@ -260,19 +232,8 @@ def hole(x: int, y: int, w: int, h: int, clip: str, note: str = "",
 A1_STACK = {"lock": 208, "kicker": 400, "hero": 520, "rule": 792, "sub": 848, "fmt": 920}
 A1_LOCK_W, A1_RULE_W = 300, 672
 
-# How far each card drifts during A1, by depth. **Unified direction, not a spread.** The
-# first version moved the two rear cards left and the two front cards right, which fanned
-# the row open over 0.8 s and read as the pages coming apart rather than as the poster
-# breathing. Same magnitude the other way is a parallax: everything moves together, the
-# front card furthest, which is what depth looks like when a camera moves at all.
-#
-# **Raised 2026-09-12, and motion rule 3 was raised with it.** At 15 px the front card moved
-# 2.3 px at Play's carousel width across the whole 0.8 s and the rear card moved 0.8 px, so
-# the opening second was a still on the surface the film is mostly watched on. The old cap of
-# 40 px over 2 s is 20 px/s, which is 3 px/s of movement anyone actually sees once a 1920
-# frame is shown at 300. These run to 50 px/s at the front, putting it at about 6 px of travel
-# at carousel width: visible as motion without becoming a move, and every still frame is still
-# a valid composition, which is what the rule protects.
+# How far each card drifts during A1, by depth. All the same way, the front card furthest, so
+# it reads as parallax, and fast enough to be seen as motion at Play's carousel width.
 A1_DRIFT_PX = (14, 22, 30, 40)
 
 
@@ -280,9 +241,7 @@ def a1_card_x(i: int, p: float) -> int:
     """Where card `i` sits at drift progress `p`. **The only definition of this.**
 
     A2 asks for p=1.0 rather than restating the end position, which is what makes the cut
-    between the two beats continuous. It was not: A1 ended with XLS at 884 and PPT at 1124,
-    A2 restated both as x+16, and the two cards jumped 32 px right in a single frame at
-    t=1.000. The comment in _beat_A2 claimed they were continuous the whole time.
+    between the two beats continuous.
     """
     return round(A1_CARDS[i][0] + A1_DRIFT_PX[i] * p)
 A1_CARDS = [
@@ -294,34 +253,16 @@ A1_CARDS = [
 ]
 
 # A2 keeps those four cards exactly where A1 left them, so the two beats are continuous and
-# nothing jumps across the cut. It adds no cards at all.
-#
-# **Five more were meant to fan in from behind to make nine. That was built and cut.**
-# Two reasons, both found by rendering it. Real page crops exist for five document kinds and
-# have never been captured for VID, AUD, MD or TXT, so four of the nine were blank paper, and
-# at the brightness a rear card wants they read as grey slabs, like a loading state rather
-# than like documents. Putting a PDF crop behind a VID chip instead would fill the slot with
-# a small lie, in a film whose entire argument is that it does not tell them. And the row had
-# nowhere to go: the hero needs the left 840 px and fg7's leftmost card already sits at
-# x=900, so nine cards would have been 20 px slivers at carousel width.
-#
-# The breadth claim moves to the chips, which is where it belongs: they are the app's own
-# nine badges in the app's own colours, they are the same row C1 brings back, and a row of
-# colour survives being shown small in a way a list of words at 44 px does not.
+# nothing jumps across the cut. It adds no cards: real page crops exist for only five document
+# kinds, so the breadth claim is made by the chips.
 A2_CHIP, A2_CHIP_GAP = 64, 10
 # The device, treated as a card rather than as a phone. "Screen only, at fg7's card
 # elevation": one layered shadow, no outline, so the recorded beats and the
 # document cards are one object family.
 #
-# **The seat's aspect is the phone's, and it was not.** DEV_W was derived from an assumed
-# 1080x1920 capture, giving 528x944, and the real device is 1080x2412. trim.py dutifully
-# forced every take into that shape by cropping 246 px off the top and 246 off the bottom,
-# which cut away the status bar and the navigation bar and read, correctly, as wrong.
-#
-# 1080x2412 is 0.4478. At 944 tall the seat is 424 wide, which is 0.4492: a third of a
-# percent out, invisible, and it keeps the whole screen in frame. **A capture at a different
-# aspect must change these numbers, not be cropped to fit them.** check_takes in compose.py
-# refuses a take whose aspect does not match.
+# **The seat's aspect is the phone's.** A capture at a different aspect must change these
+# numbers, not be cropped to fit them. check_takes in compose.py refuses a take whose aspect
+# does not match.
 CAPTURE = (1080, 2412)
 DEV_H = 944
 DEV_W = round(DEV_H * CAPTURE[0] / CAPTURE[1] / S.GRID) * S.GRID   # 424
@@ -330,15 +271,9 @@ DEV_Y = (S.H - DEV_H) // 2
 # **The device is centred while it is the only thing in the frame, and slides right as the
 # proof lifts out of it.**
 #
-# It used to be pinned right for the whole film, which left B2 with about 1,150 px of dead
-# frame beside a phone, justified only by type that does not arrive until B4. Centring it
-# balances the beat on its own terms, and the slide gives the fragment a reason to appear
-# where it does: the device moves aside and the proof fills the space it vacated.
-#
 # This is a deliberate exception to motion rule 4, which says the device never moves because
 # a still phone with a moving screen reads as a recording and a moving one reads as a render.
-# One motivated reframe is not drift. It happens once, it is 500 ms, and it is the moment the
-# lift stops being centred and resolves into the film's left-type/right-picture grammar.
+# One motivated reframe is not drift.
 DEV_X_CENTRE = S.snap((S.W - DEV_W) / 2)          # 748
 DEV_X_RIGHT = 1400                                # clear of the fragment's resting edge
 DEV_X = DEV_X_RIGHT                               # the resting position, for static callers
@@ -376,9 +311,7 @@ FRAG_W_C3 = 480         # recall, not proof; sits right of the type like B4 and 
 def type_room(beat: str, role: str = "") -> tuple[int, int]:
     """(x, width) available to a type block, by beat and by the role set in it.
 
-    **measure.py reads this rather than restating it.** That file used to carry its own copy
-    of the geometry and assume every block began at the left margin, which is how C3's first
-    line ran off the right edge of the frame while the measurement reported it fitting.
+    **measure.py reads this rather than restating it.**
 
     It is per-role and not just per-beat because a beat's right-hand element does not span
     the whole frame height. C1 holds its fragment between y=392 and y=733 and sets its
@@ -454,7 +387,6 @@ def _beat_A2(tl: Timeline, t: float) -> tuple[str, list]:
     # hand-over, which is the same mechanism every other boundary uses rather than a second
     # one just for this beat. Because A1 and A2 share their cards exactly, dissolving the
     # whole frame dissolves only what actually differs, which is the type.
-    r = S.ROLES["hero"]
     hero_y = 176
     kick_y = hero_y + S.HERO_STACK * 2 + S.HERO_TO_KICKER
     kr = S.ROLES["small"]
@@ -506,41 +438,37 @@ def _beat_B3(tl: Timeline, t: float, placeholder: bool = True) -> tuple[str, lis
     over = []
     p = tl.p(t, "B3.fragment")
     if p > 0:
-        # Grows from the row's own place on the device to its resting size, so the eye can
+        # Travels from the row's own place on the device to its resting place, so the eye can
         # follow where it came from. Motion rule 7: never a push into the phone.
-        w = FRAG_W_B3
         x0, y0 = dev_x(tl, t) + 40, DEV_Y + 520
         x1, y1 = 160, 520
         # Into `over`, not `parts`: this is the one element in the film that has to be drawn
         # above the recorded take, and compose.py lays it over the footage.
-        over.append(frag(round(x0 + (x1 - x0) * p), round(y0 + (y1 - y0) * p), w,
-                         scale=1.0 + (S.FRAG_SCALE / 2.6 - 1.0) * p, p=p,
-                         rot=S.FRAG_ROT * p, placeholder=placeholder))
+        over.append(frag(round(x0 + (x1 - x0) * p), round(y0 + (y1 - y0) * p), FRAG_W_B3,
+                         p=p, rot=S.FRAG_ROT * p))
     return "".join(parts), [("b3_appinfo", dev_x(tl, t), DEV_Y, DEV_W, DEV_H,
                              "".join(over))]
 
 
-def _beat_B4(tl: Timeline, t: float, placeholder: bool = True) -> tuple[str, list]:
+def _beat_B4(tl: Timeline, t: float) -> tuple[str, list]:
     p_travel = tl.p(t, "B4.frag_travel")
     x = round(160 + (744 - 160) * p_travel)
     y = round(520 + (392 - 520) * p_travel)
     hero_y = 260
-    r = S.ROLES["hero"]
     kick_y = hero_y + S.HERO_STACK * 2 + S.HERO_TO_KICKER
-    parts = [frag(x, y, FRAG_W_B4, rot=S.FRAG_ROT, placeholder=placeholder),
+    parts = [frag(x, y, FRAG_W_B4, rot=S.FRAG_ROT),
              hero_pair(T.B4_HERO[0], T.B4_HERO[1], COL_X, hero_y,
                        tl.p(t, "B4.hero_ink"), tl.p(t, "B4.hero_hot")),
              text("kicker", T.B4_KICKER, COL_X, kick_y, tl.p(t, "B4.kicker"))]
     return "".join(parts), []
 
 
-def _beat_C1(tl: Timeline, t: float, placeholder: bool = True) -> tuple[str, list]:
-    r = S.ROLES["hero"]
+def _beat_C1(tl: Timeline, t: float) -> tuple[str, list]:
     hero_y = 220   # 40 px higher than B4: this beat stacks chips and a line under the kicker
     kick_y = hero_y + S.HERO_STACK * 2 + S.HERO_TO_KICKER
     kr = S.ROLES["kicker"]
     chips_y = round(kick_y + kr.px * kr.lh * 2 + 88)
-    parts = [frag(744, 392, FRAG_W_C1, rot=S.FRAG_ROT, placeholder=placeholder),
+    parts = [frag(744, 392, FRAG_W_C1, rot=S.FRAG_ROT),
              hero_pair(T.B4_HERO[0], T.B4_HERO[1], COL_X, hero_y, 1.0, 1.0),
              text("kicker", T.B4_KICKER, COL_X, kick_y)]
     parts.extend(chip_row(tl, t, "C1.chips", COL_X, chips_y))
@@ -559,24 +487,16 @@ def _beat_C2(tl: Timeline, t: float, placeholder: bool = True) -> tuple[str, lis
     return "".join(parts), [("c2_night", dev_x(tl, t), DEV_Y, DEV_W, DEV_H, "")]
 
 
-def _beat_C3(tl: Timeline, t: float, placeholder: bool = True) -> tuple[str, list]:
-    # The proof returns at its own size, not magnified: this beat is the derivation, and a
-    # second 2.6x blow-up would compete with the line rather than support it.
-    #
-    # **Type left, fragment right, as in B4 and C1.** An earlier layout put the fragment on the
-    # left here, reading cause then effect, which is a nice idea and does not survive
-    # contact: at 120 px the first line is 1116 px and had only 860 px beside a left-hand
-    # fragment, so it ran off the right edge of the frame. Flipping it costs the reading
-    # order and buys one `lead` size across the film and a line that fits.
+def _beat_C3(tl: Timeline, t: float) -> tuple[str, list]:
+    # Type left, fragment right, as in B4 and C1: the first line is 1116 px and fits beside
+    # the fragment only from the left margin.
     parts = [text("lead", T.C3_LINE1, COL_X, 400, tl.p(t, "C3.line1")),
              text("sub", T.C3_LINE2, COL_X, 560, tl.p(t, "C3.line2")),
-             frag(1320, 440, FRAG_W_C3, p=tl.p(t, "C3.fragment"), rot=S.FRAG_ROT,
-                  placeholder=placeholder)]
+             frag(1320, 440, FRAG_W_C3, p=tl.p(t, "C3.fragment"), rot=S.FRAG_ROT)]
     return "".join(parts), []
 
 
 def _beat_C4(tl: Timeline, t: float) -> tuple[str, list]:
-    r = S.ROLES["hero"]
     y = 340
     line_h = S.HERO_STACK
     parts = [lockup(COL_X, y - 200, 300, tl.p(t, "C4.lockup"))]
@@ -584,12 +504,8 @@ def _beat_C4(tl: Timeline, t: float) -> tuple[str, list]:
         parts.append(text("hero", split_hot(line, hot), COL_X, y + i * line_h,
                           tl.p(t, f"C4.line{i + 1}")))
     parts.append(rule(COL_X, y + line_h * 2 + 56, 672, tl.p(t, "C4.rule")))
-    # Credential then pointer, on two lines and at two sizes. They were one line joined by
-    # fg7's coral middot, which is that file's pattern for a run of *equal* clauses
-    # ("Offline viewer / no permissions / no trackers"). These two are not equal: one is a
-    # claim and the other is where to go and check it, so the middot made the URL read as a
-    # third item in a list and put an orange dot in the middle of the quietest line on the
-    # card. Both arrive on the same cue, because they are one block.
+    # Credential then pointer, on two lines and at two sizes, because they are not equal
+    # clauses. Both arrive on the same cue, because they are one block.
     credit_y = y + line_h * 2 + 96
     small_lh = round(S.ROLES["small"].px * S.ROLES["small"].lh)
     parts.append(text("small", T.C4_SMALL, COL_X, credit_y, tl.p(t, "C4.small")))

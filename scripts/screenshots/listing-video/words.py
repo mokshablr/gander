@@ -62,8 +62,6 @@ LINE_VARIANTS = {
 # empty so nobody adds one later thinking it was an oversight.
 # ---------------------------------------------------------------------------
 
-B3_WORDS = None
-
 # ---------------------------------------------------------------------------
 # B4. Verbatim from final_c.py panel 1, which is Play screenshot 2.
 # ---------------------------------------------------------------------------

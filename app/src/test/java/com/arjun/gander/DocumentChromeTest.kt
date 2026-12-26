@@ -1,7 +1,6 @@
 package com.arjun.gander
 
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageInfo
 import android.net.Uri
 import android.os.Looper
@@ -12,7 +11,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
-import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -26,7 +24,6 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.time.Duration
 import java.util.Locale
-import java.util.concurrent.Executor
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -56,16 +53,7 @@ class DocumentChromeTest {
         Thumbs.resetForTests()
     }
 
-    /** The viewer for [fixture], its page loaded, as ViewerActivityTest opens one. */
-    private fun open(fixture: String): ActivityController<ViewerActivity> {
-        val uri = FixtureProvider.uriFor(fixture)
-        val intent = Intent(context, ViewerActivity::class.java)
-            .setAction(Intent.ACTION_VIEW)
-            .setDataAndType(uri, context.contentResolver.getType(uri))
-        val controller = closing.build(ViewerActivity::class.java, intent)
-        controller.get().documentLoader = Executor { it.run() }
-        return controller.setup().also { settle() }
-    }
+    private fun open(fixture: String): ActivityController<ViewerActivity> = closing.openViewer(fixture)
 
     private fun pdf(): ViewerActivity = open("six-pages.pdf").get()
 
@@ -74,8 +62,6 @@ class DocumentChromeTest {
     private val ViewerActivity.searchBar get() = findViewById<View>(R.id.searchBar)
     private val ViewerActivity.saveProgress get() = findViewById<View>(R.id.saveProgress)
     private val ViewerActivity.stage get() = findViewById<View>(R.id.container).parent as FrameLayout
-    private val ViewerActivity.web
-        get() = findViewById<FrameLayout>(R.id.container).children.filterIsInstance<WebView>().single()
 
     /** What holds the title bar over a document. */
     private val ViewerActivity.top get() = toolbar.parent as View
@@ -87,8 +73,6 @@ class DocumentChromeTest {
     // All of it out of the frame, however tall it has been since
     private val ViewerActivity.barAway
         get() = top.visibility == View.INVISIBLE && top.translationY <= -top.height.toFloat()
-
-    private fun settle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
 
     private fun ViewerActivity.touch(action: Int, pointers: Int = 1, y: Float = 400f) {
         val now = SystemClock.uptimeMillis()
@@ -558,13 +542,6 @@ class DocumentChromeTest {
     // What else follows it
     // ---------------------------------------------------------------
 
-    /** The page's channel, opened as the page finishes loading. */
-    private fun ViewerActivity.openChannel() =
-        web.webViewClient.onPageFinished(web, shadowOf(web).lastLoadedUrl)
-
-    /** Everything the app has said down the channel so far. */
-    private fun ViewerActivity.said(): List<String> = shadowOf(web).createdPorts.single()[0].outgoingMessages
-
     private fun ViewerActivity.barHeight() = PortCommand.barHeight(documentChrome!!.heightDp())
 
     /** [px] in dp, as the bar's messages put it. */
@@ -574,7 +551,7 @@ class DocumentChromeTest {
     @Test
     fun thePageIsToldTheBarsHeightAndHowMuchOfItIsOutOfSight() {
         val viewer = pdf()
-        viewer.openChannel()
+        viewer.pageLoads()
         val height = viewer.barHeight()
         assertThat(viewer.said()).containsExactly(height)
 
@@ -600,7 +577,7 @@ class DocumentChromeTest {
     @Test
     fun thePageIsToldTheRoomTheNavigationButtonsTakeAndThatTheyHaveGone() {
         val viewer = pdf()
-        viewer.openChannel()
+        viewer.pageLoads()
         fun foot() = viewer.said().last { it.startsWith("f") }
 
         ViewCompat.dispatchApplyWindowInsets(viewer.root, bars())
@@ -617,7 +594,7 @@ class DocumentChromeTest {
     @Test
     fun aGestureHandleKeepsItsRoomAtTheFoot() {
         val viewer = pdf()
-        viewer.openChannel()
+        viewer.pageLoads()
         ViewCompat.dispatchApplyWindowInsets(viewer.root, bars(gestures = true))
         viewer.swipeTo(600)
         ViewCompat.dispatchApplyWindowInsets(viewer.root, bars(gestures = true))
@@ -628,7 +605,7 @@ class DocumentChromeTest {
     @Test
     fun thePageLeavesRoomForTheSearchBarWhileItIsOpen() {
         val viewer = pdf()
-        viewer.openChannel()
+        viewer.pageLoads()
         val alone = viewer.top.height
         val aloneSaid = viewer.barHeight()
 
@@ -648,7 +625,7 @@ class DocumentChromeTest {
     fun aChannelThatOpensLateIsToldWhereTheBarIs() {
         val viewer = pdf()
         viewer.swipeTo(600)
-        viewer.openChannel()
+        viewer.pageLoads()
         assertThat(viewer.said())
             .containsExactly(viewer.barHeight(), PortCommand.barGone(viewer.dp(viewer.top.height))).inOrder()
     }

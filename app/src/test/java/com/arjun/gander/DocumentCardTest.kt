@@ -3,18 +3,11 @@ package com.arjun.gander
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Looper
-import android.webkit.WebMessage
-import android.webkit.WebView
-import android.widget.FrameLayout
 import androidx.core.content.IntentCompat
-import androidx.core.view.children
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.common.truth.Truth.assertThat
-import java.time.Duration
-import java.util.concurrent.Executor
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -44,31 +37,10 @@ class DocumentCardTest {
     }
 
     /** The viewer for [fixture], from another app, its page loaded and handed the channel unless not [finished]. */
-    private fun open(fixture: String, finished: Boolean = true): ActivityController<ViewerActivity> {
-        val uri = FixtureProvider.uriFor(fixture)
-        val intent = Intent(context, ViewerActivity::class.java)
-            .setAction(Intent.ACTION_VIEW)
-            .setDataAndType(uri, context.contentResolver.getType(uri))
-        val controller = closing.build(ViewerActivity::class.java, intent)
-        controller.get().documentLoader = Executor { it.run() }
-        controller.setup()
-        settle()
-        val web = controller.get().web
-        if (finished) web.webViewClient.onPageFinished(web, shadowOf(web).lastLoadedUrl)
-        return controller
-    }
+    private fun open(fixture: String, finished: Boolean = true): ActivityController<ViewerActivity> =
+        closing.openViewer(fixture).also { if (finished) it.get().pageLoads() }
 
-    private fun settle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
-
-    private val ViewerActivity.web
-        get() = findViewById<FrameLayout>(R.id.container).children.filterIsInstance<WebView>().single()
     private val ViewerActivity.menu get() = findViewById<MaterialToolbar>(R.id.toolbar).menu
-
-    private fun ViewerActivity.pageSays(vararg messages: String) {
-        val mine = shadowOf(web).createdPorts.single()[0]
-        messages.forEach { mine.webMessageCallback.onMessage(mine, WebMessage(it)) }
-        settle()
-    }
 
     private fun ViewerActivity.shows(id: Int) = menu.findItem(id).isVisible
 

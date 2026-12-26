@@ -108,8 +108,6 @@ class OverChromeTest {
     private val ViewerActivity.player
         get() = container.children.filterIsInstance<PlayerView>().single()
 
-    private fun settle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
-
     private val statusBar = Insets.of(0, 63, 0, 0)
     private val navigationBar = Insets.of(0, 0, 0, 126)
 

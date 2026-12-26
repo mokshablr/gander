@@ -78,8 +78,6 @@ class VideoChromeTest {
     /** What holds the title bar over a video. */
     private val ViewerActivity.top get() = toolbar.parent as View
 
-    private fun settle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
-
     // ---------------------------------------------------------------
     // Where things are
     // ---------------------------------------------------------------

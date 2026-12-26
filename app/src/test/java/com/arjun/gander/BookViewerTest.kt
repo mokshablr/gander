@@ -1,24 +1,16 @@
 package com.arjun.gander
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Typeface
-import android.os.Looper
 import android.view.View
-import android.webkit.WebMessage
-import android.webkit.WebView
-import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
-import androidx.core.view.children
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.io.File
-import java.time.Duration
-import java.util.concurrent.Executor
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -53,41 +45,16 @@ class BookViewerTest {
     }
 
     /** The viewer for [fixture], its page loaded and handed the channel. */
-    private fun open(fixture: String): ActivityController<ViewerActivity> {
-        val uri = FixtureProvider.uriFor(fixture)
-        val intent = Intent(context, ViewerActivity::class.java)
-            .setAction(Intent.ACTION_VIEW)
-            .setDataAndType(uri, context.contentResolver.getType(uri))
-        val controller = closing.build(ViewerActivity::class.java, intent)
-        controller.get().documentLoader = Executor { it.run() }
-        controller.setup()
-        settle()
-        val web = controller.get().web
-        web.webViewClient.onPageFinished(web, shadowOf(web).lastLoadedUrl)
-        return controller
-    }
+    private fun open(fixture: String): ActivityController<ViewerActivity> =
+        closing.openViewer(fixture).also { it.get().pageLoads() }
 
     private fun book() = open("harbour.epub")
 
-    private fun settle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
-
-    private val ViewerActivity.web
-        get() = findViewById<FrameLayout>(R.id.container).children.filterIsInstance<WebView>().single()
     private val ViewerActivity.menu get() = findViewById<MaterialToolbar>(R.id.toolbar).menu
 
     /** What harbour.epub's page sends of its list, in the shape of test_epub.py's. */
     private val bookList = "contents\n0 1 auto en Title page\n0 2 auto en One: The Lamp Room\n" +
         "0 3 auto en Two: The Long Watch\n0 0 auto en Notes, in the printed edition only"
-
-    /** Something the page says up the channel, heard as the app hears it. */
-    private fun ViewerActivity.pageSays(vararg messages: String) {
-        val mine = shadowOf(web).createdPorts.single()[0]
-        messages.forEach { mine.webMessageCallback.onMessage(mine, WebMessage(it)) }
-        settle()
-    }
-
-    /** Everything the app has said down the channel so far. */
-    private fun ViewerActivity.said(): List<String> = shadowOf(web).createdPorts.single()[0].outgoingMessages
 
     private fun keyOf(fixture: String): String =
         Positions.keyFor(

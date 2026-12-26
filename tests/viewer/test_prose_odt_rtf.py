@@ -737,3 +737,16 @@ def test_an_opendocument_style_can_put_its_parents_raised_text_back_on_the_line(
         ".vw-paper p span", "ss => ss.map(s => [s.textContent, getComputedStyle(s).verticalAlign])")
     assert drawn == [["up", "super"], ["level", "baseline"]]
     assert font_size(page, "up") < font_size(page, "level")
+
+
+def test_a_picture_on_the_outside_has_its_gap_on_the_side_the_text_is(viewer, page, made):
+    """It was put at the right edge with the gap a picture at the left has, so the text ran up against it."""
+    open_odt(viewer, page, made,
+             '<text:p><draw:frame draw:style-name="G1" text:anchor-type="paragraph" svg:width="1in" svg:height="1in">'
+             '<draw:text-box><text:p>Box</text:p></draw:text-box></draw:frame>Beside it.</text:p>',
+             automatic='<style:style style:name="G1" style:family="graphic"><style:graphic-properties'
+                       ' style:wrap="parallel" style:horizontal-pos="outside"/></style:style>')
+    box = page.evaluate("() => { const s = getComputedStyle([...document.querySelectorAll('.vw-paper div')]"
+                        ".find(d => d.textContent === 'Box' && d.style.cssFloat));"
+                        " return [s.cssFloat, s.marginLeft, s.marginRight]; }")
+    assert box == ["right", "12px", "0px"]

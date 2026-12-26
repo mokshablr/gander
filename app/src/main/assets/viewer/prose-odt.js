@@ -962,12 +962,15 @@ function odtFrame(state, node, into, ctx) {
     styleNode = up ? odtStyleNode(state.index, ctx.scope, "graphic", up) : null;
   }
 
+  // The outside of a page is its right, but for a left-hand page's, and no sheet here is one
+  if (side === "outside") side = "right";
+
   function place(el) {
     if (!inline) {
       var floats = wrap === "left" || wrap === "right" || wrap === "parallel" ||
         wrap === "dynamic" || wrap === "biggest";
       if (floats && side !== "center") {
-        el.style.cssFloat = side === "right" || side === "outside" ? "right" : "left";
+        el.style.cssFloat = side === "right" ? "right" : "left";
         el.style.margin = side === "right" ? "0 0 6pt 9pt" : "0 9pt 6pt 0";
       } else {
         el.style.display = "block";

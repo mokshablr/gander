@@ -639,6 +639,37 @@ def test_frozen_rows_and_columns_stay_on_screen_as_the_rest_scrolls(viewer, page
     assert cell("E9")["top"] == pytest.approx(before["top"] - sy, abs=0.5)
 
 
+SHOWN_AT = """() => [...document.querySelectorAll('.vw-head .vw-tl tr[data-r]')].map(tr => +tr.dataset.r + 1)
+  .concat('|', [...document.querySelectorAll('.vw-head .vw-tl .vw-ch')].map(th => th.dataset.n),
+    '|', document.querySelector('.vw-p tr').dataset.r * 1 + 1)"""
+
+
+@pytest.mark.parametrize("top, tall, shown", [
+    ("B5", 20, [5, 6, "|", "B", "|", 7]),
+    ("A1", 20, [1, 2, "|", "A", "|", 3]),
+    # Too tall for a phone to freeze, so all its rows are there to scroll to
+    ("B5", 400, ["|", "B", "|", 1]),
+])
+def test_the_panes_frozen_are_those_in_view_when_the_sheet_was_frozen(viewer, page, made, port, top, tall, shown):
+    """Rows 5 and 6 frozen with 1 to 4 scrolled away showed 1 and 2 frozen, over 3 on"""
+    rows = "".join(f'<row r="{n}" ht="{tall if n == 5 else 15}"><c r="A{n}" t="str"><v>a{n}</v></c><c r="B{n}" t="str"><v>b{n}.</v></c>'
+                   f'<c r="C{n}"><v>{n}</v></c></row>' for n in range(1, 61))
+    pane = (f'<sheetViews><sheetView topLeftCell="{top}" workbookViewId="0"><pane xSplit="1" ySplit="2" topLeftCell="C40" state="frozen"/>'
+            '</sheetView></sheetViews>')
+    page.set_viewport_size({"width": 400, "height": 800})
+    cell = opened(viewer, page, small(made, rows, before=pane))
+    assert page.evaluate(SHOWN_AT) == shown
+    # Find brings a cell out from under the panes, zoomed too, and a tap picks the cell it is on
+    page.evaluate("() => vwSheetZoom(2)")
+    p = port()
+    p.query("b50.")
+    assert p.last_count() == "1 1 1"
+    held = page.evaluate("() => document.querySelector('.vw-head').getBoundingClientRect().bottom")
+    assert held <= cell("B50")["top"] < 800
+    tap(page, "C50")
+    assert page.evaluate(BAR).startswith("C50")
+
+
 def test_words_past_the_freeze_line_are_found_once_and_lit_where_they_show(viewer, page, made, port):
     """Text that runs on out of a frozen column is drawn on both sides of the line, and each was counted"""
     rows = ('<row r="1"><c r="A1" t="str"><v>A heading naming the zebra and the lion</v></c></row>'

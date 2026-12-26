@@ -635,7 +635,8 @@ function vwColumnOf(letters) {
  *   rows[r]          { h, custom, hidden }, h in px, for a row the sheet gives a height or hides;
  *                    custom where its height was set by hand, so that its text does not grow it
  *   width, height    a column's width and a row's height where the sheet gives none, in px
- *   frozen           how many rows and columns stay on screen while the rest scroll
+ *   frozen           how many rows and columns stay on screen while the rest scroll, and the first
+ *                    of each, top and left, before which there are more where it was scrolled as they froze
  *   zeros            whether it shows the cells that are nought
  *   grid, heads      whether it shows gridlines, and its row numbers and column letters
  *   rtl              whether it runs right to left, column A at the right
@@ -652,7 +653,7 @@ function VwSheet(normal) {
   this.rows = [];
   this.width = vwBaseColumnPx(8, normal.digit);
   this.height = normal.row;
-  this.frozen = { rows: 0, columns: 0 };
+  this.frozen = { rows: 0, columns: 0, top: 0, left: 0 };
   this.zeros = true;
   this.grid = true;
   this.heads = true;
@@ -729,6 +730,9 @@ function vwXlsxSheet(xml, lookOf, lastColumn, normal, theme, palette, dxfs) {
     if (pane && /^frozen/.test(vwXmlAttr(pane[0], "state") || "")) {
       sheet.frozen.columns = Math.max(0, Math.floor(+vwXmlAttr(pane[0], "xSplit") || 0));
       sheet.frozen.rows = Math.max(0, Math.floor(+vwXmlAttr(pane[0], "ySplit") || 0));
+      var corner = /^([A-Za-z]{1,3})(\d+)$/.exec(vwXmlAttr(view[0], "topLeftCell") || "");
+      if (corner && sheet.frozen.columns) sheet.frozen.left = vwColumnOf(corner[1].toUpperCase());
+      if (corner && sheet.frozen.rows) sheet.frozen.top = Math.max(0, +corner[2] - 1);
     }
   }
 
@@ -1499,7 +1503,7 @@ function vwXlsStyles(wb, looks) {
  */
 function vwXlsSheet(b, start, u16, u32, xfLooks, lastColumn, normal, palette) {
   var sheet = new VwSheet(normal);
-  var at, type, d, c, n, i, frozen = false, split = null, defaultWidth = 0, depth;
+  var at, type, d, c, n, i, frozen = false, corner = null, split = null, defaultWidth = 0, depth;
   var cap = lastColumn + 1 + VW_SPARE_COLUMNS;
   function lookOf(xf) { return xfLooks[xf] || 0; }
   /*
@@ -1547,6 +1551,7 @@ function vwXlsSheet(b, start, u16, u32, xfLooks, lastColumn, normal, palette) {
       sheet.heads = !!(view & 0x04);
       frozen = !!(view & 0x08);
       sheet.rtl = !!(view & 0x40);
+      corner = { r: u16(d + 2), c: u16(d + 4) };
     } else if (type === VW_XLS_PANE) {
       split = { columns: u16(d), rows: u16(d + 2) };
     } else if (type === VW_XLS_SHEETEXT && n >= 20) {
@@ -1554,7 +1559,9 @@ function vwXlsSheet(b, start, u16, u32, xfLooks, lastColumn, normal, palette) {
       if (icv < 64) sheet.tab = palette[icv];
     }
   }
-  if (frozen && split) sheet.frozen = split;
+  if (frozen && split) {
+    sheet.frozen = { rows: split.rows, columns: split.columns, top: split.rows ? corner.r : 0, left: split.columns ? corner.c : 0 };
+  }
   function cell(r, col, xf) {
     var look = lookOf(xf);
     if (look || sheet.rowLooks[r] || sheet.colLooks[col]) (sheet.cells[r] || (sheet.cells[r] = []))[col] = look;

@@ -437,12 +437,30 @@ Sheet.prototype.lay = function (room) {
     if (m.e.c > lastCol) lastCol = Math.min(m.e.c, Math.max(cellCol, m.s.c) + MERGE_REACH);
   });
 
+  // Panes frozen while the sheet was scrolled keep all before them out of reach, as in Excel. Too tall
+  // or too wide to freeze here, they scroll like the rest, and what is before them with them.
+  var frozen = style.frozen;
+  function held(from, count, last, most, sizeOf) {
+    var sum = 0;
+    if (from > last) from = 0;
+    for (var k = from; k < from + count && sum <= most; k++) sum += sizeOf(k);
+    return sum > most ? { first: 0, end: 0 } : { first: from, end: from + count };
+  }
+  var heldRows = held(frozen.top, frozen.rows, lastRow, room.height * FROZEN_MOST, function (r) {
+    var row = style.rows[r];
+    return row ? (row.hidden ? 0 : row.h) : style.height;
+  });
+  var heldCols = held(frozen.left, frozen.columns, lastCol, room.width * FROZEN_MOST, function (c) {
+    var info = style.cols[c];
+    return info && info.hidden ? 0 : info && info.w > 0 ? info.w : style.width;
+  });
+
   // Columns: every one to the last cell, then empty ones to the edge of the screen
   var fitted = style.widths ? null : this.fit(lastCol);
   this.width = [];
   this.cols = [];
   var across = 0, c;
-  for (c = 0; c <= lastCol + VW_SPARE_COLUMNS; c++) {
+  for (c = heldCols.first; c <= lastCol + VW_SPARE_COLUMNS; c++) {
     var info = style.cols[c];
     if (info && info.hidden) continue;
     var w = fitted && fitted[c] ? fitted[c] : info && info.w > 0 ? info.w : style.width;
@@ -458,7 +476,7 @@ Sheet.prototype.lay = function (room) {
   this.rows = [];
   var down = 0, r;
   var spare = Math.min(SPARE_ROWS_MOST, Math.floor(PIECE_CELLS / Math.max(1, this.cols.length)));
-  for (r = 0; r <= lastRow + spare; r++) {
+  for (r = heldRows.first; r <= lastRow + spare; r++) {
     var row = style.rows[r];
     if (row && row.hidden) continue;
     var h = row ? row.h : style.height;
@@ -473,14 +491,10 @@ Sheet.prototype.lay = function (room) {
   this.after = [];
   for (var n = 0; n < this.cols.length; n++) this.after[this.cols[n]] = n + 1 < this.cols.length ? this.cols[n + 1] : -1;
 
-  // Frozen panes, unless they would take more of a phone's screen than they leave
-  var frozen = style.frozen, self = this;
-  var frozenRows = this.rows.filter(function (r) { return r < frozen.rows; });
-  var frozenCols = this.cols.filter(function (c) { return c < frozen.columns; });
-  var tall = frozenRows.reduce(function (sum, r) { return sum + self.height[r]; }, 0);
-  var wide = frozenCols.reduce(function (sum, c) { return sum + self.width[c]; }, 0);
-  if (tall > room.height * FROZEN_MOST) frozenRows = [];
-  if (wide > room.width * FROZEN_MOST) frozenCols = [];
+  // Frozen panes, but for those too big: see held()
+  var self = this;
+  var frozenRows = this.rows.filter(function (r) { return r < heldRows.end; });
+  var frozenCols = this.cols.filter(function (c) { return c < heldCols.end; });
   this.heads = frozenRows;
   this.body = this.rows.slice(frozenRows.length);
   this.lefts = frozenCols;

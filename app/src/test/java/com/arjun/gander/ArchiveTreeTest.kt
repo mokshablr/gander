@@ -1,8 +1,6 @@
 package com.arjun.gander
 
 import com.google.common.truth.Truth.assertThat
-import java.io.RandomAccessFile
-import java.util.Locale
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -15,12 +13,7 @@ import org.junit.Test
  */
 class ArchiveTreeTest {
 
-    private fun tree(fixture: String): ArchiveTree {
-        val raf = RandomAccessFile(Fixtures.file(fixture), "r")
-        return ZipSource(raf.channel, 0, raf.length(), raf).use {
-            ArchiveTree(ZipReader.entries(it, Locale.US))
-        }
-    }
+    private fun tree(fixture: String) = ArchiveTree(zipEntries(Fixtures.file(fixture)))
 
     private fun ArchiveTree.folders(path: String) = list(path).first
 

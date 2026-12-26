@@ -15,9 +15,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import java.io.File
-import java.io.RandomAccessFile
 import java.security.MessageDigest
-import java.util.Locale
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -355,10 +353,7 @@ class ThumbsTest {
     @Test
     fun aPhotoInsideAZipIsNeverKeptOnDisk() {
         Robolectric.buildContentProvider(ArchiveProvider::class.java).create(ArchiveProvider.authority(context))
-        val raf = RandomAccessFile(Fixtures.file("archive.zip"), "r")
-        val entry = ZipSource(raf.channel, 0, raf.length(), raf).use {
-            ZipReader.entries(it, Locale.US).single { e -> e.path == "photos/tiny.png" }
-        }
+        val entry = zipEntries(Fixtures.file("archive.zip")).single { it.path == "photos/tiny.png" }
         loadAndWait(ArchiveProvider.uriFor(context, FixtureProvider.uriFor("archive.zip"), entry))
         assertThat(cached()).isEmpty()
     }

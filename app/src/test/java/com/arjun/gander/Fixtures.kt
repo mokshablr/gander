@@ -1,6 +1,8 @@
 package com.arjun.gander
 
 import java.io.File
+import java.io.RandomAccessFile
+import java.util.Locale
 
 /**
  * The fixture documents, reachable as real files.
@@ -40,4 +42,10 @@ internal object Fixtures {
         if (out.length().toInt() != size) out.writeBytes(ByteArray(size) { 'a'.code.toByte() })
         return out
     }
+}
+
+/** What the zip [file] holds, its names read as on a phone set to [locale]. */
+internal fun zipEntries(file: File, locale: Locale = Locale.US): List<ArchiveEntry> {
+    val raf = RandomAccessFile(file, "r")
+    return ZipSource(raf.channel, 0, raf.length(), raf).use { ZipReader.entries(it, locale) }
 }

@@ -9,8 +9,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import java.io.FileNotFoundException
-import java.io.RandomAccessFile
-import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Before
@@ -48,12 +46,8 @@ class ArchiveProviderTest {
         ArchivePasswords.forgetAll()
     }
 
-    private fun entry(path: String, fixture: String = "archive.zip"): ArchiveEntry {
-        val raf = RandomAccessFile(Fixtures.file(fixture), "r")
-        return ZipSource(raf.channel, 0, raf.length(), raf).use {
-            ZipReader.entries(it, Locale.US).single { e -> e.path == path }
-        }
-    }
+    private fun entry(path: String, fixture: String = "archive.zip"): ArchiveEntry =
+        zipEntries(Fixtures.file(fixture)).single { it.path == path }
 
     private fun uriOf(path: String): Uri = ArchiveProvider.uriFor(context, archive, entry(path))
 

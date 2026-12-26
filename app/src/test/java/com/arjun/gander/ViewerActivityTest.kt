@@ -43,6 +43,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Before
@@ -1083,6 +1086,20 @@ class ViewerActivityTest {
         }
     }
 
+    /** Adds [bytes] to the zip as [name], compressed, or as they are when [stored]. */
+    private fun ZipOutputStream.put(name: String, bytes: ByteArray, stored: Boolean = false) {
+        putNextEntry(ZipEntry(name).apply {
+            if (stored) {
+                method = ZipEntry.STORED
+                size = bytes.size.toLong()
+                compressedSize = size
+                crc = CRC32().apply { update(bytes) }.value
+            }
+        })
+        write(bytes)
+        closeEntry()
+    }
+
     /**
      * Inside a zip the first bytes come through the archive's provider: a stored file as the
      * part of the zip it sits in, which begins well after the zip's own first bytes, and a
@@ -1093,30 +1110,16 @@ class ViewerActivityTest {
     fun anUnknownFormatInsideAZipIsToldByItsBytesToo() {
         val text = Fixtures.bytes("unknown.xyz")
         val file = File.createTempFile("unknown", ".zip").apply { deleteOnExit() }
-        java.util.zip.ZipOutputStream(file.outputStream()).use { z ->
-            z.putNextEntry(java.util.zip.ZipEntry("stored.xyz").apply {
-                method = java.util.zip.ZipEntry.STORED
-                size = text.size.toLong()
-                compressedSize = text.size.toLong()
-                crc = java.util.zip.CRC32().apply { update(text) }.value
-            })
-            z.write(text)
-            z.closeEntry()
-            z.putNextEntry(java.util.zip.ZipEntry("packed.xyz"))
-            z.write(text)
-            z.closeEntry()
-            z.putNextEntry(java.util.zip.ZipEntry("opaque.xyz"))
-            z.write(Fixtures.bytes("opaque.xyz"))
-            z.closeEntry()
+        ZipOutputStream(file.outputStream()).use { z ->
+            z.put("stored.xyz", text, stored = true)
+            z.put("packed.xyz", text)
+            z.put("opaque.xyz", Fixtures.bytes("opaque.xyz"))
         }
         val archive = FixtureProvider.install().add("unknown.zip", file)
         Robolectric.buildContentProvider(ArchiveProvider::class.java)
             .create(ArchiveProvider.authority(context))
             .get().writers = Executor { it.run() }
-        val raf = java.io.RandomAccessFile(file, "r")
-        val entries = ZipSource(raf.channel, 0, raf.length(), raf).use {
-            ZipReader.entries(it, java.util.Locale.US)
-        }
+        val entries = zipEntries(file)
         fun opened(name: String) = start(
             Intent()
                 .setComponent(ComponentName(context, ViewerActivity.INTERNAL_VIEWER))
@@ -3132,10 +3135,10 @@ class ViewerActivityTest {
     @Test
     fun choosingACodePageInsideAFolderOpensTheTopLevelAtItsStart() {
         val zip = File.createTempFile("many", ".zip").apply { deleteOnExit() }
-        java.util.zip.ZipOutputStream(zip.outputStream(), charset("GBK")).use { out ->
+        ZipOutputStream(zip.outputStream(), charset("GBK")).use { out ->
             for (i in 1..60) {
                 for (path in listOf("季度报告/照片%02d.txt", "照片%02d.txt")) {
-                    out.putNextEntry(java.util.zip.ZipEntry(path.format(i)))
+                    out.putNextEntry(ZipEntry(path.format(i)))
                     out.closeEntry()
                 }
             }
@@ -3330,27 +3333,15 @@ class ViewerActivityTest {
         val size = (RANGE_THRESHOLD_BYTES + 1).toInt()
         val body = ByteArray(size) { (it % 251).toByte() }
         val file = File.createTempFile("ranged", ".zip").apply { deleteOnExit() }
-        java.util.zip.ZipOutputStream(file.outputStream()).use { z ->
+        ZipOutputStream(file.outputStream()).use { z ->
             // Something ahead of it, so the file does not start where the archive does
-            z.putNextEntry(java.util.zip.ZipEntry("first.txt"))
-            z.write("first".toByteArray())
-            z.closeEntry()
-            z.putNextEntry(java.util.zip.ZipEntry("big.pdf").apply {
-                method = java.util.zip.ZipEntry.STORED
-                this.size = body.size.toLong()
-                compressedSize = body.size.toLong()
-                crc = java.util.zip.CRC32().apply { update(body) }.value
-            })
-            z.write(body)
-            z.closeEntry()
+            z.put("first.txt", "first".toByteArray())
+            z.put("big.pdf", body, stored = true)
         }
         val archive = FixtureProvider.install().add("ranged.zip", file)
         Robolectric.buildContentProvider(ArchiveProvider::class.java)
             .create(ArchiveProvider.authority(context))
-        val raf = java.io.RandomAccessFile(file, "r")
-        val entry = ZipSource(raf.channel, 0, raf.length(), raf).use {
-            ZipReader.entries(it, java.util.Locale.US).single { e -> e.path == "big.pdf" }
-        }
+        val entry = zipEntries(file).single { it.path == "big.pdf" }
         val intent = Intent()
             .setComponent(ComponentName(context, ViewerActivity.INTERNAL_VIEWER))
             .setData(ArchiveProvider.uriFor(context, archive, entry))
@@ -3390,26 +3381,11 @@ class ViewerActivityTest {
     private fun pdfInAZip(stored: Boolean = true): Uri {
         val pdf = Fixtures.bytes("six-pages.pdf")
         val file = File.createTempFile("pdf", ".zip").apply { deleteOnExit() }
-        java.util.zip.ZipOutputStream(file.outputStream()).use { z ->
-            z.putNextEntry(java.util.zip.ZipEntry("six-pages.pdf").apply {
-                if (stored) {
-                    method = java.util.zip.ZipEntry.STORED
-                    this.size = pdf.size.toLong()
-                    compressedSize = pdf.size.toLong()
-                    crc = java.util.zip.CRC32().apply { update(pdf) }.value
-                }
-            })
-            z.write(pdf)
-            z.closeEntry()
-        }
+        ZipOutputStream(file.outputStream()).use { it.put("six-pages.pdf", pdf, stored) }
         val archive = FixtureProvider.install().add(if (stored) "stored.zip" else "deflated.zip", file)
         Robolectric.buildContentProvider(ArchiveProvider::class.java)
             .create(ArchiveProvider.authority(context))
-        val raf = java.io.RandomAccessFile(file, "r")
-        val entry = ZipSource(raf.channel, 0, raf.length(), raf).use {
-            ZipReader.entries(it, java.util.Locale.US).single()
-        }
-        return ArchiveProvider.uriFor(context, archive, entry)
+        return ArchiveProvider.uriFor(context, archive, zipEntries(file).single())
     }
 
     /**
@@ -3425,18 +3401,9 @@ class ViewerActivityTest {
         assertThat(open("bracket.stl").loadedUrl()).contains("&length=${stl.size}&")
 
         val file = File.createTempFile("models", ".zip").apply { deleteOnExit() }
-        java.util.zip.ZipOutputStream(file.outputStream()).use { z ->
-            z.putNextEntry(java.util.zip.ZipEntry("stored.stl").apply {
-                method = java.util.zip.ZipEntry.STORED
-                size = stl.size.toLong()
-                compressedSize = stl.size.toLong()
-                crc = java.util.zip.CRC32().apply { update(stl) }.value
-            })
-            z.write(stl)
-            z.closeEntry()
-            z.putNextEntry(java.util.zip.ZipEntry("deflated.stl"))
-            z.write(stl)
-            z.closeEntry()
+        ZipOutputStream(file.outputStream()).use { z ->
+            z.put("stored.stl", stl, stored = true)
+            z.put("deflated.stl", stl)
         }
         val archive = FixtureProvider.install().add("models.zip", file)
         // Robolectric's pipe is a file, and would give as its length whatever the inflating
@@ -3446,10 +3413,7 @@ class ViewerActivityTest {
         Robolectric.buildContentProvider(ArchiveProvider::class.java)
             .create(ArchiveProvider.authority(context))
             .get().writers = java.util.concurrent.Executor { held += it }
-        val raf = java.io.RandomAccessFile(file, "r")
-        val entries = ZipSource(raf.channel, 0, raf.length(), raf).use {
-            ZipReader.entries(it, java.util.Locale.US)
-        }
+        val entries = zipEntries(file)
         fun urlOf(name: String): String = start(
             Intent()
                 .setComponent(ComponentName(context, ViewerActivity.INTERNAL_VIEWER))

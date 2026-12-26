@@ -1,7 +1,6 @@
 package com.arjun.gander
 
 import com.google.common.truth.Truth.assertThat
-import java.io.RandomAccessFile
 import java.nio.charset.Charset
 import java.util.Locale
 import java.util.zip.CRC32
@@ -29,12 +28,8 @@ class ZipNamesTest {
     private val turkish = Locale.forLanguageTag("tr-TR")
     private val english = Locale.US
 
-    private fun paths(fixture: String, locale: Locale): List<String> {
-        val raf = RandomAccessFile(Fixtures.file(fixture), "r")
-        return ZipSource(raf.channel, 0, raf.length(), raf).use {
-            ZipReader.entries(it, locale).map { e -> e.path }
-        }
-    }
+    private fun paths(fixture: String, locale: Locale): List<String> =
+        zipEntries(Fixtures.file(fixture), locale).map { it.path }
 
     private fun legacy(names: List<String>, charset: String): List<RawName> =
         names.map { RawName(it.toByteArray(Charset.forName(charset)), utf8 = false) }

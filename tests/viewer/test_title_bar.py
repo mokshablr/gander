@@ -78,10 +78,7 @@ def fits(page):
     ("xlsx.html", "big.csv"),
 ])
 def test_a_long_document_begins_the_bars_height_further_down(opened, made, html, fixture):
-    if fixture == "big.txt":
-        fixture = made("big.txt", "\n".join(f"Line {n}" for n in range(1, 400)))
-    elif fixture == "big.csv":
-        fixture = big_sheet(made, 300)
+    fixture = big_sheet(made, 300) if fixture == "big.csv" else long_fixture(made, html, fixture)
     page = opened(html, fixture)
     assert not fits(page), "the document has to be longer than the screen for this to say anything"
     before = first_top(page, html)
@@ -132,35 +129,38 @@ def widescreen_deck(made, fixture_path):
     return target
 
 
-def test_the_room_is_the_bars_height_on_a_phones_screen(browser, server, widescreen_deck):
+@pytest.fixture
+def phone(browser):
+    """A page shaped like a phone, as the WebView lays one out and zooms it."""
+    context = browser.new_context(
+        viewport={"width": 411, "height": 891}, device_scale_factor=2.625,
+        is_mobile=True, has_touch=True,
+    )
+    yield context.new_page()
+    context.close()
+
+
+def test_the_room_is_the_bars_height_on_a_phones_screen(phone, server, widescreen_deck):
     """
     pdf.html lays out at 980 CSS px and the WebView zooms that to the phone's width, so a dp is
     over two CSS px there. A widescreen deck is wider than 980, and the page zooms further out
     once its slides are in. text.html declares the phone's width and is not zoomed.
     """
-    context = browser.new_context(
-        viewport={"width": 411, "height": 891}, device_scale_factor=2.625,
-        is_mobile=True, has_touch=True,
-    )
-    try:
-        page = context.new_page()
-        cases = (("pdf.html", "six-pages.pdf"), ("pptx.html", widescreen_deck), ("text.html", "plain.txt"))
-        for html, fixture in cases:
-            server.show(fixture)
-            page.goto(server.url(html, top=BAR))
-            wait_for_pdf(page) if html == "pdf.html" else wait_until_done(page)
-            if html == "pptx.html":
-                assert page.evaluate("() => innerWidth") > 1200, "the deck should have zoomed the page out"
-            assert on_screen(page) == pytest.approx(BAR, abs=0.5), html
+    cases = (("pdf.html", "six-pages.pdf"), ("pptx.html", widescreen_deck), ("text.html", "plain.txt"))
+    for html, fixture in cases:
+        server.show(fixture)
+        phone.goto(server.url(html, top=BAR))
+        wait_for_pdf(phone) if html == "pdf.html" else wait_until_done(phone)
+        if html == "pptx.html":
+            assert phone.evaluate("() => innerWidth") > 1200, "the deck should have zoomed the page out"
+        assert on_screen(phone) == pytest.approx(BAR, abs=0.5), html
 
-        # Turned on its side, a dp is fewer of the page's CSS px
-        server.show("six-pages.pdf")
-        page.goto(server.url("pdf.html", top=BAR))
-        wait_for_pdf(page)
-        page.set_viewport_size({"width": 891, "height": 411})
-        page.wait_for_function(f"() => Math.abs(({ON_SCREEN})() - {BAR}) < 0.5", timeout=5000)
-    finally:
-        context.close()
+    # Turned on its side, a dp is fewer of the page's CSS px
+    server.show("six-pages.pdf")
+    phone.goto(server.url("pdf.html", top=BAR))
+    wait_for_pdf(phone)
+    phone.set_viewport_size({"width": 891, "height": 411})
+    phone.wait_for_function(f"() => Math.abs(({ON_SCREEN})() - {BAR}) < 0.5", timeout=5000)
 
 
 ON_SCREEN = (
@@ -230,24 +230,16 @@ def test_a_sheets_column_letters_follow_the_bar_pixel_for_pixel(opened, port, ma
         page.wait_for_function(f"() => Math.abs(({head_top})() - {held_at}) < 0.5", timeout=5000)
 
 
-def test_a_zoomed_out_page_hears_how_much_of_the_bar_has_gone_in_its_own_px(browser, server):
+def test_a_zoomed_out_page_hears_how_much_of_the_bar_has_gone_in_its_own_px(phone, server):
     """pdf.html is wider than a phone and zoomed out to fit, so a dp is more than one of its px."""
-    context = browser.new_context(
-        viewport={"width": 411, "height": 891}, device_scale_factor=2.625,
-        is_mobile=True, has_touch=True,
-    )
-    try:
-        page = context.new_page()
-        server.show("six-pages.pdf")
-        page.goto(server.url("pdf.html", top=BAR))
-        wait_for_pdf(page)
-        page.evaluate("() => vwBarSaid('b20')")
-        assert page.evaluate(
-            "() => parseFloat(getComputedStyle(document.documentElement)"
-            ".getPropertyValue('--vw-bar-gone')) * visualViewport.scale"
-        ) == pytest.approx(20, abs=0.5)
-    finally:
-        context.close()
+    server.show("six-pages.pdf")
+    phone.goto(server.url("pdf.html", top=BAR))
+    wait_for_pdf(phone)
+    phone.evaluate("() => vwBarSaid('b20')")
+    assert phone.evaluate(
+        "() => parseFloat(getComputedStyle(document.documentElement)"
+        ".getPropertyValue('--vw-bar-gone')) * visualViewport.scale"
+    ) == pytest.approx(20, abs=0.5)
 
 
 def test_the_bars_words_are_not_taken_for_a_search(opened, port):

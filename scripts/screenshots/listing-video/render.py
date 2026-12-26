@@ -33,11 +33,11 @@ import sys
 import tempfile
 
 import style as S
+from compose import CHROME, chrome, encode
 from layers import check_proof, frame_div
-from timeline import DISSOLVE_IN, LIFT_TAIL_FADE
+from timeline import DISSOLVE_IN
 from timeline import FPS, Timeline, frames
 
-CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 OUT = pathlib.Path(__file__).parent / "out"
 
 # Frames per Chrome pass. The strip is FRAMES_PER_STRIP * 1920 px wide, and pano.py already
@@ -45,13 +45,6 @@ OUT = pathlib.Path(__file__).parent / "out"
 # pushed without checking. Chrome's own limit is a texture-size one and it fails by
 # truncating rather than by erroring, which is why this is conservative.
 FRAMES_PER_STRIP = 8
-
-
-def _chrome(src: pathlib.Path, out: pathlib.Path, w: int, h: int) -> None:
-    args = [CHROME, "--headless", "--disable-gpu", "--hide-scrollbars",
-            "--force-device-scale-factor=1", "--virtual-time-budget=30000"]
-    args += [f"--window-size={w},{h}", f"--screenshot={out}", f"file://{src}"]
-    subprocess.run(args, check=True, capture_output=True)
 
 
 def verify_font(work: pathlib.Path) -> None:
@@ -73,7 +66,7 @@ def verify_font(work: pathlib.Path) -> None:
             f'<span style="font-family:{family};font-size:168px;font-weight:700;'
             f'letter-spacing:-.045em;color:#fff;line-height:300px">{probe}</span>'
         )
-        _chrome(src, png, 2000, 300)
+        chrome(src, png, 2000, 300)
         r = subprocess.run(["magick", str(png), "-fuzz", "12%", "-trim",
                             "-format", "%w", "info:"],
                            check=True, capture_output=True, text=True)
@@ -110,7 +103,7 @@ def render_times(tl: Timeline, times: list[float], names: list[str],
         src = work / f"strip-{chunk_start}.html"
         png = work / f"strip-{chunk_start}.png"
         src.write_text(html)
-        _chrome(src, png, strip_w, S.H)
+        chrome(src, png, strip_w, S.H)
         for i, _t in enumerate(chunk):
             dst = outdir / f"{names[chunk_start + i]}.png"
             subprocess.run(
@@ -177,41 +170,7 @@ def render_video(tl: Timeline, work: pathlib.Path) -> None:
         (seq / f"{i:05d}.png").symlink_to(uniq / f"{h}.png")
     print(f"sequence: {len(owner)} symlinks over {len(distinct)} frames")
 
-    # Names carry the duration and the duration is derived, never typed. They were
-    # hardcoded "28s" and "12s", which survived the retime to 30 s and would have put a file
-    # called gander-listing-28s.mp4 in front of someone as a 30-second film.
-    lift_lo, lift_hi = frames(tl.lift[0]), frames(tl.lift[1])
-    lift_secs = (lift_hi - lift_lo) / FPS + LIFT_TAIL_FADE
-    for old in OUT.glob("gander-*.mp4"):
-        old.unlink()
-    for label, lo, hi, fade in (
-            (f"gander-listing-{tl.duration:g}s", 0, tl.total_frames, 0.0),
-            (f"gander-permissions-{lift_secs:g}s", lift_lo, lift_hi, LIFT_TAIL_FADE)):
-        out = OUT / f"{label}.mp4"
-        n = hi - lo
-        # -frames:v caps the OUTPUT, so it has to account for the frames tpad appends.
-        # Leaving it at n truncates the fade back off again and silently delivers 12.000 s,
-        # which is exactly what the first two encodes did.
-        n_out = n + round(fade * FPS)
-        vf = ["format=yuv420p"]
-        if fade:
-            # The fade is **appended**, not cut out of the content. The clip promises
-            # frames [lift) *plus* a tail fade, so the clip is 12.25 s of which the first 12
-            # are the film's own frames. Fading the last 0.25 s of the 720 instead would
-            # deliver 12.00 s and quietly dim the end of B4's payoff card, which is the frame
-            # tweet 1 autoplays to. tpad clones the final frame, which is already static, so
-            # nothing is invented.
-            vf.insert(0, f"tpad=stop_mode=clone:stop_duration={fade:.3f}")
-            vf.insert(1, f"fade=t=out:st={n / FPS:.3f}:d={fade:.3f}")
-        subprocess.run(
-            ["ffmpeg", "-y", "-framerate", str(FPS), "-start_number", str(lo),
-             "-i", str(seq / "%05d.png"), "-frames:v", str(n_out),
-             "-vf", ",".join(vf), "-fps_mode", "cfr", "-r", str(FPS),
-             "-c:v", "libx264", "-preset", "slow",
-             "-crf", "16", "-movflags", "+faststart", "-an", str(out)],
-            check=True, capture_output=True)
-        print(f"  {out.name}  {n_out} frames, {n_out / FPS:.3f}s, "
-              f"{out.stat().st_size / 1e6:.1f} MB")
+    encode(tl, seq)
 
 
 def contact_sheet(pngs: list[pathlib.Path], out: pathlib.Path, cols: int = 3) -> None:

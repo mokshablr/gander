@@ -30,8 +30,8 @@ import tempfile
 import layers
 import style
 import words
+from compose import CHROME, chrome
 
-CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 ROW_H = 300
 CANVAS_W = 3600
 
@@ -127,18 +127,6 @@ def build_page(family: str, cases) -> str:
     )
 
 
-def shoot(html: str, out: pathlib.Path, work: pathlib.Path, rows: int) -> None:
-    src = work / f"{out.stem}.html"
-    src.write_text(html)
-    subprocess.run(
-        [CHROME, "--headless", "--disable-gpu", "--hide-scrollbars",
-         "--force-device-scale-factor=1", "--virtual-time-budget=30000",
-         f"--window-size={CANVAS_W},{rows * ROW_H}",
-         f"--screenshot={out}", f"file://{src}"],
-        check=True, capture_output=True,
-    )
-
-
 def row_widths(png: pathlib.Path, rows: int) -> list[int]:
     out = []
     for i in range(rows):
@@ -168,8 +156,10 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as td:
         work = pathlib.Path(td)
         jost_png, fall_png = work / "jost.png", work / "fallback.png"
-        shoot(build_page(style.FAMILY, cases), jost_png, work, len(cases))
-        shoot(build_page("sans-serif", cases), fall_png, work, len(cases))
+        for family, png in ((style.FAMILY, jost_png), ("sans-serif", fall_png)):
+            page = work / f"{png.stem}.html"
+            page.write_text(build_page(family, cases))
+            chrome(page, png, CANVAS_W, len(cases) * ROW_H)
         jost = row_widths(jost_png, len(cases))
         fall = row_widths(fall_png, len(cases))
 

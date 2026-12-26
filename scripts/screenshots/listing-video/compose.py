@@ -54,6 +54,13 @@ def _run(cmd: list[str]) -> subprocess.CompletedProcess:
     return r
 
 
+def chrome(src: pathlib.Path, out: pathlib.Path, w: int, h: int, *flags: str) -> None:
+    """A page drawn to a picture, given long enough to fetch its font."""
+    _run([CHROME, "--headless", "--disable-gpu", "--hide-scrollbars",
+          "--force-device-scale-factor=1", "--virtual-time-budget=30000", *flags,
+          f"--window-size={w},{h}", f"--screenshot={out}", f"file://{src}"])
+
+
 def check_takes(d: pathlib.Path) -> dict[str, pathlib.Path]:
     """Every clip present, at the right duration, at the device's aspect."""
     tl = Timeline()
@@ -137,10 +144,7 @@ def render_plates(tl: Timeline, work: pathlib.Path) -> tuple[pathlib.Path, dict]
             for j, h in enumerate(chunk)) + "</body></html>"
         src, png = work / f"p{k}.html", work / f"p{k}.png"
         src.write_text(page)
-        _run([CHROME, "--headless", "--disable-gpu", "--hide-scrollbars",
-              "--force-device-scale-factor=1", "--virtual-time-budget=30000",
-              f"--window-size={S.W * len(chunk)},{S.H}", f"--screenshot={png}",
-              f"file://{src}"])
+        chrome(src, png, S.W * len(chunk), S.H)
         for j, h in enumerate(chunk):
             _run(["magick", str(png), "-crop", f"{S.W}x{S.H}+{j * S.W}+0", "+repage",
                   str(uniq / f"plate-{h}.png")])
@@ -161,11 +165,7 @@ def render_plates(tl: Timeline, work: pathlib.Path) -> tuple[pathlib.Path, dict]
             for j, h in enumerate(chunk)) + "</body></html>"
         src, png = work / f"o{k}.html", work / f"o{k}.png"
         src.write_text(page)
-        _run([CHROME, "--headless", "--disable-gpu", "--hide-scrollbars",
-              "--force-device-scale-factor=1", "--virtual-time-budget=30000",
-              "--default-background-color=00000000",
-              f"--window-size={S.W * len(chunk)},{S.H}", f"--screenshot={png}",
-              f"file://{src}"])
+        chrome(src, png, S.W * len(chunk), S.H, "--default-background-color=00000000")
         for j, h in enumerate(chunk):
             _run(["magick", str(png), "-crop", f"{S.W}x{S.H}+{j * S.W}+0", "+repage",
                   str(uniq / f"over-{h}.png")])
@@ -250,6 +250,10 @@ def composite(tl: Timeline, takes: dict, uniq: pathlib.Path, meta: dict,
 
 
 def encode(tl: Timeline, seq: pathlib.Path) -> None:
+    """The master and the lift, from a frame sequence of the whole film."""
+    # Names carry the duration and the duration is derived, never typed. They were
+    # hardcoded "28s" and "12s", which survived the retime to 30 s and would have put a file
+    # called gander-listing-28s.mp4 in front of someone as a 30-second film.
     lo, hi = frames(tl.lift[0]), frames(tl.lift[1])
     lift_secs = (hi - lo) / FPS + LIFT_TAIL_FADE
     for old in OUT.glob("gander-*.mp4"):
@@ -258,9 +262,18 @@ def encode(tl: Timeline, seq: pathlib.Path) -> None:
             (f"gander-listing-{tl.duration:g}s", 0, tl.total_frames, 0.0),
             (f"gander-permissions-{lift_secs:g}s", lo, hi, LIFT_TAIL_FADE)):
         n = b - a
+        # -frames:v caps the OUTPUT, so it has to account for the frames tpad appends.
+        # Leaving it at n truncates the fade back off again and silently delivers 12.000 s,
+        # which is exactly what the first two encodes did.
         n_out = n + round(fade * FPS)
         vf = ["format=yuv420p"]
         if fade:
+            # The fade is **appended**, not cut out of the content. The clip promises
+            # frames [lift) *plus* a tail fade, so the clip is 12.25 s of which the first 12
+            # are the film's own frames. Fading the last 0.25 s of the 720 instead would
+            # deliver 12.00 s and quietly dim the end of B4's payoff card, which is the frame
+            # tweet 1 autoplays to. tpad clones the final frame, which is already static, so
+            # nothing is invented.
             vf = [f"tpad=stop_mode=clone:stop_duration={fade:.3f}",
                   f"fade=t=out:st={n / FPS:.3f}:d={fade:.3f}"] + vf
         out = OUT / f"{label}.mp4"

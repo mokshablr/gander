@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from helpers import RECORD_OFFERS, offered, status_text
-from test_epub import go_to, little_book, open_book, style_of, wait_for_book, wait_for_heading
+from test_epub import encryption, go_to, little_book, open_book, style_of, wait_for_book, wait_for_heading
 
 XHTML = 'xmlns="http://www.w3.org/1999/xhtml"'
 SVG = 'xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"'
@@ -465,18 +465,10 @@ BUSY = {
     "an address that stays open": sheet_of("url(a" + " " * 400000),
     "an import of nothing": sheet_of("@import " + "a" * 400000),
     "imports with nothing between them": sheet_of("@import" * 57000),
-    "imports with no end": dict(
-        head='<link rel="stylesheet" href="b.css"/>',
-        extra={"b.css": "h1 { color: rgb(1, 2, 3); }\n" + "@import x " * 60000}),
-    "font rules with no end": dict(
-        head='<link rel="stylesheet" href="b.css"/>',
-        extra={"b.css": "h1 { color: rgb(1, 2, 3); }\n" + "@font-face { src: local(x) " * 60000}),
-    "addresses with no end": dict(
-        head='<link rel="stylesheet" href="b.css"/>',
-        extra={"b.css": "h1 { color: rgb(1, 2, 3); }\n" + "url(a " * 60000 + "\n" + 'url("a ' * 60000}),
-    "sets of pictures with no end": dict(
-        head='<link rel="stylesheet" href="b.css"/>',
-        extra={"b.css": "h1 { color: rgb(1, 2, 3); }\n" + "p { background: image-set( " * 60000}),
+    "imports with no end": sheet_of("@import x " * 60000),
+    "font rules with no end": sheet_of("@font-face { src: local(x) " * 60000),
+    "addresses with no end": sheet_of("url(a " * 60000 + "\n" + 'url("a ' * 60000),
+    "sets of pictures with no end": sheet_of("p { background: image-set( " * 60000),
     # Read as HTML, for the &nbsp;, which is where a chapter's empty elements are spelled out
     "a tag with a long gap in it": dict(tail="&nbsp;<a" + " " * 500000 + "x<p>after</p>"),
 }
@@ -838,16 +830,8 @@ def test_a_lock_named_like_what_every_object_has_still_locks(viewer, page, made,
     after what every object has is no scrambling, and the chapter must not be unscrambled
     into nonsense by it but said to be locked.
     """
-    encryption = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" '
-        'xmlns:enc="http://www.w3.org/2001/04/xmlenc#"><enc:EncryptedData>'
-        f'<enc:EncryptionMethod Algorithm="{algorithm}"/>'
-        '<enc:CipherData><enc:CipherReference URI="c0.xhtml"/></enc:CipherData>'
-        '</enc:EncryptedData></encryption>'
-    )
     book = little_book(made, "named-lock.epub", [("", "", "<body><h1>Locked away</h1></body>")],
-                       extra={"META-INF/encryption.xml": encryption})
+                       extra={"META-INF/encryption.xml": encryption(algorithm, "c0.xhtml")})
     viewer("epub.html", book)
     page.wait_for_selector(".vw-error", timeout=15000)
     assert "This book is locked" in status_text(page)

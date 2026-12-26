@@ -319,6 +319,18 @@ def scramble(font, algorithm, identifier):
     return bytes(b ^ key[i % len(key)] for i, b in enumerate(font[:span])) + font[span:]
 
 
+def encryption(algorithm, path):
+    """What a book's META-INF/encryption.xml says of one file, [path], scrambled by [algorithm]."""
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" '
+        'xmlns:enc="http://www.w3.org/2001/04/xmlenc#"><enc:EncryptedData>'
+        f'<enc:EncryptionMethod Algorithm="{algorithm}"/>'
+        f'<enc:CipherData><enc:CipherReference URI="{path}"/></enc:CipherData>'
+        '</enc:EncryptedData></encryption>'
+    )
+
+
 @pytest.mark.parametrize("algorithm,identifier", [
     # The identifier has spaces and a line end in it, which come out before it is hashed
     ("http://www.idpf.org/2008/embedding", " heronsgate press : a little book \n"),
@@ -332,20 +344,12 @@ def test_a_scrambled_font_is_put_right(viewer, page, made, algorithm, identifier
     """
     from reportlab.pdfbase import pdfmetrics
     vera = head_at((Path(pdfmetrics.__file__).parent.parent / "fonts" / "Vera.ttf").read_bytes(), 1024)
-    encryption = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" '
-        'xmlns:enc="http://www.w3.org/2001/04/xmlenc#"><enc:EncryptedData>'
-        f'<enc:EncryptionMethod Algorithm="{algorithm}"/>'
-        '<enc:CipherData><enc:CipherReference URI="face.ttf"/></enc:CipherData>'
-        '</enc:EncryptedData></encryption>'
-    )
     book = little_book(
         made, "typeset.epub",
         [("", '<link rel="stylesheet" href="book.css"/>', "<body><h1>Set in the book's own face</h1></body>")],
         identifier=identifier,
         extra={
-            "META-INF/encryption.xml": encryption,
+            "META-INF/encryption.xml": encryption(algorithm, "face.ttf"),
             "face.ttf": scramble(vera, algorithm, identifier),
             "book.css": '@font-face { font-family: "Book Face"; src: url("face.ttf"); }\n'
                         'h1 { font-family: "Book Face", monospace; }\n',
@@ -571,8 +575,13 @@ def first_line(page, top=0):
     many letters of the chapter's text come before it. The book says the same things over
     in many places, so it is that count which says which line this is.
     """
+    return first_letter(page, "box.top >= edge - 1", top)
+
+
+def first_letter(page, where, edge):
+    """The first letter of the chapter whose box is [where] says, a test in script of it against [edge]."""
     return page.evaluate(
-        r"""(top) => {
+        r"""(edge) => {
           const body = document.querySelector('#book').shadowRoot.querySelector('body');
           const walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
           let before = 0;
@@ -583,7 +592,7 @@ def first_line(page, top=0):
               range.setStart(n, k);
               range.setEnd(n, k + 1);
               const box = range.getBoundingClientRect();
-              if (box.height > 0 && box.top >= top - 1) {
+              if (box.height > 0 && """ + where + r""") {
                 return { top: box.top, words: n.data.slice(k, k + 24), letter: before + k };
               }
             }
@@ -591,7 +600,7 @@ def first_line(page, top=0):
           }
           return null;
         }""",
-        top,
+        edge,
     )
 
 
@@ -717,12 +726,7 @@ def test_a_line_more_than_half_gone_is_not_the_place(viewer, page, port):
     turn_to(page, "The Long")
     channel.wait_for(r"at 2 0")
     line, at = rest_on_a_line(page, channel, 1234)
-    tall = page.evaluate(
-        """() => {
-          const body = document.querySelector('#book').shadowRoot.querySelector('body');
-          return parseFloat(getComputedStyle(body.querySelector('p')).lineHeight);
-        }"""
-    )
+    tall = line_tall(page)
 
     # A third of it gone, and it is still the place
     channel.clear_inbox()
@@ -748,17 +752,13 @@ def test_a_picture_is_a_place_as_a_letter_is(viewer, page, port, made):
     A chapter of plates with no words between them, as a picture book's is. Counted in
     letters alone every plate would be the same place, and the book would reopen at the first.
     """
-    import io
-    from PIL import Image
-    buf = io.BytesIO()
-    Image.new("RGB", (600, 500), (140, 60, 30)).save(buf, format="PNG")
     plates = "".join(
         f'<img id="plate{n}" src="plate.png" alt="" style="display: block; margin: 8px 0"/>'
         for n in range(12)
     )
     book = little_book(made, "plates.epub", [(
         "", "", f"<body><h1>Plates</h1>{plates}<p>The end.</p></body>",
-    )], extra={"plate.png": buf.getvalue()})
+    )], extra={"plate.png": a_plate((600, 500))})
     open_book(viewer, page, fixture=book)
     channel = port()
     channel.wait_for(r"at 0 0")
@@ -1024,6 +1024,15 @@ def test_margins_set_for_a_desk_do_not_squeeze_the_words(viewer, page):
     assert style_of(page, "body", "backgroundColor") == "rgb(255, 255, 240)"
 
 
+def wait_until_inside(page, selector, edge):
+    """Waits for what the book has too wide to be held short of [edge], how far across its words go."""
+    page.wait_for_function(
+        """([s, edge]) => document.querySelector('#book').shadowRoot.querySelector(s)
+          .getBoundingClientRect().right <= edge + 1""",
+        arg=[selector, edge],
+    )
+
+
 def test_a_box_wider_than_the_screen_is_held_to_the_page(viewer, page):
     """A box 1400 pixels wide, as Project Gutenberg gives its plates, and the picture in it."""
     open_book(viewer, page, fixture=GAZETTEER)
@@ -1031,11 +1040,7 @@ def test_a_box_wider_than_the_screen_is_held_to_the_page(viewer, page):
         "() => document.querySelector('#book').shadowRoot.querySelector('#chart').naturalWidth === 1400"
     )
     edge = box_of(page, "#first")["right"]
-    page.wait_for_function(
-        """(edge) => document.querySelector('#book').shadowRoot.querySelector('#plate')
-          .getBoundingClientRect().right <= edge + 1""",
-        arg=edge,
-    )
+    wait_until_inside(page, "#plate", edge)
     assert box_of(page, "#chart")["right"] <= edge + 1
     assert box_of(page, "#chart")["width"] > 300
 
@@ -1057,11 +1062,7 @@ def test_what_cannot_be_narrowed_scrolls_sideways_where_it_stands(viewer, page, 
     """
     open_book(viewer, page, fixture=GAZETTEER)
     edge = box_of(page, "#first")["right"]
-    page.wait_for_function(
-        """([s, edge]) => document.querySelector('#book').shadowRoot.querySelector(s)
-          .getBoundingClientRect().right <= edge + 1""",
-        arg=[selector, edge],
-    )
+    wait_until_inside(page, selector, edge)
     box = box_of(page, selector)
     assert box["across"] > box["inside"] + 100
     assert style_of(page, selector, "overflowX") == "auto"
@@ -1083,11 +1084,7 @@ def test_what_the_book_already_dealt_with_is_left_alone(viewer, page):
     """
     open_book(viewer, page, fixture=GAZETTEER)
     edge = box_of(page, "#first")["right"]
-    page.wait_for_function(
-        """(edge) => document.querySelector('#book').shadowRoot.querySelector('#fares-table')
-          .getBoundingClientRect().right <= edge + 1""",
-        arg=edge,
-    )
+    wait_until_inside(page, "#fares-table", edge)
     assert style_of(page, "#kept", "display") == "table"
     assert page.get_attribute("#book #kept", "style") is None
     assert page.get_attribute("#book #far", "style") == "position: absolute; left: 2000px; width: 300px"
@@ -1120,11 +1117,7 @@ def test_the_page_keeps_to_the_screen_on_an_engine_that_lets_a_chapter_widen_it(
     taken = without_layout_containment(page)
     open_book(viewer, page, fixture=GAZETTEER)
     edge = box_of(page, "#first")["right"]
-    page.wait_for_function(
-        """(edge) => document.querySelector('#book').shadowRoot.querySelector('#fares-table')
-          .getBoundingClientRect().right <= edge + 1""",
-        arg=edge,
-    )
+    wait_until_inside(page, "#fares-table", edge)
     assert taken == [2]
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     assert box_of(page, "#far")["left"] == box_of(page, ".vw-page")["left"] + 2000
@@ -1145,16 +1138,12 @@ def test_pictures_too_wide_together_once_they_have_loaded(viewer, page, made):
     pair is twice too wide, which nobody knows until they have loaded and have a width at
     all. So what is too wide is looked for again then.
     """
-    import io
-    from PIL import Image
-    buf = io.BytesIO()
-    Image.new("RGB", (1500, 30), (30, 90, 140)).save(buf, format="PNG")
     plate = '<img src="wide.png" alt="A wide plate"/>'
     book = little_book(made, "plates.epub", [(
         "", "",
         '<body><p id="p">' + "Words enough to fill a line of the page. " * 4 + '</p>'
         f'<p id="row" style="white-space: nowrap">{plate}{plate}</p></body>',
-    )], extra={"wide.png": buf.getvalue()})
+    )], extra={"wide.png": a_plate((1500, 30))})
     open_book(viewer, page, fixture=book)
     page.wait_for_function(
         """() => { const row = document.querySelector('#book').shadowRoot.querySelector('#row');
@@ -1176,15 +1165,11 @@ def test_what_fits_is_left_as_the_book_set_it(viewer, page):
 
 def beside_the_text(made, name, head, picture, size, para=""):
     """A chapter with one picture in a paragraph, set beside its words however [head] and [picture] say."""
-    import io
-    from PIL import Image
-    buf = io.BytesIO()
-    Image.new("RGB", size, (140, 60, 30)).save(buf, format="PNG")
     return little_book(made, name, [(
         "", head,
         f'<body><p id="p" {para}>{picture}<span id="words">To the youth</span>, the calm river seems to '
         'lead straight to the castle in the sky.</p></body>',
-    )], extra={"plate.png": buf.getvalue()})
+    )], extra={"plate.png": a_plate(size)})
 
 
 @pytest.mark.parametrize("head, picture, size", [
@@ -2141,30 +2126,8 @@ def in_the_long_chapter(viewer, page, **params):
 
 
 def first_cut(page, bottom):
-    """The first line of the chapter that is not wholly above [bottom]: the letter it starts
-    with, as first_line() counts them, and how far down the screen it is."""
-    return page.evaluate(
-        r"""(bottom) => {
-          const body = document.querySelector('#book').shadowRoot.querySelector('body');
-          const walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
-          let before = 0;
-          for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-            for (let k = 0; k < n.data.length; k++) {
-              if (/\s/.test(n.data[k])) continue;
-              const range = document.createRange();
-              range.setStart(n, k);
-              range.setEnd(n, k + 1);
-              const box = range.getBoundingClientRect();
-              if (box.height > 0 && box.bottom > bottom + 0.5) {
-                return { top: box.top, words: n.data.slice(k, k + 24), letter: before + k };
-              }
-            }
-            before += n.data.length;
-          }
-          return null;
-        }""",
-        bottom,
-    )
+    """The first line of the chapter that is not wholly above [bottom], as first_line() gives one."""
+    return first_letter(page, "box.bottom > edge + 0.5", bottom)
 
 
 @pytest.mark.parametrize("bar", [0, 64], ids=["no bar", "under the title bar"])

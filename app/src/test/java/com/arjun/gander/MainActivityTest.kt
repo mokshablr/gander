@@ -28,6 +28,7 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.common.truth.Truth.assertThat
 import java.io.File
 import java.time.Duration
+import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
@@ -77,33 +78,13 @@ class MainActivityTest {
 
     /** Runs everything submitted to it on the calling thread, or as [direct] says. */
     private fun directExecutor(direct: Executor = Executor { it.run() }): ExecutorService {
-        return object : ExecutorService, Executor by direct {
+        return object : AbstractExecutorService() {
+            override fun execute(command: Runnable) = direct.execute(command)
             override fun shutdown() = Unit
             override fun shutdownNow() = emptyList<Runnable>()
             override fun isShutdown() = false
             override fun isTerminated() = false
             override fun awaitTermination(timeout: Long, unit: TimeUnit) = true
-            override fun <T : Any?> submit(task: java.util.concurrent.Callable<T>) =
-                throw UnsupportedOperationException()
-            override fun <T : Any?> submit(task: Runnable, result: T) =
-                throw UnsupportedOperationException()
-            override fun submit(task: Runnable) = throw UnsupportedOperationException()
-            override fun <T : Any?> invokeAll(
-                tasks: MutableCollection<out java.util.concurrent.Callable<T>>
-            ) = throw UnsupportedOperationException()
-            override fun <T : Any?> invokeAll(
-                tasks: MutableCollection<out java.util.concurrent.Callable<T>>,
-                timeout: Long,
-                unit: TimeUnit
-            ) = throw UnsupportedOperationException()
-            override fun <T : Any?> invokeAny(
-                tasks: MutableCollection<out java.util.concurrent.Callable<T>>
-            ) = throw UnsupportedOperationException()
-            override fun <T : Any?> invokeAny(
-                tasks: MutableCollection<out java.util.concurrent.Callable<T>>,
-                timeout: Long,
-                unit: TimeUnit
-            ) = throw UnsupportedOperationException()
         }
     }
 
@@ -914,10 +895,7 @@ class MainActivityTest {
             .menu.performIdentifierAction(R.id.action_about, 0)
         shadowOf(context.mainLooper).idle()
 
-        val dialog = shadowOf(org.robolectric.shadows.ShadowDialog.getLatestDialog()).let {
-            org.robolectric.shadows.ShadowDialog.getLatestDialog()
-        }
-        assertThat(dialog).isNotNull()
+        val dialog = ShadowDialog.getLatestDialog()
         val text = dialog.findViewById<TextView>(R.id.aboutPermissions).text.toString()
         assertThat(text).isEqualTo(context.getString(R.string.about_permissions_none))
     }

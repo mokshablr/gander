@@ -3,7 +3,6 @@ package com.arjun.gander
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Looper
 import android.webkit.WebMessage
 import android.webkit.WebView
@@ -153,7 +152,7 @@ class DocumentCardTest {
         assertThat(viewer.shows(R.id.action_search)).isTrue()
 
         // Only Gander's own text page; a page from anywhere else is not the file turned into text
-        web.webViewClient.onPageFinished(web, Uri.parse("https://example.com/assets/viewer/text.html").toString())
+        web.webViewClient.onPageFinished(web, "https://example.com/assets/viewer/text.html")
         assertThat(viewer.shows(R.id.action_search)).isFalse()
     }
 }

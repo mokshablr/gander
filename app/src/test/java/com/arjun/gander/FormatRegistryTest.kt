@@ -291,8 +291,6 @@ class FormatRegistryTest {
             context.packageName, PackageManager.GET_PERMISSIONS
         )
         val requested = info.requestedPermissions.orEmpty().toList()
-        assertThat(requested).containsNoneIn(
-            requested.filterNot { it in allowed }.ifEmpty { listOf("nothing unexpected") }
-        )
+        assertThat(requested - allowed).isEmpty()
     }
 }

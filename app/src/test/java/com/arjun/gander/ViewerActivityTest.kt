@@ -3047,13 +3047,7 @@ class ViewerActivityTest {
         controller.tap("季度报告")
         assertThat(copy.delete()).isTrue()
 
-        controller.get().findViewById<MaterialToolbar>(R.id.toolbar).menu
-            .performIdentifierAction(controller.encodingItem().itemId, 0)
-        val box = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
-        val choices = box.listView.adapter
-        val big5 = (0 until choices.count).single { choices.getItem(it).toString() == context.getString(R.string.encoding_big5) }
-        box.listView.performItemClick(null, big5, big5.toLong())
-        shadowOf(Looper.getMainLooper()).idle()
+        controller.encodingBox().chooseBig5()
         assertThat(controller.titles()).containsExactly(context.getString(R.string.archive_unreadable))
 
         controller.get().onBackPressedDispatcher.onBackPressed()
@@ -3064,6 +3058,19 @@ class ViewerActivityTest {
 
     private fun ActivityController<ViewerActivity>.encodingItem(): android.view.MenuItem =
         get().findViewById<MaterialToolbar>(R.id.toolbar).menu.findItem(R.id.action_name_encoding)
+
+    /** The choice of code pages, opened from the menu. */
+    private fun ActivityController<ViewerActivity>.encodingBox(): androidx.appcompat.app.AlertDialog {
+        get().findViewById<MaterialToolbar>(R.id.toolbar).menu.performIdentifierAction(R.id.action_name_encoding, 0)
+        return ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+    }
+
+    private fun androidx.appcompat.app.AlertDialog.chooseBig5() {
+        val choices = listView.adapter
+        val big5 = (0 until choices.count).single { choices.getItem(it).toString() == context.getString(R.string.encoding_big5) }
+        listView.performItemClick(null, big5, big5.toLong())
+        shadowOf(Looper.getMainLooper()).idle()
+    }
 
     /** Offered only where names needed a guess, since everywhere else it would change nothing. */
     @Test
@@ -3077,17 +3084,11 @@ class ViewerActivityTest {
     fun choosingACodePageReadsTheNamesAgain() {
         val controller = zip(FixtureProvider.uriFor("names-gbk.zip"))
         assertThat(controller.titles()).containsExactly("季度报告", "照片").inOrder()
-        controller.encodingItem().let {
-            controller.get().findViewById<MaterialToolbar>(R.id.toolbar).menu.performIdentifierAction(it.itemId, 0)
-        }
-        val box = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
-        val choices = box.listView.adapter
-        assertThat(choices.getItem(0).toString()).isEqualTo(
+        val box = controller.encodingBox()
+        assertThat(box.listView.adapter.getItem(0).toString()).isEqualTo(
             context.getString(R.string.name_encoding_automatic_as, context.getString(R.string.encoding_gbk))
         )
-        val big5 = (0 until choices.count).single { choices.getItem(it).toString() == context.getString(R.string.encoding_big5) }
-        box.listView.performItemClick(null, big5, big5.toLong())
-        shadowOf(Looper.getMainLooper()).idle()
+        box.chooseBig5()
 
         val raw = "季度报告".toByteArray(charset("GBK"))
         assertThat(controller.titles()).contains(String(raw, charset("Big5")))
@@ -3116,13 +3117,7 @@ class ViewerActivityTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertThat(top()).isGreaterThan(20)
 
-        controller.get().findViewById<MaterialToolbar>(R.id.toolbar).menu
-            .performIdentifierAction(controller.encodingItem().itemId, 0)
-        val box = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
-        val choices = box.listView.adapter
-        val big5 = (0 until choices.count).single { choices.getItem(it).toString() == context.getString(R.string.encoding_big5) }
-        box.listView.performItemClick(null, big5, big5.toLong())
-        shadowOf(Looper.getMainLooper()).idle()
+        controller.encodingBox().chooseBig5()
 
         assertThat(list.adapter!!.itemCount).isEqualTo(61)
         assertThat(top()).isEqualTo(0)
@@ -3141,13 +3136,7 @@ class ViewerActivityTest {
         activity.copier.running += SaveCopy.Running()
         bar.isIndeterminate = false
         bar.visibility = android.view.View.VISIBLE
-        activity.findViewById<MaterialToolbar>(R.id.toolbar).menu
-            .performIdentifierAction(controller.encodingItem().itemId, 0)
-        val box = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
-        val choices = box.listView.adapter
-        val big5 = (0 until choices.count).single { choices.getItem(it).toString() == context.getString(R.string.encoding_big5) }
-        box.listView.performItemClick(null, big5, big5.toLong())
-        shadowOf(Looper.getMainLooper()).idle()
+        controller.encodingBox().chooseBig5()
         assertThat(bar.visibility).isEqualTo(android.view.View.VISIBLE)
         assertThat(bar.isIndeterminate).isFalse()
     }
@@ -3156,14 +3145,7 @@ class ViewerActivityTest {
     @Test
     fun aChosenCodePageSurvivesARecreation() {
         val first = zip(FixtureProvider.uriFor("names-gbk.zip"))
-        first.encodingItem().let {
-            first.get().findViewById<MaterialToolbar>(R.id.toolbar).menu.performIdentifierAction(it.itemId, 0)
-        }
-        val box = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
-        val big5 = (0 until box.listView.adapter.count)
-            .single { box.listView.adapter.getItem(it).toString() == context.getString(R.string.encoding_big5) }
-        box.listView.performItemClick(null, big5, big5.toLong())
-        shadowOf(Looper.getMainLooper()).idle()
+        first.encodingBox().chooseBig5()
         val titles = first.titles()
         val state = Bundle()
         first.saveInstanceState(state)

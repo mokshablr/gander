@@ -22,9 +22,8 @@ TWO THINGS HERE ARE LOAD BEARING AND NEITHER IS OBVIOUS.
    The plate crop clears the pale test by roughly 3x. `plate()` re-measures it on every
    run and refuses to build if a future edit walks it back over the line.
 
-2. NO TABLES. make_samples.py's own comment records that reportlab tables trip the
-   WebView rendering fault described in scripts/screenshots/README.md, and this file
-   goes in front of a store reviewer. Everything here is paragraphs and one image.
+2. NO TABLES. They trip the WebView rendering fault make_lease.py describes, and this
+   file goes in front of a store reviewer. Everything here is paragraphs and one image.
 
 The photograph is the CC0 image named in scripts/screenshots/README.md, recovered from
 a device capture in docs/screenshots/v1.14/raw, which is not in git. It runs offline.

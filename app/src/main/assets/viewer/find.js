@@ -51,6 +51,9 @@ var vwFind = (function () {
    *   shown()  which part is on the page now
    * and, for a page with several parts on it at once, as a large sheet has its pieces,
    *   drawn(i) whether part i is on the page, which then counts for highlighting, not shown()
+   * and, for a page that draws some text twice, the second time in an element marked
+   * vw-carried, which is not searched, as a sheet does with text run on past its frozen columns,
+   *   echo(range) the same words in the second drawing as a Range, or null
    * and, for a page that has to fetch parts before root(i) can hold their text, as a book
    * does its chapters,
    *   busy()   whether it is still fetching them, in which case a count is a not-yet. It
@@ -134,7 +137,7 @@ var vwFind = (function () {
           var tag = child.tagName;
           // KaTeX's MathML copy of a formula is there for screen readers, beside the one drawn
           if (tag === "SCRIPT" || tag === "STYLE" || tag === "NOSCRIPT" || tag === "TEMPLATE" ||
-              child.hidden || child.classList.contains("katex-mathml")) continue;
+              child.hidden || child.classList.contains("katex-mathml") || child.classList.contains("vw-carried")) continue;
           var block = BLOCK.test(tag);
           if (block) separate();
           if (tag === "PRE") inPre++;
@@ -244,18 +247,20 @@ var vwFind = (function () {
     var p = parts();
     var shown = p.shown();
     var hits = [];
-    var current = null;
+    var current = [];
     var from = Math.max(0, active - MAX_PAINTED / 2);
     for (var i = from; i < matches.length && hits.length < MAX_PAINTED; i++) {
       var part = matches[i].part;
       if (p.drawn ? !p.drawn(part) : part !== shown) continue;
       var r = rangeFor(flattened(part), matches[i]);
       if (!r) continue;
-      if (i === active) current = r; else hits.push(r);
+      var into = i === active ? current : hits, echo = p.echo && p.echo(r);
+      into.push(r);
+      if (echo) into.push(echo);
     }
     if (hits.length) CSS.highlights.set("vw-find", new Highlight(...hits));
     else CSS.highlights.delete("vw-find");
-    if (current) CSS.highlights.set("vw-find-active", new Highlight(current));
+    if (current.length) CSS.highlights.set("vw-find-active", new Highlight(...current));
     else CSS.highlights.delete("vw-find-active");
   }
 

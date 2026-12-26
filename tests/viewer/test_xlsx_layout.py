@@ -587,6 +587,20 @@ def test_frozen_rows_and_columns_stay_on_screen_as_the_rest_scrolls(viewer, page
     assert cell("E9")["top"] == pytest.approx(before["top"] - sy, abs=0.5)
 
 
+def test_words_past_the_freeze_line_are_found_once_and_lit_where_they_show(viewer, page, made, port):
+    """Text that runs on out of a frozen column is drawn on both sides of the line, and each was counted"""
+    rows = ('<row r="1"><c r="A1" t="str"><v>A heading naming the zebra and the lion</v></c></row>'
+            '<row r="2"><c r="B2" t="str"><v>zebra</v></c></row>')
+    pane = '<sheetViews><sheetView workbookViewId="0"><pane xSplit="1" topLeftCell="B1" state="frozen"/></sheetView></sheetViews>'
+    opened(viewer, page, small(made, rows, cols=[9, 40], before=pane))
+    p = port()
+    p.query("zebra")
+    assert p.last_count() == "1 2 1"
+    drawn = page.evaluate("""() => [...CSS.highlights.get('vw-find-active')].map(r =>
+      [r.toString(), !!r.startContainer.parentNode.closest('.vw-carried')])""")
+    assert drawn == [["zebra", False], ["zebra", True]]
+
+
 def test_frozen_panes_too_big_for_a_phone_scroll_like_the_rest(viewer, page):
     """Frozen rows taller than half the screen would leave a phone a sliver to scroll in"""
     opened(viewer, page)

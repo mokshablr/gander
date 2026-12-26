@@ -809,6 +809,28 @@ Sheet.prototype.spill = function (cells, boundary) {
   }
 };
 
+/*
+ * Words found in text that runs on past the freeze line, [range], as they are drawn again in the
+ * first column that scrolls, or null for any others: see spill().
+ */
+function vwCarriedRange(range) {
+  var td = range.startContainer.parentNode.closest("td"), left = td && td.closest(".vw-tl");
+  var right = left && left.parentNode.vwRight, row = right && right.rows[td.parentNode.rowIndex];
+  var copy = row && row.querySelector(".vw-carried");
+  if (!copy || copy.textContent !== td.textContent) return null;
+  function twin(node) {
+    var from = document.createTreeWalker(td, NodeFilter.SHOW_TEXT), to = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT), at;
+    do at = to.nextNode(); while (from.nextNode() !== node && at);
+    return at;
+  }
+  var start = twin(range.startContainer), end = twin(range.endContainer);
+  if (!start || !end) return null;
+  var out = document.createRange();
+  out.setStart(start, range.startOffset);
+  out.setEnd(end, range.endOffset);
+  return out;
+}
+
 /* The width of the empty cells from cells[j] on, which text carried into them can run over */
 Sheet.prototype.freeAfter = function (cells, j) {
   var room = 0;
@@ -859,7 +881,7 @@ Sheet.prototype.cellHtml = function (d) {
   if (d.clip) classes += " vw-cut";
   if (d.carry) {
     classes += " vw-sx";
-    content = '<div class="vw-sp" style="width:' + (d.carry.before + d.carry.after) + "px;margin-left:" +
+    content = '<div class="vw-sp vw-carried" style="width:' + (d.carry.before + d.carry.after) + "px;margin-left:" +
       -d.carry.before + 'px;justify-content:flex-start">' + d.carry.html + "</div>";
   } else if (d.spill || (d.over && !d.cut && d.align !== "left")) {
     classes += " vw-sx";
@@ -1535,6 +1557,7 @@ vwFetchDoc("buffer", WORKBOOK_EXT.test(vwExt) ? null : function (label) { guesse
         return p.piece < 0 ? current.headBlock() : place(p.piece);
       },
       shown: function () { partsOf(); return current.firstPart; },
+      echo: vwCarriedRange,
       drawn: function (i) {
         var p = partsOf()[i];
         if (p.sheet !== current) return false;

@@ -473,16 +473,17 @@ def offered(page):
     return page.evaluate("() => window.__vwOffered || []")
 
 
-def small_xlsx(sheet_data, strings=(), dimension=None, after_data=""):
+def small_xlsx(sheet_data, strings=(), dimension=None, after_data="", before_data="", styles="", book=""):
     """
     The bytes of a one-sheet workbook with nothing in it but what a test gives: the rows'
-    XML, the shared strings' XML items, a <dimension> ref the file declares, and what comes
-    after the sheet data (merges, conditional formats). For files built to trap a reader.
+    XML, the shared strings' XML items, a <dimension> ref the file declares, what comes after
+    the sheet data (merges, conditional formats) and before it (panes, columns), what the style
+    sheet holds, and what the workbook holds before its sheets (a workbookPr).
     """
     sheet = (
         '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
         + (f'<dimension ref="{dimension}"/>' if dimension else "")
-        + f"<sheetData>{sheet_data}</sheetData>{after_data}</worksheet>"
+        + f"{before_data}<sheetData>{sheet_data}</sheetData>{after_data}</worksheet>"
     )
     parts = {
         "[Content_Types].xml": (
@@ -491,6 +492,7 @@ def small_xlsx(sheet_data, strings=(), dimension=None, after_data=""):
             '<Default Extension="xml" ContentType="application/xml"/>'
             '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
             '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
             '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
             "</Types>"
         ),
@@ -502,15 +504,17 @@ def small_xlsx(sheet_data, strings=(), dimension=None, after_data=""):
         "xl/workbook.xml": (
             '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
             'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>'
+            f'{book}<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>'
         ),
         "xl/_rels/workbook.xml.rels": (
             '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
             '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>'
+            '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
             "</Relationships>"
         ),
         "xl/worksheets/sheet1.xml": sheet,
+        "xl/styles.xml": f'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">{styles}</styleSheet>',
         "xl/sharedStrings.xml": (
             '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
             + "".join(f"<si>{item}</si>" for item in strings)

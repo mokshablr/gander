@@ -11,7 +11,7 @@
  * SheetJS reads text as Latin-1 unless it starts with a UTF-8 byte order mark, so a file that is
  * valid UTF-8 goes in decoded (issue #37) and anything else goes in as bytes. dense keeps each
  * row's cells in an array, faster past 10,000 rows; bookFiles keeps the parts xlsx-styles.js
- * reads the looks from; nodim ignores the size a file declares, which a crafted one can make
+ * reads the looks from; cellNF keeps each number's format, for its halves; nodim ignores the size a file declares, which a crafted one can make
  * the largest Excel allows, and measures the cells there are.
  */
 function readWorkbook(bytes) {
@@ -22,7 +22,7 @@ function readWorkbook(bytes) {
     // Not UTF-8
   }
   return text === null
-    ? XLSX.read(bytes, { type: "array", cellDates: true, dense: true, bookFiles: true, nodim: true })
+    ? XLSX.read(bytes, { type: "array", cellDates: true, cellNF: true, dense: true, bookFiles: true, nodim: true })
     : XLSX.read(text, { type: "string", cellDates: true, dense: true, nodim: true });
 }
 
@@ -115,6 +115,7 @@ function columnName(c) {
    as a power of ten wherever [power] says */
 function generalNumber(v, places, power) {
   if (v === 0) return "0";
+  v = vwOffTie(v, places - 1 - vwPowerOf(v));
   var big = power || Math.abs(v) >= 1e11 || Math.abs(v) < 1e-9;
   if (!big) {
     var fixed = Number(v.toPrecision(places));
@@ -177,8 +178,8 @@ var FORMAT_COLOURS = {
   red: "FF0000", white: "FFFFFF", yellow: "FFFF00"
 };
 
-function formatColour(z, v) {
-  if (typeof z !== "string" || z.indexOf("[") < 0 || typeof v !== "number") return null;
+/* A number format's sections, split at the semicolons that are not quoted or escaped */
+function formatSections(z) {
   var sections = [], part = "", quoted = false;
   for (var i = 0; i < z.length; i++) {
     var ch = z.charAt(i);
@@ -188,14 +189,58 @@ function formatColour(z, v) {
     part += ch;
   }
   sections.push(part);
-  var section = v < 0 && sections.length > 1 ? sections[1] : v === 0 && sections.length > 2 ? sections[2] : sections[0];
-  var m = /\[(black|blue|cyan|green|magenta|red|white|yellow|colou?r\s*(\d+))\]/i.exec(section);
+  return sections;
+}
+
+/* The section of format [z] that writes the number [v] */
+function formatSection(z, v) {
+  var sections = formatSections(z);
+  return v < 0 && sections.length > 1 ? sections[1] : v === 0 && sections.length > 2 ? sections[2] : sections[0];
+}
+
+function formatColour(z, v) {
+  if (typeof z !== "string" || z.indexOf("[") < 0 || typeof v !== "number") return null;
+  var m = /\[(black|blue|cyan|green|magenta|red|white|yellow|colou?r\s*(\d+))\]/i.exec(formatSection(z, v));
   if (!m) return null;
   if (m[2]) {
     var n = +m[2];
     return n >= 1 && n <= 56 ? VW_XL_PALETTE[7 + n] : null;
   }
   return FORMAT_COLOURS[m[1].toLowerCase()];
+}
+
+/*
+ * How many decimals of [v] itself format [z] shows, so two more under a %, and fewer than none
+ * where it writes thousands: or null for a format that rounds to no decimal place, as a date's.
+ */
+function formatDecimals(z, v) {
+  var bare = formatSection(z, v).replace(/"[^"]*"|\\.|[_*].|\[[^\]]*\]/g, "");
+  var power = /E[+-]/i.test(bare);
+  if (/general|[dmyhs@\/]/i.test(bare) || (!power && /e/i.test(bare)) || !/[0#?]/.test(bare)) return null;
+  if (power) bare = bare.slice(0, bare.search(/E[+-]/i));
+  var point = bare.indexOf(".");
+  var decimals = point < 0 ? 0 : bare.slice(point).replace(/[^0#?]/g, "").length;
+  if (power) return decimals - vwPowerOf(v);
+  var thousands = /,+(?=\.|[^0#?]*$)/.exec(bare);
+  return decimals + 2 * (bare.split("%").length - 1) - (thousands ? 3 * thousands[0].length : 0);
+}
+
+/*
+ * A number's text with its halves rounded as Excel rounds them, away from nought: SheetJS writes
+ * 2.675 to two places as 2.67, the double being a hair under it, and -2.5 to none as -2. Only text
+ * SheetJS wrote is written again, not what an .ods file holds as LibreOffice wrote it.
+ */
+function halfRounded(cell, text) {
+  if (cell.t !== "n" || typeof cell.v !== "number" || !isFinite(cell.v) || typeof cell.z !== "string") return text;
+  var decimals = formatDecimals(cell.z, cell.v);
+  if (decimals === null) return text;
+  var v = vwOffTie(cell.v, decimals);
+  if (v === cell.v) return text;
+  try {
+    return XLSX.SSF.format(cell.z, cell.v) === text ? XLSX.SSF.format(cell.z, v) : text;
+  } catch (e) {
+    return text;
+  }
 }
 
 /*
@@ -236,7 +281,7 @@ Sheet.prototype.text = function (cell) {
   if (!cell || cell.t === "z") return "";
   var text;
   if (cell.w !== undefined) {
-    text = String(cell.w);
+    text = halfRounded(cell, String(cell.w));
   } else {
     try {
       text = String(XLSX.utils.format_cell(cell));

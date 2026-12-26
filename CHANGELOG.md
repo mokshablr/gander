@@ -21,6 +21,8 @@
   it could hide part of the text.
 - Greek letters and signs such as ≤ that a Word document takes from the Symbol font are drawn as
   themselves, where most came out as a bullet.
+- Numbers in a sheet that end in a half are rounded as Excel rounds them: 2.675 shown to two places
+  is 2.68, where it was 2.67, and -2.5 shown to none is -3.
 - 12 pt text in a `.doc` is drawn at 12 pt, where it took the size of the document's Normal style.
 - A note with a leader line in a `.dxf` is drawn level. The size of its arrowhead was taken as an
   angle, so it could stand at a slant or upside down.

@@ -5,9 +5,11 @@ tabs, a tapped cell shown whole in the bar above the tabs, and the page's own zo
 Most of it is checked on layout.xlsx, which tests/fixtures/README.md describes cell by cell.
 """
 
+from xml.sax.saxutils import quoteattr
+
 import pytest
 
-from helpers import big_sheet, wait_until_done
+from helpers import big_sheet, small_xlsx, wait_until_done
 from test_xlsx import LOOK, NONE, rgb, contrast, wait_for_sheet
 
 # A cell's box and computed style, by its address
@@ -208,6 +210,38 @@ def test_the_colour_a_number_format_gives_a_value_shows(viewer, page):
     opened(viewer, page)
     assert page.evaluate(LOOK, "E16")["ink"] == "rgb(255, 0, 0)"
     assert page.evaluate(LOOK, "F16")["ink"] == "rgb(0, 0, 0)"
+
+
+def test_a_half_is_rounded_away_from_nought_as_excel_rounds_it(viewer, page, made):
+    """SheetJS rounds the double, a hair under 2.675, and -2.5 towards nought"""
+    cases = [(2.675, "#,##0.00", "2.68"), (1.005, "0.00", "1.01"), (10.235, "$#,##0.00", "$10.24"), (0.285, "0%", "29%"),
+             (0.0725, "0.0%", "7.3%"), (-2.5, "0", "-3"), (-1.005, '#,##0.00;[Red](#,##0.00)', "(1.01)"),
+             (2500, "0,", "3"), (1.225, "0.00E+00", "1.23E+00"), (0.5, "0", "1"), (99.995, "0.00", "100.00"),
+             # No half: as they were
+             (2.6749, "0.00", "2.67"), (2.5, "# ?/?", "2 1/2"), (0.25, "h:mm", "6:00"), (2.675, "General", "2.675"),
+             (123456789012345, "0.00", "123456789012345.00")]
+    styles = (
+        "<numFmts>" + "".join(f'<numFmt numFmtId="{200 + k}" formatCode={quoteattr(fmt)}/>' for k, (_, fmt, _) in enumerate(cases))
+        + "</numFmts><cellXfs>" + "".join(f'<xf numFmtId="{200 + k}" applyNumberFormat="1"/>' for k in range(len(cases))) + "</cellXfs>"
+    )
+    rows = "".join(f'<row r="{k + 1}"><c r="A{k + 1}" s="{k}"><v>{value}</v></c></row>' for k, (value, _, _) in enumerate(cases))
+    data = small_xlsx(rows, styles=styles, before_data='<cols><col min="1" max="1" width="40" customWidth="1"/></cols>')
+    opened(viewer, page, made("halves.xlsx", data))
+    assert [page.evaluate(CELL, f"A{n}")["text"] for n in range(1, len(cases) + 1)] == [shown for _, _, shown in cases]
+
+
+def test_every_half_cent_is_rounded_up(viewer, page):
+    opened(viewer, page)
+    wrong = page.evaluate("""() => {
+      const wrong = [];
+      for (let n = 0; n < 100000; n += 7) {
+        const v = Number(n + '.5e-2'), cell = { t: 'n', v, z: '0.00' }, up = ((n + 1) / 100).toFixed(2);
+        const got = halfRounded(cell, XLSX.SSF.format('0.00', v));
+        if (got !== up || vwRound(-v, 2) !== -Number(up)) wrong.push([v, got, vwRound(-v, 2)]);
+      }
+      return wrong;
+    }""")
+    assert wrong == []
 
 
 def test_text_runs_on_over_the_empty_cells_beside_it(viewer, page):

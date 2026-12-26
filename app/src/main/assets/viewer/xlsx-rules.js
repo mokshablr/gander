@@ -22,6 +22,31 @@ function vwRuleValue(cell) {
   return cell.v;
 }
 
+/* The power of ten [v] is written with: 2 for 285, -1 for 0.285 */
+function vwPowerOf(v) {
+  return +v.toExponential(14).split("e")[1];
+}
+
+/*
+ * [v], or a hair further from nought where it is a half at [decimals] places by the 15 digits Excel
+ * keeps, for JavaScript and SheetJS to round it as Excel does: away from nought.
+ */
+function vwOffTie(v, decimals) {
+  if (!v || !isFinite(v)) return v;
+  var parts = v.toExponential(14).split("e"), digits = parts[0].replace(/\D/g, "");
+  var kept = +parts[1] + 1 + decimals;
+  if (!(kept >= 0) || !/^50*$/.test(digits.slice(kept))) return v;
+  return Number(parts[0] + "5e" + parts[1]);
+}
+
+/* Excel's ROUND, to [decimals] places, which may be fewer than none */
+function vwRound(v, decimals) {
+  var f = Math.pow(10, Math.abs(decimals)), at = Math.abs(vwOffTie(v, decimals));
+  var whole = Math.round(decimals < 0 ? at / f : at * f);
+  if (!isFinite(whole)) return v;
+  return (v < 0 ? -1 : 1) * (decimals < 0 ? whole * f : whole / f);
+}
+
 /* ---------------------------------------------------------------------------------------------
  * Formulas
  * --------------------------------------------------------------------------------------------- */
@@ -255,7 +280,7 @@ function vwFunction(node, value, r, c, origin) {
       case "COLUMN": return n && args[0].k === "ref" ? (args[0].absC ? args[0].c : args[0].c + c - origin.c) + 1 : c + 1;
       case "ABS": return Math.abs(num(0));
       case "INT": return Math.floor(num(0));
-      case "ROUND": var f = Math.pow(10, n > 1 ? num(1) : 0); return Math.round(num(0) * f) / f;
+      case "ROUND": return vwRound(num(0), n > 1 ? Math.trunc(num(1)) : 0);
       case "LEN": return text(0).length;
       case "LEFT": return text(0).slice(0, n > 1 ? num(1) : 1);
       case "RIGHT": var t = text(0), k = n > 1 ? num(1) : 1; return k > 0 ? t.slice(-k) : "";

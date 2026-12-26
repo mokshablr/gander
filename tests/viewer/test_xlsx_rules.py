@@ -99,3 +99,8 @@ def test_cells_a_rule_gives_the_same_share_one_look_until_another_rule_adds_to_o
     }""")
     assert shared and apart
     assert kept == [True, True, "FF0000"]
+
+
+@pytest.mark.parametrize("value, formula", [(-2.5, "ROUND($A1,0)=-3"), (1.005, "ROUND($A1,2)=1.01"), (250, "ROUND($A1,-2)=300")])
+def test_round_takes_a_half_away_from_nought_as_excel_does(ruled, value, formula):
+    assert ruled([[{"t": "n", "v": value}]], expression(formula)) == ["FFC7CE"]

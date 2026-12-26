@@ -212,6 +212,18 @@ def test_the_colour_a_number_format_gives_a_value_shows(viewer, page):
     assert page.evaluate(LOOK, "F16")["ink"] == "rgb(0, 0, 0)"
 
 
+def test_a_formats_colour_is_of_the_section_that_writes_the_value(viewer, page, made):
+    """A section with a condition is picked by it: 80 was written by the blue section and drawn in red"""
+    formats = ["[Red][<50]0;[Blue]0", "[Red][<0]0;[Blue][>=100]0;[Green]0", "[Red]0;[Blue][<-5]0;[Green]0", "[Red]0;[Blue]@"]
+    cases = [(20, 0, "red"), (80, 0, "blue"), (-1, 1, "red"), (100, 1, "blue"), (50, 1, "lime"),
+             (-9, 2, "blue"), (-2, 2, "blue"), (-2, 3, "red")]
+    rows = "".join(f'<row r="{k + 1}"><c r="A{k + 1}" s="{f + 1}"><v>{v}</v></c></row>' for k, (v, f, _) in enumerate(cases))
+    xfs = "".join(f'<xf numFmtId="{200 + k}"/>' for k in range(len(formats)))
+    opened(viewer, page, small(made, rows, xfs, numfmts=formats))
+    names = {"rgb(255, 0, 0)": "red", "rgb(0, 0, 255)": "blue", "rgb(0, 255, 0)": "lime"}
+    assert [names.get(page.evaluate(LOOK, f"A{k + 1}")["ink"]) for k in range(len(cases))] == [ink for _, _, ink in cases]
+
+
 def test_a_half_is_rounded_away_from_nought_as_excel_rounds_it(viewer, page, made):
     """SheetJS rounds the double, a hair under 2.675, and -2.5 towards nought"""
     cases = [(2.675, "#,##0.00", "2.68"), (1.005, "0.00", "1.01"), (10.235, "$#,##0.00", "$10.24"), (0.285, "0%", "29%"),

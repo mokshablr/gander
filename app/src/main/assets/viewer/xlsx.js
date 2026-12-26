@@ -283,10 +283,27 @@ function formatSections(z) {
   return sections;
 }
 
-/* The section of format [z] that writes the number [v] */
+/* Whether the number [v] meets the condition of a format's section, as [<50], or null for a section with none */
+function formatHolds(section, v) {
+  var m = /\[(<=|>=|<>|<|>|=)(-?\d+(?:\.\d*)?)\]/.exec(section), n = m && +m[2];
+  if (!m) return null;
+  return m[1] === "<" ? v < n : m[1] === ">" ? v > n : m[1] === "<=" ? v <= n : m[1] === ">=" ? v >= n :
+    m[1] === "=" ? v === n : v !== n;
+}
+
+/*
+ * The section of format [z] that writes the number [v], as SheetJS picks it: positive, negative and
+ * nought in turn, unless either of the first two has a condition, and then the first whose own holds,
+ * or else the third, or the second where only one has a condition.
+ */
 function formatSection(z, v) {
   var sections = formatSections(z);
-  return v < 0 && sections.length > 1 ? sections[1] : v === 0 && sections.length > 2 ? sections[2] : sections[0];
+  // A last section with @ in it writes text
+  if (sections.length > 1 && sections.length < 4 && sections[sections.length - 1].indexOf("@") >= 0) sections.pop();
+  var first = sections[0], second = sections.length > 1 ? sections[1] : first, third = sections.length > 2 ? sections[2] : first;
+  var may = z.indexOf("[") >= 0, one = may ? formatHolds(first, v) : null, two = may ? formatHolds(second, v) : null;
+  if (one === null && two === null) return v < 0 ? second : v === 0 ? third : first;
+  return one ? first : two ? second : one !== null && two !== null ? third : second;
 }
 
 function formatColour(z, v) {

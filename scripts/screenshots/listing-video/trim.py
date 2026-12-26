@@ -132,9 +132,6 @@ def main() -> int:
         if not src.exists():
             print(f"  {take:<12} skipped, no {src.name}")
             continue
-        norm = RAW / f"{raw_name}-60.mp4"
-        if not norm.exists():
-            normalise(src, norm)
         cut(take, IN_POINT[take], tl)
     return 0
 

@@ -947,3 +947,22 @@ def test_each_section_is_drawn_on_its_own_paper_under_its_own_header(viewer, pag
     # Printed, each on paper of its own shape
     boxes = re.findall(rb"/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]", page.pdf(prefer_css_page_size=True))
     assert [(round(float(w)), round(float(h))) for w, h in boxes] == [(612, 792), (792, 612), (792, 612), (612, 792)]
+
+
+def test_a_section_that_runs_on_starts_no_sheet_of_its_own(viewer, page, made):
+    """
+    Text in columns has a continuous break on each side of it, and each started a new page. The
+    break is the kind the section after it asks for, and one on other paper starts a page whatever
+    it asks. A page break after one that runs on starts a page of that section's.
+    """
+    doc = Word97()
+    sectioned(doc, [(b"", ["One"]), (CONTINUOUS + sprm(0xB021, u16(720)), ["Two", "page\x0cbroken"]), (b"", ["Three"]),
+                    (CONTINUOUS + LANDSCAPE, ["Four"])])
+    viewer("prose.html", made("continuous.doc", doc.build()))
+    wait_for_text(page, "Four")
+    assert [[sheet[0], sheet[2], sheet[4]] for sheet in sheets(page)] == [
+        [612, 90, ["One", "Two", "page"]],
+        [612, 36, ["broken"]],
+        [612, 90, ["Three"]],
+        [792, 90, ["Four"]],
+    ]

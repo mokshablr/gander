@@ -1767,9 +1767,12 @@ function docDrawStory(state, cpFrom, cpTo, into) {
     if (state.top && into === state.prose.body) {
       if (para.mark === 12) state.pendingBreak = true;
       if (para.mark === 12 && doc.sectionAt[para.end - 1] != null) {
-        // The sheets from here on are the next section's
-        var next = docLayout(doc, doc.sectionAt[para.end - 1] + 1, state.prose.layout);
+        // The sheets from here on are the next section's. One that runs on starts none, unless
+        // its paper is another, when it has to
+        var last = state.prose.layout;
+        var next = docLayout(doc, doc.sectionAt[para.end - 1] + 1, last);
         next.prose = state.prose;
+        state.pendingBreak = !next.runsOn || next.width !== last.width || next.height !== last.height;
         state.prose.layout = next;
       }
     }
@@ -1852,6 +1855,7 @@ function docLayout(doc, section, before) {
     var cb = docU16(main, fcSepx);
     docSprms(main, fcSepx + 2, Math.min(main.length, fcSepx + 2 + cb), function (code, at, len, b) {
       switch (code) {
+        case 0x3009: layout.runsOn = b[at] === 0; break;
         case 0xB01F: layout.width = docU16(b, at) / 20; break;
         case 0xB020: layout.height = docU16(b, at) / 20; break;
         case 0xB021: layout.left = docU16(b, at) / 20; break;

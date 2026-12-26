@@ -26,6 +26,43 @@ def test_the_slide_titles_are_there(viewer, page):
 
 
 # ---------------------------------------------------------------------------
+# The order of the slides: see the twelfth change in docs/VENDORED.md
+# ---------------------------------------------------------------------------
+
+KICKOFF, FOUND, NEXT = "Willowmere Kickoff", "What we found", "What happens next"
+PRESENTATION, PRESENTATION_RELS = "ppt/presentation.xml", "ppt/_rels/presentation.xml.rels"
+
+
+def slides_listed(*ids):
+    """A change to ppt/presentation.xml that lists the slides with these relationship ids, in this order"""
+    items = "".join(f'<p:sldId id="{300 + n}" r:id="{rid}"/>' for n, rid in enumerate(ids))
+    return lambda xml: re.sub(r"<p:sldIdLst>.*?</p:sldIdLst>", f"<p:sldIdLst>{items}</p:sldIdLst>", xml)
+
+
+def titles_in_order(page, slides):
+    wait_for_deck(page, slides)
+    said = page.evaluate("() => [...document.querySelectorAll('#result .slide')].map((s) => s.textContent)")
+    return [next(t for t in (KICKOFF, FOUND, NEXT) if t in s.replace("\u00a0", " ")) for s in said]
+
+
+@pytest.mark.parametrize("changes, titles", [
+    pytest.param({PRESENTATION: slides_listed("rId9", "rId7", "rId8")}, [NEXT, KICKOFF, FOUND], id="moved"),
+    pytest.param({PRESENTATION: slides_listed("rId9", "rId7", "rId8"),
+                  PRESENTATION_RELS: lambda xml: xml.replace('"slides/', '"/ppt/slides/')},
+                 [NEXT, KICKOFF, FOUND], id="targets from the root"),
+    pytest.param({PRESENTATION: slides_listed("rId9", "rId7")}, [NEXT, KICKOFF], id="one not listed"),
+    pytest.param({PRESENTATION: slides_listed("rId8")}, [FOUND], id="one listed"),
+    # Nothing to go by, or not all of it: every slide is kept, by the numbers of their files
+    pytest.param({PRESENTATION: slides_listed()}, [KICKOFF, FOUND, NEXT], id="none listed"),
+    pytest.param({PRESENTATION: slides_listed("rId9", "rId70", "rId8")}, [KICKOFF, FOUND, NEXT], id="one not found"),
+])
+def test_the_slides_come_in_the_order_the_deck_lists_them(viewer, page, made, fixture_path, changes, titles):
+    """PPTXjs went by the numbers in the slides' file names, which stay as they were when a slide is moved."""
+    viewer("pptx.html", made("order.pptx", rewritten(fixture_path("deck.pptx"), changes)))
+    assert titles_in_order(page, len(titles)) == titles
+
+
+# ---------------------------------------------------------------------------
 # PowerPoint's relatives, which FileKind sends here by extension
 # ---------------------------------------------------------------------------
 

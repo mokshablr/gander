@@ -1,8 +1,65 @@
 diff --git a/app/src/main/assets/viewer/lib/pptx/pptxjs.js b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-index e17e480..2ed2e59 100644
+index e17e480..fead244 100644
 --- a/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 +++ b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-@@ -781,6 +781,11 @@
+@@ -358,10 +358,8 @@
+                     var slide_ext = filename_no_path_no_ext_ary.pop();
+                     filename_no_path_no_ext = filename_no_path_no_ext_ary.join(".");
+                 }
+-                var slide_number = 1;
+-                if (filename_no_path_no_ext != "" && filename_no_path.indexOf("slide") != -1) {
+-                    slide_number = Number(filename_no_path_no_ext.substr(5));
+-                }
++                // Gander: the slides come in the deck's order (slidesInOrder), whatever their files' numbers
++                var slide_number = i + 1;
+                 var slideHtml = processSingleSlide(zip, filename, i, slideSize);
+                 post_ary.push({
+                     "type": "slide",
+@@ -431,11 +429,42 @@
+                 }
+             }
+             return {
+-                "slides": slidesLocArray,
++                "slides": slidesInOrder(zip, slidesLocArray),
+                 "slideLayouts": slideLayoutsLocArray
+             };
+         }
+ 
++        // Gander: the slides in the order the deck lists them (p:sldIdLst), where upstream went by
++        // the numbers in their files' names, which PowerPoint need not change when a slide is moved.
++        // A slide the deck does not list is not one of its slides, so it is left out, as PowerPoint
++        // does. If the list is missing, or names a slide that cannot be found, all are kept in
++        // upstream's order.
++        function slidesInOrder(zip, slides) {
++            var rels = [].concat(getTextByPathList(readXmlFile(zip, "ppt/_rels/presentation.xml.rels") || {},
++                ["Relationships", "Relationship"]) || []);
++            var listed = [].concat(getTextByPathList(readXmlFile(zip, "ppt/presentation.xml") || {},
++                ["p:presentation", "p:sldIdLst", "p:sldId"]) || []);
++            var targets = {};
++            rels.forEach(function (rel) {
++                var target = getTextByPathList(rel, ["attrs", "Target"]) || "";
++                targets[getTextByPathList(rel, ["attrs", "Id"])] = target.charAt(0) == "/" ? target.substr(1) : "ppt/" + target;
++            });
++            var ordered = listed.map(function (slide) {
++                return targets[getTextByPathList(slide, ["attrs", "r:id"])];
++            });
++            var found = ordered.every(function (name) {
++                return slides.indexOf(name) != -1;
++            });
++            if (ordered.length && found) return ordered;
++            var fileNumber = function (name) {
++                var number = /slide(\d+)\.[^\/]*$/.exec(name);
++                return number ? Number(number[1]) : 1;
++            };
++            return slides.slice().sort(function (a, b) {
++                return fileNumber(a) - fileNumber(b);
++            });
++        }
++
+         function getSlideSizeAndSetDefaultTextStyle(zip) {
+             //get app version
+             var app = readXmlFile(zip, "docProps/app.xml");
+@@ -781,6 +810,11 @@
          function processNodesInSlide(nodeKey, nodeValue, nodes, warpObj, source, sType) {
              var result = "";
  
@@ -14,7 +71,7 @@ index e17e480..2ed2e59 100644
              switch (nodeKey) {
                  case "p:sp":    // Shape, Text
                      result = processSpNode(nodeValue, nodes, warpObj, source, sType);
-@@ -805,12 +810,45 @@
+@@ -805,12 +839,45 @@
                  default:
                      //console.log("nodeKey: ", nodeKey)
              }
@@ -60,7 +117,7 @@ index e17e480..2ed2e59 100644
              //console.log("processGroupSpNode: node: ", node)
              var xfrmNode = getTextByPathList(node, ["p:grpSpPr", "a:xfrm"]);
              if (xfrmNode !== undefined) {
-@@ -870,7 +908,8 @@
+@@ -870,7 +937,8 @@
              }
              var order = node["attrs"]["order"];
  
@@ -70,7 +127,7 @@ index e17e480..2ed2e59 100644
  
              // Procsee all child nodes
              for (var nodeKey in node) {
-@@ -888,6 +927,69 @@
+@@ -888,6 +956,69 @@
              return result;
          }
  
@@ -140,7 +197,7 @@ index e17e480..2ed2e59 100644
          function processSpNode(node, pNode, warpObj, source, sType) {
  
              /*
-@@ -8481,13 +8583,20 @@
+@@ -8481,13 +8612,20 @@
              //console.log(node)
              //////////////////////////////////////////////////////////////////////////
              mimeType = getMimeType(imgFileExt);
@@ -163,7 +220,7 @@ index e17e480..2ed2e59 100644
              } else if ((vdoNode !== undefined || audioNode !== undefined) && mediaProcess && mediaSupportFlag) {
                  if (vdoNode !== undefined && !isVdeoLink) {
                      rtrnData += "<video  src='" + vdoBlob + "' controls style='width: 100%; height: 100%'>Your browser does not support the video tag.</video>";
-@@ -8511,6 +8620,50 @@
+@@ -8511,6 +8649,50 @@
              return rtrnData;
          }
  
@@ -214,7 +271,7 @@ index e17e480..2ed2e59 100644
          function processGraphicFrameNode(node, warpObj, source, sType) {
  
              var result = "";
-@@ -8534,7 +8687,12 @@
+@@ -8534,7 +8716,12 @@
                          oleObjNode = getTextByPathList(node, ["a:graphic", "a:graphicData", "p:oleObj"]);
                      }
                      //console.log("node:", node, "oleObjNode:", oleObjNode)
@@ -228,7 +285,7 @@ index e17e480..2ed2e59 100644
                          result = processGroupSpNode(oleObjNode, warpObj, source);
                      }
                      break;
-@@ -8544,6 +8702,45 @@
+@@ -8544,6 +8731,45 @@
              return result;
          }
  
@@ -274,7 +331,7 @@ index e17e480..2ed2e59 100644
          function processSpPrNode(node, warpObj) {
  
              /*
-@@ -8597,6 +8794,10 @@
+@@ -8597,6 +8823,10 @@
                  if (rNode !== undefined && fldNode !== undefined) {
                      fldNode = (fldNode.constructor === Array) ? fldNode : [fldNode];
                      rNode = rNode.concat(fldNode)
@@ -285,7 +342,7 @@ index e17e480..2ed2e59 100644
                  }
                  if (rNode !== undefined && brNode !== undefined) {
                      is_first_br = true;
-@@ -10239,9 +10440,12 @@
+@@ -10239,9 +10469,12 @@
              var plotArea = getTextByPathList(content, ["c:chartSpace", "c:chart", "c:plotArea"]);
  
              var chartData = null;
@@ -298,7 +355,7 @@ index e17e480..2ed2e59 100644
                          chartData = {
                              "type": "createChart",
                              "data": {
-@@ -10251,15 +10455,27 @@
+@@ -10251,15 +10484,27 @@
                              }
                          };
                          break;
@@ -327,7 +384,7 @@ index e17e480..2ed2e59 100644
                          break;
                      case "c:pieChart":
                          chartData = {
-@@ -10267,7 +10483,8 @@
+@@ -10267,7 +10512,8 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pieChart",
@@ -337,7 +394,7 @@ index e17e480..2ed2e59 100644
                              }
                          };
                          break;
-@@ -10277,11 +10494,26 @@
+@@ -10277,11 +10523,26 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pie3DChart",
@@ -365,7 +422,7 @@ index e17e480..2ed2e59 100644
                          chartData = {
                              "type": "createChart",
                              "data": {
-@@ -10309,6 +10541,57 @@
+@@ -10309,6 +10570,57 @@
                  }
              }
  
@@ -423,7 +480,7 @@ index e17e480..2ed2e59 100644
              if (chartData !== null) {
                  MsgQueue.push(chartData);
              }
-@@ -10317,6 +10600,281 @@
+@@ -10317,6 +10629,281 @@
              return result;
          }
  
@@ -705,7 +762,7 @@ index e17e480..2ed2e59 100644
          function genDiagram(node, warpObj, source, sType) {
              //console.log(warpObj)
              //readXmlFile(zip, sldFileName)
-@@ -10896,7 +11454,9 @@
+@@ -10896,7 +11483,9 @@
                  typeface = getTextByPathList(fontSchemeNode, [fontGrup, "a:latin", "attrs", "typeface"]);
              }
  
@@ -716,7 +773,7 @@ index e17e480..2ed2e59 100644
          }
  
          function getFontColorPr(node, pNode, lstStyle, pFontStyle, lvl, idx, type, warpObj) {
-@@ -13189,6 +13749,12 @@
+@@ -13189,6 +13778,12 @@
              return color;
          }
  
@@ -729,7 +786,7 @@ index e17e480..2ed2e59 100644
          function extractChartData(serNode) {
  
              var dataMat = new Array();
-@@ -13213,18 +13779,18 @@
+@@ -13213,18 +13808,18 @@
              } else {
                  eachElement(serNode, function (innerNode, index) {
                      var dataRow = new Array();
@@ -751,7 +808,7 @@ index e17e480..2ed2e59 100644
                              return "";
                          });
                      }
-@@ -13748,12 +14314,29 @@
+@@ -13748,12 +14343,29 @@
  
                  ptrn += fillterNode;
              }
@@ -782,7 +839,7 @@ index e17e480..2ed2e59 100644
              }
              ptrn += '</pattern>';
  
-@@ -13782,7 +14365,15 @@
+@@ -13782,7 +14394,15 @@
  
          function processMsgQueue(queue) {
              for (var i = 0; i < queue.length; i++) {
@@ -798,7 +855,7 @@ index e17e480..2ed2e59 100644
              }
          }
  
-@@ -13803,16 +14394,63 @@
+@@ -13803,16 +14423,63 @@
                      chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
                      break;
                  case "barChart":
@@ -864,7 +921,7 @@ index e17e480..2ed2e59 100644
                      break;
                  case "areaChart":
                      data = chartData;
-@@ -13844,13 +14482,30 @@
+@@ -13844,13 +14511,30 @@
  
              if (chart !== null) {
  
@@ -897,7 +954,7 @@ index e17e480..2ed2e59 100644
                  isDone = true;
              }
  
-@@ -14019,40 +14674,16 @@
+@@ -14019,40 +14703,16 @@
              }
              return aNum;
          }

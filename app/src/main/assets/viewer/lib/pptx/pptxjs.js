@@ -358,10 +358,8 @@
                     var slide_ext = filename_no_path_no_ext_ary.pop();
                     filename_no_path_no_ext = filename_no_path_no_ext_ary.join(".");
                 }
-                var slide_number = 1;
-                if (filename_no_path_no_ext != "" && filename_no_path.indexOf("slide") != -1) {
-                    slide_number = Number(filename_no_path_no_ext.substr(5));
-                }
+                // Gander: the slides come in the deck's order (slidesInOrder), whatever their files' numbers
+                var slide_number = i + 1;
                 var slideHtml = processSingleSlide(zip, filename, i, slideSize);
                 post_ary.push({
                     "type": "slide",
@@ -431,9 +429,40 @@
                 }
             }
             return {
-                "slides": slidesLocArray,
+                "slides": slidesInOrder(zip, slidesLocArray),
                 "slideLayouts": slideLayoutsLocArray
             };
+        }
+
+        // Gander: the slides in the order the deck lists them (p:sldIdLst), where upstream went by
+        // the numbers in their files' names, which PowerPoint need not change when a slide is moved.
+        // A slide the deck does not list is not one of its slides, so it is left out, as PowerPoint
+        // does. If the list is missing, or names a slide that cannot be found, all are kept in
+        // upstream's order.
+        function slidesInOrder(zip, slides) {
+            var rels = [].concat(getTextByPathList(readXmlFile(zip, "ppt/_rels/presentation.xml.rels") || {},
+                ["Relationships", "Relationship"]) || []);
+            var listed = [].concat(getTextByPathList(readXmlFile(zip, "ppt/presentation.xml") || {},
+                ["p:presentation", "p:sldIdLst", "p:sldId"]) || []);
+            var targets = {};
+            rels.forEach(function (rel) {
+                var target = getTextByPathList(rel, ["attrs", "Target"]) || "";
+                targets[getTextByPathList(rel, ["attrs", "Id"])] = target.charAt(0) == "/" ? target.substr(1) : "ppt/" + target;
+            });
+            var ordered = listed.map(function (slide) {
+                return targets[getTextByPathList(slide, ["attrs", "r:id"])];
+            });
+            var found = ordered.every(function (name) {
+                return slides.indexOf(name) != -1;
+            });
+            if (ordered.length && found) return ordered;
+            var fileNumber = function (name) {
+                var number = /slide(\d+)\.[^\/]*$/.exec(name);
+                return number ? Number(number[1]) : 1;
+            };
+            return slides.slice().sort(function (a, b) {
+                return fileNumber(a) - fileNumber(b);
+            });
         }
 
         function getSlideSizeAndSetDefaultTextStyle(zip) {

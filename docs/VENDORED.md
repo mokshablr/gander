@@ -28,7 +28,7 @@ commit.
 | `purify.min.js` | DOMPurify | 3.4.17 | Apache-2.0 or MPL-2.0 dual | https://github.com/cure53/DOMPurify |
 | `katex/katex.min.js`, `katex/katex.min.css` | KaTeX | 0.19.1 | MIT | https://github.com/KaTeX/KaTeX |
 | `katex/fonts/` (12 of 20 files) | KaTeX fonts | 0.19.1 | SIL OFL 1.1 | https://github.com/KaTeX/katex-fonts |
-| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with eleven changes (below) | MIT | https://github.com/meshesha/PPTXjs |
+| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with twelve changes (below) | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/filereader.js` | FileReader.js (PPTXjs bundle) | 0.99 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/jquery.min.js` | jQuery | 1.11.3 | MIT | https://github.com/jquery/jquery |
 | `pptx/jszip2.min.js` | JSZip 2 (PPTXjs bundle) | 2.4.0 | MIT or GPL-3.0 dual | https://github.com/meshesha/PPTXjs |
@@ -254,9 +254,9 @@ an older engine's parser never reaches `window.onerror`, where its complaint wou
 error card up over the deck. Below 80 the import fails, and the pictures keep their boxes.
 `test_pptx.py` checks both.
 
-## PPTXjs's eleven changes
+## PPTXjs's twelve changes
 
-`pptx/pptxjs.js` is upstream's 1.21.1 with eleven changes, all in `scripts/pptxjs.patch`, which
+`pptx/pptxjs.js` is upstream's 1.21.1 with twelve changes, all in `scripts/pptxjs.patch`, which
 `fetch-viewer-libs.sh` applies after each fetch, stopping if upstream's file has moved under
 it. Everything else is still put right from outside, in `pptx.js`, as the package opens.
 
@@ -381,6 +381,14 @@ tapped point of a line opens a box with its name and value, escaped as the tenth
 them. The lines are drawn again straight after nv.d3 draws the columns again, on a resize or a tap,
 and again when its animation ends. Bars across with a line are drawn as before, as only the last
 group, since PowerPoint does not make that combination. `test_pptx.py` checks `combos.pptx`.
+
+The twelfth, marked `Gander:`, is in `getContentTypes` and `processPPTX`. Upstream put the
+slides in the order of the numbers in their files' names, which can stay as they were when a
+slide is moved, so a rearranged deck could be drawn in its old order. `slidesInOrder` takes the order
+from the deck's own list, `p:sldIdLst` in `ppt/presentation.xml`, by way of its relationships.
+A slide the list leaves out is not drawn. Where there is no list, or it names a slide that
+cannot be found, every slide is drawn in upstream's order. `test_pptx.py` checks
+`deck.pptx` with its list changed.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's

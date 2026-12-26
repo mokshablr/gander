@@ -541,6 +541,24 @@ def field_runs(code: str, saved: str) -> str:
     )
 
 
+def page_records(xml: str) -> str:
+    """The part with Word's record of a page's start in place of each LRPB."""
+    return re.sub(r'<w:t( xml:space="preserve")?>' + re.escape(LRPB),
+                  r'<w:lastRenderedPageBreak/><w:t\1>', xml)
+
+
+def footer_fields(xml: str, pages: str, page_code: str = r"PAGE   \* MERGEFORMAT") -> str:
+    """The part with fields in place of a footer's [[PAGE]] and [[NUMPAGES]], saved as 1 and [pages]."""
+    return re.sub(
+        r"<w:r>(?:<w:rPr>.*?</w:rPr>)?<w:t>Page \[\[PAGE\]\] of \[\[NUMPAGES\]\]</w:t></w:r>",
+        lambda m: '<w:r><w:t xml:space="preserve">Page </w:t></w:r>'
+        + field_runs(page_code, "1")
+        + '<w:r><w:t xml:space="preserve"> of </w:t></w:r>'
+        + field_runs("NUMPAGES", pages),
+        xml,
+    )
+
+
 def word_pages() -> None:
     """
     Issue #47: pages where Word recorded them. A list item, a table and the last
@@ -584,16 +602,7 @@ def word_pages() -> None:
     with_footnotes(target, [("MARKER", 1, "Counted on the page that cites it.")], raised=False)
 
     def edit(name, xml):
-        xml = re.sub(r'<w:t( xml:space="preserve")?>' + re.escape(LRPB),
-                     r'<w:lastRenderedPageBreak/><w:t\1>', xml)
-        xml = re.sub(
-            r"<w:r>(?:<w:rPr>.*?</w:rPr>)?<w:t>Page \[\[PAGE\]\] of \[\[NUMPAGES\]\]</w:t></w:r>",
-            lambda m: '<w:r><w:t xml:space="preserve">Page </w:t></w:r>'
-            + field_runs(r"PAGE   \* MERGEFORMAT", "1")
-            + '<w:r><w:t xml:space="preserve"> of </w:t></w:r>'
-            + field_runs("NUMPAGES", "6"),
-            xml,
-        )
+        xml = footer_fields(page_records(xml), "6")
         if name == "word/document.xml":
             # The last section, which the body's own sectPr describes, counts i, ii
             last = xml.rindex("<w:sectPr")
@@ -640,8 +649,7 @@ def word_columns() -> None:
     doc.save(str(target))
 
     def edit(name, xml):
-        xml = re.sub(r'<w:t( xml:space="preserve")?>' + re.escape(LRPB),
-                     r'<w:lastRenderedPageBreak/><w:t\1>', xml)
+        xml = page_records(xml)
         if name == "word/document.xml":
             # The second section, whose sectPr is the second in the body, is set in three
             cols = [m.start() for m in re.finditer(r"<w:cols\b", xml)][1]
@@ -693,20 +701,7 @@ def word_unrecorded() -> None:
     target = OUT / "word-unrecorded.docx"
     doc.save(str(target))
 
-    def edit(name, xml):
-        xml = re.sub(r'<w:t( xml:space="preserve")?>' + re.escape(LRPB),
-                     r'<w:lastRenderedPageBreak/><w:t\1>', xml)
-        xml = re.sub(
-            r"<w:r>(?:<w:rPr>.*?</w:rPr>)?<w:t>Page \[\[PAGE\]\] of \[\[NUMPAGES\]\]</w:t></w:r>",
-            lambda m: '<w:r><w:t xml:space="preserve">Page </w:t></w:r>'
-            + field_runs(r"PAGE   \* MERGEFORMAT", "1")
-            + '<w:r><w:t xml:space="preserve"> of </w:t></w:r>'
-            + field_runs("NUMPAGES", "4"),
-            xml,
-        )
-        return xml
-
-    rewrite_parts(target, edit)
+    rewrite_parts(target, lambda name, xml: footer_fields(page_records(xml), "4"))
     with zipfile.ZipFile(target) as z:
         items = {i.filename: z.read(i.filename) for i in z.infolist()}
     body = items["word/document.xml"].decode()
@@ -786,17 +781,7 @@ def word_measured() -> None:
     target = OUT / "word-measured.docx"
     doc.save(str(target))
 
-    def edit(name, xml):
-        return re.sub(
-            r"<w:r>(?:<w:rPr>.*?</w:rPr>)?<w:t>Page \[\[PAGE\]\] of \[\[NUMPAGES\]\]</w:t></w:r>",
-            lambda m: '<w:r><w:t xml:space="preserve">Page </w:t></w:r>'
-            + field_runs("PAGE", "1")
-            + '<w:r><w:t xml:space="preserve"> of </w:t></w:r>'
-            + field_runs("NUMPAGES", "1"),
-            xml,
-        )
-
-    rewrite_parts(target, edit)
+    rewrite_parts(target, lambda name, xml: footer_fields(xml, "1", page_code="PAGE"))
     with zipfile.ZipFile(target) as z:
         body = z.read("word/document.xml").decode()
         footer = "".join(z.read(n).decode() for n in z.namelist() if n.startswith("word/footer"))

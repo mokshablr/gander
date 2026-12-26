@@ -169,9 +169,11 @@ function vwSheetCells(grid, bar, host) {
     if (!text) valueEl.textContent = "Empty";
     moreEl.textContent = "";
     if (cell && cell.f) moreEl.appendChild(line("vw-cb-formula", "", "=" + cell.f));
-    else if (cell && (cell.t === "n" || cell.t === "d") && cell.v !== undefined) {
-      // What the number is, where its format shows less of it, as Excel's formula bar does
-      var raw = cell.t === "d" && cell.v instanceof Date ? dateValue(cell.v) : String(cell.v);
+    else if (cell && !sheet.written && (cell.t === "n" || cell.t === "d") && cell.v !== undefined) {
+      // What the number is, to Excel's 15 digits, where its format shows less of it, as Excel's formula
+      // bar does. A CSV has no formats, and what it wrote is all there is.
+      var raw = cell.t === "d" && cell.v instanceof Date ? dateValue(cell.v)
+        : String(typeof cell.v === "number" ? Number(cell.v.toPrecision(15)) : cell.v);
       if (raw !== text) moreEl.appendChild(line("vw-cb-raw", "", raw));
     }
     if (cell && cell.l && cell.l.Target) moreEl.appendChild(line("vw-cb-link", "Link ", String(cell.l.Target)));

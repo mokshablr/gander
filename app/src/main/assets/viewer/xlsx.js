@@ -370,6 +370,8 @@ function Sheet(wb, index, styles) {
   this.looks = styles.looks;
   this.normal = styles.normal;
   this.drawn = styles.art(index);
+  // A CSV, or any format whose cells are what was written: only a workbook's reader sets wb.Workbook
+  this.written = !wb.Workbook;
   this.laid = false;
 }
 
@@ -815,10 +817,12 @@ Sheet.prototype.freeAfter = function (cells, j) {
 
 /*
  * A number in the General format to as few places as fit [room], as Excel shows one in a column too
- * narrow for all of it, or null for a number in any other format, or one that will not fit at all.
+ * narrow for all of it, or null for a number in any other format, one that will not fit at all, or one
+ * a CSV writes otherwise than SheetJS read it, as 1,5, which it takes for 15.
  */
 Sheet.prototype.shorter = function (cell, lookOf, room, font) {
   if (!cell || cell.t !== "n" || typeof cell.v !== "number" || lookOf.nf) return null;
+  if (this.written && cell.w !== undefined && Number(cell.w) !== cell.v) return null;
   for (var places = 10; places >= 1; places--) {
     var text = generalNumber(cell.v, places);
     if (measure(text, font) <= room + 0.5) return text;

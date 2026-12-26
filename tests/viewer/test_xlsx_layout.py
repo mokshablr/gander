@@ -604,6 +604,35 @@ def test_the_bar_shows_a_numbers_value_where_its_format_shows_less(viewer, page)
     assert "21-10-2026" in said and "2026-10-21" in said
 
 
+def test_the_bar_gives_a_number_to_excels_fifteen_digits(viewer, page, made):
+    rows = '<row r="1"><c r="A1"><v>0.30000000000000004</v></c><c r="B1" s="1"><v>1234.5678901234567</v></c></row>'
+    opened(viewer, page, small(made, rows, '<xf numFmtId="2"/>', [12, 12]))
+    more = "() => document.querySelector('.vw-cb-more').textContent"
+    tap(page, "A1")
+    assert page.evaluate(more) == ""
+    tap(page, "B1")
+    assert page.evaluate(more) == "1234.56789012346"
+
+
+@pytest.mark.parametrize("typed", ["1,5", "3/4", "1.234,56", "007"])
+def test_the_bar_gives_a_csvs_cell_as_the_file_has_it_and_no_other_value(viewer, page, made, typed):
+    """Under 1,5 it said 15, and under 3/4 the third of April 2001, as SheetJS read them"""
+    opened(viewer, page, made("typed.csv", f"item;value\npear;{typed}\n"))
+    tap(page, "B2")
+    assert page.evaluate(BAR).split("\n")[:2] == ["B2", typed]
+    assert page.evaluate("() => document.querySelector('.vw-cb-more').textContent") == ""
+
+
+def test_a_csvs_number_too_wide_for_its_column_is_not_written_as_another(viewer, page, made):
+    """Widths are fitted from the first 500 rows; past them 1.234567,8912345 was shown as 1.23457"""
+    rows = "a;b\n" + "1;2\n" * 600 + "9;1.234567,8912345\n9;12345678.901234\n"
+    opened(viewer, page, made("long.csv", rows))
+    texts = page.evaluate("""() => { const s = document.createElement('div'); const out = [];
+      for (let i = 0; i < vwFindParts.count(); i++) for (const tr of vwFindParts.root(i).querySelectorAll('tr[data-r="601"], tr[data-r="602"]'))
+        if (tr.closest('.vw-tr')) out.push(tr.cells[1].textContent); return out; }""")
+    assert set(texts[0]) == {"#"} and float(texts[1]) == pytest.approx(12345678.9, rel=1e-3)
+
+
 def test_the_bar_shows_a_cells_note_and_link(viewer, page):
     opened(viewer, page)
     tap(page, "A12")

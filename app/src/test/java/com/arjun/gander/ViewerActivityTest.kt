@@ -2457,17 +2457,63 @@ class ViewerActivityTest {
     // How a file arrives
     // ---------------------------------------------------------------
 
+    private fun sharing(text: String): Intent = Intent(context, ViewerActivity::class.java)
+        .setAction(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, text)
+
+    /** The files the shared texts are written to. */
+    private fun sharedTexts(): List<File> =
+        ViewerActivity.shareableDir(context).walk().filter { it.name == "shared-text.txt" }.toList()
+
     @Test
     fun sharedPlainTextIsWrittenOutAndShownAsText() {
-        val intent = Intent(context, ViewerActivity::class.java)
-            .setAction(Intent.ACTION_SEND)
-            .setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, "Something copied out of another app")
-        val controller = start(intent)
+        val controller = start(sharing("Something copied out of another app"))
 
         assertThat(controller.loadedUrl()).contains("viewer/text.html")
-        assertThat(File(ViewerActivity.shareableDir(context), "shared-text.txt").readText())
-            .isEqualTo("Something copied out of another app")
+        assertThat(sharedTexts().single().readText()).isEqualTo("Something copied out of another app")
+    }
+
+    /** The file Save a copy would copy, as the viewer keeps it while the save screen is open. */
+    private fun ActivityController<ViewerActivity>.textToSave(): File {
+        get().findViewById<MaterialToolbar>(R.id.toolbar).menu.performIdentifierAction(R.id.action_save_copy, 0)
+        val state = Bundle().also { saveInstanceState(it) }
+        return File(Uri.parse(state.getString("copy_source")).path!!)
+    }
+
+    /** Two shared one after the other are open side by side, and each viewer goes on handing out its own. */
+    @Test
+    fun aSecondSharedTextLeavesTheFirstAsItWas() {
+        val first = start(sharing("The first"))
+        val second = start(sharing("The second"))
+
+        assertThat(first.textToSave().readText()).isEqualTo("The first")
+        assertThat(second.textToSave().readText()).isEqualTo("The second")
+
+        second.get().finish()
+        second.pause().stop().destroy()
+        assertThat(first.textToSave().readText()).isEqualTo("The first")
+        assertThat(sharedTexts()).hasSize(1)
+    }
+
+    /** Made again, as by a rotation, the viewer keeps its file, which a save under way still names. */
+    @Test
+    fun aSharedTextKeepsItsFileWhenItsViewerIsMadeAgain() {
+        val before = start(sharing("Kept"))
+        val file = before.textToSave()
+        before.recreate()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertThat(sharedTexts()).containsExactly(file)
+        assertThat(file.readText()).isEqualTo("Kept")
+    }
+
+    /** A viewer Android ends without closing it can't take its text away, so the next one shared does. */
+    @Test
+    fun aTextLeftBehindGoesWhenTheNextIsShared() {
+        val left = File(ViewerActivity.shareableDir(context), "left/shared-text.txt").apply { parentFile!!.mkdirs(); writeText("x") }
+        start(sharing("The next"))
+        assertThat(left.exists()).isFalse()
+        assertThat(sharedTexts()).hasSize(1)
     }
 
     /**
@@ -2483,12 +2529,8 @@ class ViewerActivityTest {
     @Test
     fun sharedTextCanBeSharedOnAndGoesWithTheViewer() {
         forgetFileProviderRoots()
-        val intent = Intent(context, ViewerActivity::class.java)
-            .setAction(Intent.ACTION_SEND)
-            .setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, "Something copied out of another app")
-        val controller = start(intent)
-        val file = File(ViewerActivity.shareableDir(context), "shared-text.txt")
+        val controller = start(sharing("Something copied out of another app"))
+        val file = sharedTexts().single()
 
         controller.get().findViewById<MaterialToolbar>(R.id.toolbar).menu
             .performIdentifierAction(R.id.action_share, 0)
@@ -2496,7 +2538,7 @@ class ViewerActivityTest {
         val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)!!
         val shared = IntentCompat.getParcelableExtra(send, Intent.EXTRA_STREAM, Uri::class.java)
         assertThat(shared.toString())
-            .isEqualTo("content://${context.packageName}.fileprovider/shared/shared-text.txt")
+            .isEqualTo("content://${context.packageName}.fileprovider/shared/${file.parentFile!!.name}/shared-text.txt")
 
         assertThat(file.exists()).isTrue()
         controller.get().finish()

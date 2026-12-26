@@ -46,6 +46,7 @@ import androidx.webkit.WebViewCompat
 import com.arjun.gander.FileKind.Companion.detect
 import com.google.android.material.appbar.MaterialToolbar
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
@@ -68,6 +69,10 @@ open class ViewerActivity : AppCompatActivity() {
          * can share, which are text another app shared and About's pages.
          */
         fun shareableDir(context: Context): File = File(context.cacheDir, "shared").apply { mkdirs() }
+
+        /** The folders in [shareableDir] of the shared texts open now, each in a viewer of its own. */
+        private val sharedTextsOpen = mutableSetOf<String>()
+        private const val STATE_SHARED_TEXT = "shared_text"
         private const val STATE_COPY_SOURCE = "copy_source"
         private const val STATE_ARCHIVE_FOLDER = "archive_folder"
         private const val STATE_ARCHIVE_CODE_PAGE = "archive_code_page"
@@ -239,6 +244,7 @@ open class ViewerActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_COPY_SOURCE, copySource?.toString())
+        outState.putString(STATE_SHARED_TEXT, sharedText?.parentFile?.name)
         outState.putString(STATE_ARCHIVE_FOLDER, archiveBrowser?.folder)
         outState.putString(STATE_ARCHIVE_CODE_PAGE, archiveBrowser?.codePage)
         playerScreen?.save(outState)
@@ -283,7 +289,7 @@ open class ViewerActivity : AppCompatActivity() {
             ?.takeIf { fromGander && handed != null && inSameTree(it, handed) }
         // The shared-text file is written here, from text the sender handed over, so it
         // is Gander's own URI but never one another app chose.
-        val uri = swipedTo ?: handed ?: sharedTextUri()
+        val uri = swipedTo ?: handed ?: sharedTextUri(savedInstanceState?.getString(STATE_SHARED_TEXT))
         if (uri == null) {
             finish()
             return
@@ -929,11 +935,21 @@ open class ViewerActivity : AppCompatActivity() {
     /** The file shared text was written to, which goes when the viewer closes. */
     private var sharedText: File? = null
 
-    /** Shared plain text becomes a temp file shown in the text viewer. */
-    private fun sharedTextUri(): Uri? {
+    /**
+     * Shared plain text becomes a temp file shown in the text viewer. In a folder of its own, since
+     * two texts can be open at once, each to be shared on or saved from its own viewer. [before] is
+     * the folder it had when the viewer was made before, which a save under way may still name.
+     */
+    private fun sharedTextUri(before: String?): Uri? {
         val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return null
         return runCatching {
-            val f = File(shareableDir(this), "shared-text.txt")
+            val shared = shareableDir(this)
+            val own = before ?: UUID.randomUUID().toString()
+            sharedTextsOpen += own
+            // A viewer Android ended without closing leaves its text behind. One it brings back
+            // writes its own again.
+            shared.listFiles { it.isDirectory && it.name !in sharedTextsOpen }?.forEach { it.deleteRecursively() }
+            val f = File(File(shared, own).apply { mkdirs() }, "shared-text.txt")
             f.writeText(text)
             sharedText = f
             Uri.fromFile(f)
@@ -1466,7 +1482,10 @@ open class ViewerActivity : AppCompatActivity() {
         simplePdf = null
         // Written again from the intent whenever the viewer is made again, so only a closing one
         // takes it away
-        if (isFinishing) sharedText?.delete()
+        sharedText?.parentFile?.let {
+            sharedTextsOpen -= it.name
+            if (isFinishing) it.deleteRecursively()
+        }
         super.onDestroy()
     }
 }

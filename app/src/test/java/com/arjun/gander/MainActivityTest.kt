@@ -406,6 +406,23 @@ class MainActivityTest {
         assertThat(titles).contains("Documents")
     }
 
+    /** A provider that can't answer yet, as a cloud app not signed in, is asked for the name again. */
+    @Test
+    fun aFolderWhoseNameCouldNotBeReadGetsItOnceItsProviderAnswers() {
+        val docs = FakeDocumentsProvider.install().folder("root", "Documents")
+        docs.unreadable += "root"
+        context.contentResolver.takePersistableUriPermission(FakeDocumentsProvider.treeUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val controller = home()
+        assertThat(controller.rowTitles()).contains("root")
+
+        docs.unreadable.clear()
+        controller.pause().resume()
+        shadowOf(context.mainLooper).idle()
+
+        assertThat(controller.rowTitles()).contains("Documents")
+        assertThat(controller.rowTitles()).doesNotContain("root")
+    }
+
     /** Directories first, then files by name, and dotfiles nowhere. */
     @Test
     fun openingAFolderListsItInOrderWithDotfilesHidden() {

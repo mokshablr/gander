@@ -47,7 +47,7 @@ internal class FakeDocumentsProvider : ContentProvider() {
     /** False for a provider that never implemented findDocumentPath, which DocumentsProvider answers by throwing. */
     var findsPaths = true
 
-    /** Folders whose children can't be read, as when a grant is revoked or a card taken out. */
+    /** Folders no query gets an answer about, as when a grant is revoked or a card taken out. */
     val unreadable = mutableSetOf<String>()
 
     /** Entries taken away, which a query for no longer finds. */
@@ -97,7 +97,7 @@ internal class FakeDocumentsProvider : ContentProvider() {
         }
 
         if (isChildren) childReads++
-        if (isChildren && docId in unreadable) return null
+        if (docId in unreadable) return null
         val rows = if (isChildren) {
             folders[docId].orEmpty()
         } else {

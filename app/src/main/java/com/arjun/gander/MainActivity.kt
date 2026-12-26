@@ -925,11 +925,13 @@ class MainActivity : AppCompatActivity() {
         return Screen(rows)
     }
 
-    /** Cached: the name of a granted tree costs a query and does not change. */
-    private fun treeLabel(uri: Uri): String =
-        treeLabels.getOrPut(uri.toString()) { readTreeLabel(uri) }
-
-    private fun readTreeLabel(uri: Uri): String {
+    /**
+     * Cached: the name of a granted tree costs a query and does not change. A provider that can't
+     * answer, as a cloud app not yet signed in, leaves its id to go by, which isn't kept, so the
+     * next look asks again.
+     */
+    private fun treeLabel(uri: Uri): String {
+        treeLabels[uri.toString()]?.let { return it }
         val id = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull() ?: return "Folder"
         val name = runCatching {
             contentResolver.query(
@@ -938,6 +940,7 @@ class MainActivity : AppCompatActivity() {
                 null, null, null
             )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
         }.getOrNull()
+        if (name != null) treeLabels[uri.toString()] = name
         return name ?: id.substringAfterLast(':').ifEmpty { id }
     }
 

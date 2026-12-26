@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import RECORD_OFFERS, highlight_count, offered, status_text
+from helpers import RECORD_OFFERS, highlight_count, offered, record_visits, status_text
 
 BOOK = "harbour.epub"
 
@@ -503,13 +503,7 @@ def test_a_web_link_is_handed_to_the_app_and_the_book_stays(viewer, page):
     asks for it as a tap on a link would. Here nothing answers that, as the app would not let
     it go anywhere, and the chapter stays where it is.
     """
-    went = []
-
-    def answer(route):
-        went.append((route.request.url, route.request.is_navigation_request()))
-        route.fulfill(status=204)
-
-    page.route("https://example.invalid/**", answer)
+    went = record_visits(page, "https://example.invalid/**")
     open_book(viewer, page)
     turn_to(page, "The Lamp Room")
     here = page.url

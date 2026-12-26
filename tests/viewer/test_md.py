@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import status_text, wait_until_done
+from helpers import record_visits, status_text, wait_until_done
 
 
 def wait_for_render(page, timeout=20000):
@@ -597,13 +597,7 @@ def test_a_long_formula_with_text_after_its_closing_mark_is_no_formula_of_its_ow
 
 def test_a_tapped_link_to_a_website_asks_to_go_there(viewer, page, made):
     """The app stops it and offers the address to the reader (#91); the page stays."""
-    went = []
-
-    def answer(route):
-        went.append((route.request.url, route.request.is_navigation_request()))
-        route.fulfill(status=204)
-
-    page.route("https://example.invalid/**", answer)
+    went = record_visits(page, "https://example.invalid/**")
     viewer("md.html", made("links.md", "# Links\n\n[The ferry](https://example.invalid/ferry)\n"))
     wait_for_render(page)
     page.click("#content a")

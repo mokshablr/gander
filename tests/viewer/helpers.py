@@ -490,6 +490,22 @@ def offered(page):
     return page.evaluate("() => window.__vwOffered || []")
 
 
+def record_visits(page, pattern):
+    """
+    Answers every request to [pattern] with nothing, as the app would let none of them go
+    anywhere, and gives back a list that takes each: its address, and whether the page itself
+    asked to go there, as a tap on a link does.
+    """
+    went = []
+
+    def answer(route):
+        went.append((route.request.url, route.request.is_navigation_request()))
+        route.fulfill(status=204)
+
+    page.route(pattern, answer)
+    return went
+
+
 def rewritten(path, changes, add=None):
     """The zip at [path] with some of its parts changed, {name: function of its text}, and others added."""
     out = io.BytesIO()

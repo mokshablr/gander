@@ -1,6 +1,6 @@
 """html.html: a web page saved as a file, through DOMPurify, into a shadow tree. Issue #93."""
 
-from helpers import highlight_count
+from helpers import highlight_count, record_visits
 
 DRAWN = (
     "() => { const host = document.getElementById('content');"
@@ -173,13 +173,7 @@ def test_a_tapped_link_to_a_website_asks_to_go_there(viewer, page):
     As in a browser. The app stops it and offers the address to the reader (#91); nothing
     answers here, as the app would let nothing load, and the page stays.
     """
-    went = []
-
-    def answer(route):
-        went.append((route.request.url, route.request.is_navigation_request()))
-        route.fulfill(status=204)
-
-    page.route("https://example.com/**", answer)
+    went = record_visits(page, "https://example.com/**")
     opened(viewer, page)
     shadow(page, "root.querySelector('a[href^=\"https\"]').click()")
     page.wait_for_timeout(300)

@@ -719,6 +719,9 @@ function vwDxfSpecials(text) {
     .replace(/%%%/g, "%");
 }
 
+/* What a caret and the letter after it stand for in MTEXT: a tab, a line's end, and a caret itself. */
+var VW_DXF_CARETS = { I: " ", J: "\n", M: "", " ": "^" };
+
 /*
  * MTEXT's lines without its formatting. \P is a new line and \~ a space that does not break; the
  * fonts, heights and colours it sets are dropped, since the words are drawn in one face. A
@@ -729,6 +732,10 @@ function vwDxfMtextLines(raw) {
   for (var i = 0; i < raw.length; i++) {
     var ch = raw.charAt(i);
     if (ch === "{" || ch === "}") continue;
+    if (ch === "^" && VW_DXF_CARETS[raw.charAt(i + 1)] !== undefined) {
+      out += VW_DXF_CARETS[raw.charAt(++i)];
+      continue;
+    }
     if (ch !== "\\") {
       out += ch;
       continue;

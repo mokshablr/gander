@@ -328,6 +328,15 @@ def test_a_stacked_fraction_stands_apart_from_the_whole_number_before_it(viewer,
     assert sketch(page, mtext("\\S1/2;\""))["texts"][0]["lines"] == ['1/2"']
 
 
+def test_a_note_s_tabs_and_line_ends_are_not_shown_as_their_codes(viewer, page, fixture_path):
+    """DXF writes a control character as a caret and a letter, and a caret as itself and a space"""
+    reader(viewer, page, fixture_path)
+    assert sketch(page, mtext("1.^IFirst^J2.^ISecond"))["texts"][0]["lines"] == ["1. First", "2. Second"]
+    assert sketch(page, mtext("a^ b"))["texts"][0]["lines"] == ["a^b"]
+    # In a stack the caret is what the two halves are stacked by
+    assert sketch(page, mtext("\\SI^I;"))["texts"][0]["lines"] == ["I/I"]
+
+
 def test_text_aligned_to_its_middle_is_placed_by_its_second_point(viewer, page, fixture_path):
     reader(viewer, page, fixture_path)
     s = sketch(page, dxf([(0, "TEXT"), (10, 0), (20, 0), (11, 50), (21, 20), (40, 2), (72, 1), (73, 2),

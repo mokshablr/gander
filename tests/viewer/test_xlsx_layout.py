@@ -224,6 +224,16 @@ def test_a_formats_colour_is_of_the_section_that_writes_the_value(viewer, page, 
     assert [names.get(page.evaluate(LOOK, f"A{k + 1}")["ink"]) for k in range(len(cases))] == [ink for _, _, ink in cases]
 
 
+def test_a_time_below_nought_is_written_where_the_workbook_counts_from_1904(viewer, page, made):
+    """It was an empty cell; Excel allows one in such a workbook, as for hours owed"""
+    rows = '<row r="1"><c r="A1" s="1"><v>-1.5</v></c><c r="B1" s="1"><v>1.5</v></c><c r="C1" s="2"><v>-1</v></c></row>'
+    cell = opened(viewer, page, small(made, rows, '<xf numFmtId="46"/><xf numFmtId="200"/>', [14] * 3, ["yyyy-mm-dd"],
+                                      book='<workbookPr date1904="1"/>'))
+    assert [cell(a)["text"] for a in ("A1", "B1", "C1")] == ["-36:00:00", "36:00:00", "-1904-01-02"]
+    tap(page, "A1")
+    assert page.evaluate(BAR).split("\n") == ["A1", "-36:00:00"]
+
+
 def test_a_half_is_rounded_away_from_nought_as_excel_rounds_it(viewer, page, made):
     """SheetJS rounds the double, a hair under 2.675, and -2.5 towards nought"""
     cases = [(2.675, "#,##0.00", "2.68"), (1.005, "0.00", "1.01"), (10.235, "$#,##0.00", "$10.24"), (0.285, "0%", "29%"),

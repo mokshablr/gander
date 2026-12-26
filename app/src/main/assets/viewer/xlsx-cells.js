@@ -174,7 +174,7 @@ function vwSheetCells(grid, bar, host) {
       // bar does. A CSV has no formats, and what it wrote is all there is.
       var raw = cell.t === "d" && cell.v instanceof Date ? dateValue(cell.v)
         : String(typeof cell.v === "number" ? Number(cell.v.toPrecision(15)) : cell.v);
-      if (raw !== text) moreEl.appendChild(line("vw-cb-raw", "", raw));
+      if (raw !== text && !(cell.v instanceof Date && text.charAt(0) === "-")) moreEl.appendChild(line("vw-cb-raw", "", raw));
     }
     if (cell && cell.l && cell.l.Target) moreEl.appendChild(line("vw-cb-link", "Link ", String(cell.l.Target)));
     if (cell && cell.c) {

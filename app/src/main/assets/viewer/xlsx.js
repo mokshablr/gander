@@ -393,6 +393,8 @@ Sheet.prototype.text = function (cell) {
   var text;
   if (cell.w !== undefined) {
     text = halfRounded(cell, String(cell.w));
+    // SheetJS writes no date below nought, which a workbook that counts from 1904 has with a minus sign
+    if (!text && this.from1904 && cell.v instanceof Date) text = this.belowNought(cell);
   } else {
     try {
       text = String(XLSX.utils.format_cell(cell));
@@ -401,6 +403,16 @@ Sheet.prototype.text = function (cell) {
     }
   }
   return text.length > CELL_MOST_CHARS ? text.slice(0, CELL_MOST_CHARS) : text;
+};
+
+/* A date or time below nought in a workbook that counts from 1904, as Excel writes one: -36:00 */
+Sheet.prototype.belowNought = function (cell) {
+  var v = vwSerial(cell.v, true);
+  try {
+    return v < 0 ? "-" + XLSX.SSF.format(cell.z, -v, { date1904: true }) : "";
+  } catch (e) {
+    return "";
+  }
 };
 
 /*

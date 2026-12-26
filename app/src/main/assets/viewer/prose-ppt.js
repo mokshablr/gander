@@ -68,7 +68,9 @@ function pptParagraphStyles(b, r, length) {
     at += 10;
     var bullet = null;
     if (mask & 0xF) {
-      bullet = !!(docU16(b, at) & 1) && !!(mask & 1);
+      // The flags can be there for the bullet's font, colour or size alone, and then whether
+      // there is one is still the body's own default
+      if (mask & 1) bullet = !!(docU16(b, at) & 1);
       at += 2;
     }
     if (mask & 0x80) at += 2;        // bulletChar

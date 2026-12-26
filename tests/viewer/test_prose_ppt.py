@@ -204,3 +204,13 @@ def test_a_slides_number_is_shown_and_its_dates_header_and_footer_are_not(viewer
     lines = page.eval_on_selector_all(".vw-body > p", "ps => ps.map(p => p.textContent)")
     assert lines == ["Number 1 here", "Date  here", "Generic  here", "Custom  here", "Header  here", "Footer  here",
                      "A real * star"]
+
+
+@pytest.mark.parametrize("mask, flags, bullet", [(0x4, 0x4, True), (0x5, 0x4, False), (0x5, 0x5, True)],
+                         ids=["coloured", "taken-off", "put-on"])
+def test_a_bullet_given_a_colour_is_still_a_bullet(viewer, page, made, mask, flags, bullet):
+    """A paragraph that said only how its bullet looks was read as one that said it has none."""
+    styles = record(0, 0, 0x0FA1, u32(6) + u16(0) + u32(mask) + u16(flags) + u32(6) + u32(0))
+    viewer("prose.html", made("bullet.ppt", deck((1, "Point", styles))))
+    page.wait_for_function("() => document.querySelector('.vw-paper > section')")
+    assert page.text_content(".vw-body > p") == ("\u2022Point" if bullet else "Point")

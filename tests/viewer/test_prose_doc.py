@@ -210,6 +210,7 @@ class Word97:
         self.data = None
         self.embedded = None            # streams of an object the document holds, by name
         self.template = False           # fDot, which makes it a .dot
+        self.stories = {}               # characters in each story after the main text, by its count's place in the FIB
 
     def add(self, *runs, pap=b"", istd=0):
         """A paragraph of runs, each text or (text, character sprms), ending in its mark."""
@@ -264,6 +265,10 @@ class Word97:
             table += blob
 
         word[0:0x400] = fib(fc_text, fc_end, len(text), len(word), places)
+        for at, count in self.stories.items():
+            word[at:at + 4] = u32(count)
+        if self.stories:
+            word[0x4C:0x50] = u32(len(text) - sum(self.stories.values()))
         if self.template:
             word[0x0A] |= 0x01
         streams = {"WordDocument": bytes(word), "1Table": bytes(table)}
@@ -662,3 +667,30 @@ def test_a_list_restarted_at_one_starts_again_and_one_only_continued_does_not(vi
     one_list(doc, [], [{}, {0: 1}, {}])
     assert listed(viewer, page, made, doc, [(1, 0), (1, 0), (2, 0), (2, 0), (3, 0), (2, 0)]) == \
         ["1.", "2.", "1.", "2.", "3.", "4."]
+
+
+# ---------------------------------------------------------------------------
+# Notes
+# ---------------------------------------------------------------------------
+
+def test_a_footnote_marked_by_hand_keeps_its_words_and_takes_no_number(viewer, page, made):
+    """
+    A note marked with a star is called by the star itself and not by the character that stands for
+    a number, so its words were nowhere. The numbered note after it is still the first.
+    """
+    doc = Word97()
+    doc.add("Prices rose*, and", ("\x02", SPECIAL), " wages did not.\r")
+    main = doc.cp
+    doc.add("* Provisional figures.\r")
+    second = doc.cp - main
+    doc.add(("\x02", SPECIAL), " Before tax.\r")
+    end = doc.cp - main
+    doc.add("\r")
+    doc.stories = {0x50: doc.cp - main}
+    doc.table[2] = u32(11) + u32(17) + u32(main) + u16(0) + u16(1)
+    doc.table[3] = u32(0) + u32(second) + u32(end) + u32(end + 1)
+    viewer("prose.html", made("notes.doc", doc.build()))
+    wait_for_text(page, "wages did not")
+    assert page.text_content(".vw-body > p") == "Prices rose*, and1 wages did not."
+    notes = page.eval_on_selector_all(".vw-notes > div", "ns => ns.map(n => n.textContent)")
+    assert [" ".join(n.split()) for n in notes] == ["* Provisional figures.", "1 Before tax."]

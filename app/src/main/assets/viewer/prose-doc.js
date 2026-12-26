@@ -1550,6 +1550,9 @@ function docDrawParagraph(state, para, into) {
       if (hiddenDepth > 0) { if (ch >= 0x20) state.fieldCode = (state.fieldCode || "") + String.fromCharCode(ch); continue; }
       if (chp.hidden || chp.deleted) continue;
 
+      // A note marked by hand is called by the mark's own characters, which are drawn as text
+      if (doc.noteAt[cp] && !(ch === 0x02 && chp.special)) docKeepNote(state, doc.noteAt[cp], null);
+
       if (chp.special) {
         if (ch === 0x01 && chp.picture != null && !chp.data) {
           flush();
@@ -1600,22 +1603,22 @@ function docDrawParagraph(state, para, into) {
 
 /* A footnote or endnote reference: its number, and the note itself kept for the end. */
 function docDrawNoteRef(state, cp, into) {
-  var doc = state.doc;
-  var which = null;
-  var index = -1;
-  var i;
-  for (i = 0; i < doc.fnRef.n; i++) if (doc.fnRef.cps[i] === cp) { which = "fn"; index = i; }
-  if (which == null) for (i = 0; i < doc.enRef.n; i++) if (doc.enRef.cps[i] === cp) { which = "en"; index = i; }
-  if (which == null) return;
+  var note = state.doc.noteAt[cp];
+  if (!note) return;
   var mark = document.createElement("sup");
   mark.className = "vw-noteref";
-  mark.textContent = which === "fn" ? String(++state.fnCount) : vwProseNumber(++state.enCount, "lowerRoman");
+  mark.textContent = note.end ? vwProseNumber(++state.enCount, "lowerRoman") : String(++state.fnCount);
   into.appendChild(mark);
+  docKeepNote(state, note, mark.textContent);
+}
 
-  var txt = which === "fn" ? doc.fnTxt : doc.enTxt;
-  var base = which === "fn" ? doc.ccp.text : doc.ccp.text + doc.ccp.ftn + doc.ccp.hdd + doc.ccp.mcr + doc.ccp.atn;
-  if (index + 1 < txt.cps.length) {
-    state.notes.push({ mark: mark.textContent, from: base + txt.cps[index], to: base + txt.cps[index + 1] });
+/* Keeps a note for the end of the document, under the number it is called by, or null for a mark of its own. */
+function docKeepNote(state, note, mark) {
+  var doc = state.doc;
+  var txt = note.end ? doc.enTxt : doc.fnTxt;
+  var base = note.end ? doc.ccp.text + doc.ccp.ftn + doc.ccp.hdd + doc.ccp.mcr + doc.ccp.atn : doc.ccp.text;
+  if (note.index + 1 < txt.cps.length) {
+    state.notes.push({ mark: mark, from: base + txt.cps[note.index], to: base + txt.cps[note.index + 1] });
   }
 }
 
@@ -1841,9 +1844,7 @@ function vwReadDoc(buffer, container) {
   doc.papBin = docBinTable(doc, doc.at.btePapx);
   doc.sed = docPlc(doc, doc.at.sed, 12);
   doc.hdd = docPlc(doc, doc.at.hdd, 0);
-  doc.fnRef = docPlc(doc, doc.at.fndRef, 2);
   doc.fnTxt = docPlc(doc, doc.at.fndTxt, 0);
-  doc.enRef = docPlc(doc, doc.at.endRef, 2);
   doc.enTxt = docPlc(doc, doc.at.endTxt, 0);
   doc.txbx = docPlc(doc, doc.at.txbxTxt, 22);
   doc.drawings = doc.old ? { shapes: {}, blips: [], anchors: {} } : docDrawings(doc);
@@ -1851,6 +1852,13 @@ function vwReadDoc(buffer, container) {
   // The stylesheet's default font is the first one the font table names
   var stshi = doc.at.stsh && doc.at.stsh.lcb > 20 ? doc.at.stsh.fc + 2 : 0;
   doc.defaultFtc = stshi && !doc.old ? docU16(doc.table, stshi + 12) : 0;
+
+  // Which characters call a note, and which note each calls
+  doc.noteAt = {};
+  var fnRef = docPlc(doc, doc.at.fndRef, 2);
+  var enRef = docPlc(doc, doc.at.endRef, 2);
+  for (var e = 0; e < enRef.n; e++) doc.noteAt[enRef.cps[e]] = { end: true, index: e };
+  for (var f = 0; f < fnRef.n; f++) doc.noteAt[fnRef.cps[f]] = { end: false, index: f };
 
   // Which paragraph mark is a section's end
   doc.sectionAt = {};
@@ -1882,7 +1890,8 @@ function vwReadDoc(buffer, container) {
         var sub = { doc: doc, prose: prose, top: false, notes: [], fnCount: 0, enCount: 0, depth: 1 };
         docDrawStory(sub, note.from, note.to, holder);
         var firstPara = holder.querySelector("p, h1, h2, h3, h4, h5, h6");
-        if (firstPara) {
+        // A note marked by hand has its mark in its own text
+        if (firstPara && note.mark != null) {
           var mark = document.createElement("sup");
           mark.textContent = note.mark;
           firstPara.insertBefore(document.createTextNode(" "), firstPara.firstChild);

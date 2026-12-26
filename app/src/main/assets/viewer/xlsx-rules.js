@@ -401,7 +401,10 @@ function vwRuleTest(rule, sheet) {
 }
 
 function vwRuleTestOf(rule, sheet) {
-  var origin = rule.ranges[0].s;
+  // The top left of all its ranges together, whichever of them the file names first
+  var origin = rule.ranges.reduce(function (at, range) {
+    return { r: Math.min(at.r, range.s.r), c: Math.min(at.c, range.s.c) };
+  }, rule.ranges[0].s);
   function numbers() {
     var out = [];
     vwEachCell(rule.ranges, sheet, function (r, c) {

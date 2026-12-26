@@ -434,6 +434,14 @@ def test_a_rule_given_as_a_formula_is_worked_out_for_each_cell(viewer, page):
     assert look("A2")["fill"] == NONE
 
 
+@pytest.mark.parametrize("ref", ["A2:A3 A5:A6", "A5:A6 A2:A3"])
+def test_a_formula_rule_counts_from_the_top_left_of_all_its_ranges(viewer, page, made, ref):
+    """Counted from the range named first, the second of these lit the row three below"""
+    rows = "".join(f'<row r="{n}"><c r="A{n}"><v>{n}</v></c>' + ('<c r="B3" t="str"><v>Done</v></c>' if n == 3 else "") + "</row>"
+                   for n in range(1, 10))
+    assert lit(viewer, page, made, rows, ref, 'type="expression"><formula>$B2="Done"</formula>', 9) == [3]
+
+
 def test_a_colour_scale_runs_from_its_lowest_colour_to_its_highest(viewer, page):
     look = rules(viewer, page)
     low, high = rgb(look("C1")["fill"]), rgb(look("C6")["fill"])

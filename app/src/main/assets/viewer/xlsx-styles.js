@@ -1037,7 +1037,7 @@ function vwXlsxRules(xml, dxfs, theme, palette) {
       } else if (bar) {
         r.cfvos = vwXmlAll(bar[1], "cfvo").map(vwCfvo);
         var colour = vwXmlFirst(bar[1], "color");
-        r.colours = [colour ? vwXlColour(colour[0], theme, palette) : "638EC6"];
+        r.colours = [(colour && vwXlColour(colour[0], theme, palette)) || "638EC6"];
         r.lengths = [10, 90];
         var id = vwXmlFirst(body, "id");
         var newer = id && (bars = bars || vwXlsxBars(xml))[id[1].replace(/\s+/g, "").toUpperCase()];

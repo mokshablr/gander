@@ -457,7 +457,8 @@ function vwRuleTestOf(rule, sheet) {
     if (!values.length || !rule.cfvos || rule.cfvos.length < 2 || !rule.colours || !rule.colours.length) return null;
     var stops = rule.cfvos.map(function (cfvo) { return vwThreshold(cfvo, values, sheet, origin); });
     if (type === "colorScale") {
-      if (rule.colours.length !== stops.length) return null;
+      // Nor one with a colour the file does not make out, automatic or past the end of its theme
+      if (rule.colours.length !== stops.length || rule.colours.indexOf(null) >= 0) return null;
       return function (r, c) {
         var v = vwRuleValue(sheet.cell(r, c), sheet);
         return typeof v === "number" ? { fill: vwScaleColour(v, stops, rule.colours) } : false;

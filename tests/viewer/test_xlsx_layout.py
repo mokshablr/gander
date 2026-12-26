@@ -458,6 +458,20 @@ def test_a_data_bar_is_as_long_as_its_number(viewer, page):
     assert all("linear-gradient" in b[1] for b in bars)
 
 
+@pytest.mark.parametrize("colour", ['auto="1"', 'theme="99"', 'indexed="200"'])
+def test_a_bar_or_a_scale_in_a_colour_that_cannot_be_made_out_costs_the_sheet_nothing_else(viewer, page, made, colour):
+    """The bar kept the workbook from opening, and the scale took every other rule off its sheet"""
+    ends = '<cfvo type="min"/><cfvo type="max"/>'
+    rows = "".join(f'<row r="{n}"><c r="A{n}"><v>{n}</v></c><c r="B{n}"><v>{n}</v></c></row>' for n in (1, 2, 3))
+    rules = (f'<conditionalFormatting sqref="A1:A3"><cfRule type="dataBar" priority="1"><dataBar>{ends}<color {colour}/></dataBar>'
+             f'</cfRule></conditionalFormatting><conditionalFormatting sqref="B1:B3"><cfRule type="colorScale" priority="2"><colorScale>{ends}'
+             f'<color {colour}/><color rgb="FF00FF00"/></colorScale></cfRule><cfRule type="cellIs" operator="greaterThan" dxfId="0" priority="3">'
+             '<formula>2</formula></cfRule></conditionalFormatting>')
+    opened(viewer, page, small(made, rows, after_data=rules, dxfs=RED))
+    assert "rgb(99, 142, 198)" in page.evaluate("() => getComputedStyle(vwCellAt('A3')).backgroundImage")
+    assert [page.evaluate(LOOK, f"B{n}")["fill"] for n in (1, 2, 3)] == [NONE, NONE, "rgb(255, 0, 0)"]
+
+
 def test_the_top_value_and_text_containing_a_word_take_their_rules(viewer, page):
     look = rules(viewer, page)
     assert look("B3")["weight"] == "700" and look("B6")["weight"] == "400"

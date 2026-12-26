@@ -27,6 +27,9 @@ import java.util.concurrent.Executors
  * their own, generated off the main thread. Kinds without a cheap visual preview simply keep their badge.
  * A PDF's is drawn in an isolated process: see PdfThumbs.
  *
+ * One is kept with the date its file was changed, which the copy on disk has as its own date, and
+ * is made again in its place once the folder's listing gives the file another.
+ *
  * A file inside a zip gets the memory cache and never the disk. Nothing in a zip is written
  * to the phone, which is what Gander says about opening one, and a thumbnail on disk is a
  * copy of a photo, only smaller.
@@ -35,7 +38,10 @@ object Thumbs {
 
     private const val SIZE = 192
 
-    private val mem = LruCache<String, Bitmap>(48)
+    /** A thumbnail, and when its file was changed, or 0 where that wasn't known. */
+    private class Made(val picture: Bitmap, val modified: Long)
+
+    private val mem = LruCache<String, Made>(48)
     private val executor = Executors.newFixedThreadPool(2)
     private val main = Handler(Looper.getMainLooper())
 
@@ -68,12 +74,16 @@ object Thumbs {
         else -> false
     }
 
-    /** Shows the thumbnail of a file of [kind] in [into] and hides [badge] once ready. */
-    fun load(context: Context, uri: Uri, kind: FileKind, into: ImageView, badge: View) {
+    /**
+     * Shows the thumbnail of a file of [kind] in [into] and hides [badge] once ready. [modified] is
+     * when the file was changed, as its folder's listing gave it, or 0 where nobody has said, and
+     * then any thumbnail kept for it will do: asking its provider would take a query for each row.
+     */
+    fun load(context: Context, uri: Uri, kind: FileKind, modified: Long, into: ImageView, badge: View) {
         val key = md5(uri.toString())
         into.tag = key
-        mem.get(key)?.let {
-            into.setImageBitmap(it)
+        mem.get(key)?.takeIf { modified == 0L || it.modified == modified }?.let {
+            into.setImageBitmap(it.picture)
             into.visibility = View.VISIBLE
             badge.visibility = View.GONE
             return
@@ -83,12 +93,13 @@ object Thumbs {
         val pdf = if (kind == FileKind.PDF) pdfs ?: PdfThumbs(appCtx, SIZE).also { pdfs = it } else null
         executor.execute {
             val file = diskFile(appCtx, uri, key)
-            val cached = if (onDisk) fromDisk(file) else null
-            if (cached != null) return@execute show(key, cached, into, badge)
+            val cached = if (onDisk) fromDisk(file, modified) else null
+            if (cached != null) return@execute show(key, Made(cached, modified), into, badge)
             val make = Runnable {
-                val bmp = generate(appCtx, uri, kind, key, pdf) ?: return@Runnable
-                if (onDisk) toDisk(file, bmp)
-                show(key, bmp, into, badge)
+                // The date in the key gives a PDF the renderer refused another go once it has changed
+                val bmp = generate(appCtx, uri, kind, "$key $modified", pdf) ?: return@Runnable
+                if (onDisk) toDisk(file, bmp, modified)
+                show(key, Made(bmp, modified), into, badge)
             }
             // A PDF takes its turn for the renderer, which holds one document at a time. One
             // already on disk didn't need it, so it never waits behind the others.
@@ -96,11 +107,11 @@ object Thumbs {
         }
     }
 
-    private fun show(key: String, bmp: Bitmap, into: ImageView, badge: View) {
-        mem.put(key, bmp)
+    private fun show(key: String, made: Made, into: ImageView, badge: View) {
+        mem.put(key, made)
         main.post {
             if (into.tag == key) {
-                into.setImageBitmap(bmp)
+                into.setImageBitmap(made.picture)
                 into.visibility = View.VISIBLE
                 badge.visibility = View.GONE
             }
@@ -205,15 +216,17 @@ object Thumbs {
     /** The folder grant [uri] was reached through, as a key, or null for a file opened on its own. */
     private fun folderKey(uri: Uri): String? = Recents.folderOf(uri)?.let(::md5)
 
-    private fun fromDisk(file: File): Bitmap? {
-        if (!file.exists()) return null
+    private fun fromDisk(file: File, modified: Long): Bitmap? {
+        // To the second, which is as fine as older Androids read a file's date
+        if (!file.exists() || (modified != 0L && file.lastModified() / 1000 != modified / 1000)) return null
         return runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
     }
 
-    private fun toDisk(file: File, bmp: Bitmap) {
+    private fun toDisk(file: File, bmp: Bitmap, modified: Long) {
         runCatching {
             file.parentFile?.mkdirs()
             file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
+            if (modified != 0L) file.setLastModified(modified)
         }
     }
 

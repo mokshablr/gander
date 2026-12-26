@@ -907,7 +907,7 @@ class MainActivity : AppCompatActivity() {
             rows += Row.Item(
                 badge, color, f.name, subtitle,
                 onClick = { openInViewer(fileUri, crumb.docId) },
-                thumb = if (Thumbs.supported(kind, ext, f.mime)) Row.Thumb(fileUri, kind) else null,
+                thumb = if (Thumbs.supported(kind, ext, f.mime)) Row.Thumb(fileUri, kind, f.modified) else null,
                 // A photo, video or audio file Android can move to its bin, which is what picking is for
                 pickKey = fileUri.toString().takeIf { binnedAs(f.name, f.mime) != null && mayTrash(fileUri) }
             )

@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.Looper
 import android.provider.DocumentsContract
@@ -195,13 +197,14 @@ class ThumbsTest {
     }
 
     /** Loads [uri]'s thumbnail the way a row does, and waits for it to be drawn. */
-    private fun loadAndWait(uri: Uri, kind: FileKind = FileKind.IMAGE) {
+    private fun loadAndWait(uri: Uri, kind: FileKind = FileKind.IMAGE, modified: Long = 0): ImageView {
         // Hidden, as a row's is until its picture arrives: a new ImageView starts out visible,
         // and waiting for that would wait for nothing
         val into = ImageView(context).apply { visibility = View.GONE }
         val badge = View(context)
-        Thumbs.load(context, uri, kind, into, badge)
+        Thumbs.load(context, uri, kind, modified, into, badge)
         idleUntil("no thumbnail for $uri") { into.visibility == View.VISIBLE }
+        return into
     }
 
     /**
@@ -260,7 +263,7 @@ class ThumbsTest {
         renderer.onRender = { renderer.entered.countDown(); renderer.release.await() }
         val rows = listOf("one.pdf", "two.pdf").map { name ->
             ImageView(context).apply { visibility = View.GONE }.also {
-                Thumbs.load(context, FixtureProvider.uriNamed("six-pages.pdf", name), FileKind.PDF, it, View(context))
+                Thumbs.load(context, FixtureProvider.uriNamed("six-pages.pdf", name), FileKind.PDF, 0, it, View(context))
             }
         }
         idleUntil("the first PDF was never drawn") { renderer.entered.count == 0L }
@@ -279,7 +282,7 @@ class ThumbsTest {
         val renderer = thumbnailRenderer()
         renderer.onRender = { renderer.entered.countDown(); renderer.release.await() }
         val drawing = ImageView(context).apply { visibility = View.GONE }
-        Thumbs.load(context, FixtureProvider.uriNamed("six-pages.pdf", "drawing.pdf"), FileKind.PDF, drawing, View(context))
+        Thumbs.load(context, FixtureProvider.uriNamed("six-pages.pdf", "drawing.pdf"), FileKind.PDF, 0, drawing, View(context))
         idleUntil("the first PDF was never drawn") { renderer.entered.count == 0L }
 
         val kept = FixtureProvider.uriNamed("six-pages.pdf", "kept.pdf")
@@ -290,6 +293,43 @@ class ThumbsTest {
         loadAndWait(kept, FileKind.PDF)
         assertThat(drawing.visibility).isEqualTo(View.GONE)
         renderer.release.countDown()
+    }
+
+    /** The width and height of the thumbnail [view] shows. */
+    private fun sizeOf(view: ImageView): Pair<Int, Int> =
+        (view.drawable as BitmapDrawable).bitmap.let { it.width to it.height }
+
+    /**
+     * A file changed under the same name gets a new thumbnail in the old one's place, whether the
+     * old one is in memory or on disk, and one that hasn't changed isn't read again.
+     */
+    @Test
+    fun aFileChangedInPlaceGetsANewThumbnail() {
+        val file = File.createTempFile("photo", ".png").apply { deleteOnExit() }
+        fun holds(width: Int) = file.outputStream().use {
+            Bitmap.createBitmap(width, 10, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        val uri = FixtureProvider.install().add("photo.png", file)
+        holds(20)
+        assertThat(sizeOf(loadAndWait(uri, modified = 1_000_000))).isEqualTo(20 to 10)
+
+        holds(30)
+        // The same date, so the one kept stands, in memory and then on disk
+        assertThat(sizeOf(loadAndWait(uri, modified = 1_000_000))).isEqualTo(20 to 10)
+        Thumbs.resetForTests()
+        assertThat(sizeOf(loadAndWait(uri, modified = 1_000_000))).isEqualTo(20 to 10)
+
+        // Changed since the one in memory, and then since the one on disk
+        assertThat(sizeOf(loadAndWait(uri, modified = 2_000_000))).isEqualTo(30 to 10)
+        holds(40)
+        Thumbs.resetForTests()
+        assertThat(sizeOf(loadAndWait(uri, modified = 3_000_000))).isEqualTo(40 to 10)
+
+        // A row in Recents doesn't know the date, and shows the one there is
+        Thumbs.resetForTests()
+        holds(50)
+        assertThat(sizeOf(loadAndWait(uri))).isEqualTo(40 to 10)
+        assertThat(cached()).containsExactly(cacheFileFor(uri.toString()).name)
     }
 
     /** A stand-in for PdfThumbService, bound in its place and nothing else's. */

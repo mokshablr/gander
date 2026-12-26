@@ -58,8 +58,11 @@ internal sealed interface Row {
         val pickKey: String? = null
     ) : Row
 
-    /** The file at [uri], which its row found to be a [kind], from its name or its type. */
-    data class Thumb(val uri: Uri, val kind: FileKind)
+    /**
+     * The file at [uri], which its row found to be a [kind], from its name or its type, and when it
+     * was changed where the row knows, or 0.
+     */
+    data class Thumb(val uri: Uri, val kind: FileKind, val modified: Long = 0)
 }
 
 internal class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -210,7 +213,7 @@ internal class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 thumb.visibility = View.GONE
                 thumb.setImageDrawable(null)
                 thumb.tag = null
-                row.thumb?.let { Thumbs.load(holder.itemView.context, it.uri, it.kind, thumb, badge) }
+                row.thumb?.let { Thumbs.load(holder.itemView.context, it.uri, it.kind, it.modified, thumb, badge) }
                 holder.itemView.findViewById<TextView>(R.id.title).text = row.title
                 val sub = holder.itemView.findViewById<TextView>(R.id.subtitle)
                 sub.text = row.subtitle

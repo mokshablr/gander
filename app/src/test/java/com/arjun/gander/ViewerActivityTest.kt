@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
@@ -61,7 +60,6 @@ import org.robolectric.shadows.ShadowActivity
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.shadows.ShadowToast
-import org.robolectric.shadows.ShadowWebView
 
 /**
  * The viewer, driven by the intents that really reach it.
@@ -269,10 +267,7 @@ class ViewerActivityTest {
      */
     @Test
     fun aWordDocumentGetsTheChannelOnAWebViewTooOldToSearchIt() {
-        ShadowWebView.setCurrentWebViewPackage(PackageInfo().apply {
-            packageName = "com.google.android.webview"
-            versionName = "104.0.5112.97"
-        })
+        setWebView("104.0.5112.97")
         fun loaded(fixture: String) = open(fixture).also {
             val web = it.webView()!!
             web.webViewClient.onPageFinished(web, it.loadedUrl())
@@ -294,10 +289,7 @@ class ViewerActivityTest {
     /** So does an .odt's, for its night mode, which the prose page shares with Word's. */
     @Test
     fun aProseDocumentGetsTheChannelOnAWebViewTooOldToSearchIt() {
-        ShadowWebView.setCurrentWebViewPackage(PackageInfo().apply {
-            packageName = "com.google.android.webview"
-            versionName = "104.0.5112.97"
-        })
+        setWebView("104.0.5112.97")
         val prose = open("letter.odt")
         val web = prose.webView()!!
         web.webViewClient.onPageFinished(web, prose.loadedUrl())
@@ -336,16 +328,10 @@ class ViewerActivityTest {
     // ---------------------------------------------------------------
 
     /** The WebView a Huawei phone without Google's services is held to. Its version won't read. */
-    private fun lockedWebView() = ShadowWebView.setCurrentWebViewPackage(PackageInfo().apply {
-        packageName = "com.huawei.webview"
-        versionName = "14.0.0.331"
-    })
+    private fun lockedWebView() = setWebView("14.0.0.331", "com.huawei.webview")
 
     /** An Android System WebView below pdf.js's floor, which Play could update past it. */
-    private fun oldWebView() = ShadowWebView.setCurrentWebViewPackage(PackageInfo().apply {
-        packageName = "com.google.android.webview"
-        versionName = "114.0.5735.196"
-    })
+    private fun oldWebView() = setWebView("114.0.5735.196")
 
     /** [body], with the renderer's check of a descriptor answering [whole], which Robolectric can't. */
     private fun <T> handingOver(whole: Boolean, body: () -> T): T {
@@ -496,10 +482,7 @@ class ViewerActivityTest {
             listOf(R.id.action_search, R.id.action_night_mode, R.id.action_print).filter { pdf.toolbarItem(it).isVisible }
         ).isEmpty()
 
-        ShadowWebView.setCurrentWebViewPackage(PackageInfo().apply {
-            packageName = "com.google.android.webview"
-            versionName = "90.0.4430.210"
-        })
+        setWebView("90.0.4430.210")
         val markdown = open("notes.md")
         assertThat(markdown.loadedUrl()).contains("&needs=93")
         assertThat(markdown.toolbarItem(R.id.action_text_size).isVisible).isFalse()

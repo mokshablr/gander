@@ -1,5 +1,6 @@
 package com.arjun.gander
 
+import android.content.pm.PackageInfo
 import android.util.AndroidRuntimeException
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
@@ -25,3 +26,10 @@ internal fun rendererReclaimed(): RenderProcessGoneDetail = object : RenderProce
     override fun didCrash() = false
     override fun rendererPriorityAtExit() = 0
 }
+
+/** Has the phone's WebView be [version] of [provider], Android System WebView unless another is named. */
+internal fun setWebView(version: String, provider: String = "com.google.android.webview") =
+    ShadowWebView.setCurrentWebViewPackage(PackageInfo().apply {
+        packageName = provider
+        versionName = version
+    })

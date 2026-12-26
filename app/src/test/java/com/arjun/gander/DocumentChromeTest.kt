@@ -1,7 +1,6 @@
 package com.arjun.gander
 
 import android.content.Context
-import android.content.pm.PackageInfo
 import android.net.Uri
 import android.os.Looper
 import android.os.SystemClock
@@ -30,7 +29,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
-import org.robolectric.shadows.ShadowWebView
 
 /**
  * The title bar over a document, which goes up out of sight as the reader scrolls down it,
@@ -158,10 +156,7 @@ class DocumentChromeTest {
      */
     @Test
     fun onAnEngineThatCantSearchItsPageOnlyPagedAndTurnedDocumentsFloatTheirBar() {
-        ShadowWebView.setCurrentWebViewPackage(PackageInfo().apply {
-            packageName = "com.google.android.webview"
-            versionName = "100.0.4896.127"
-        })
+        setWebView("100.0.4896.127")
         listOf("deck.pptx", "notes.md", "plain.txt").forEach {
             assertWithMessage(it).that(open(it).get().floats).isFalse()
         }
@@ -181,10 +176,7 @@ class DocumentChromeTest {
     /** The card saying the WebView is too old to draw a PDF has nothing to scroll and no room left. */
     @Test
     fun aDocumentOnAWebViewTooOldToDrawItKeepsItsBarAbove() {
-        ShadowWebView.setCurrentWebViewPackage(PackageInfo().apply {
-            packageName = "com.google.android.webview"
-            versionName = "100.0.4896.127"
-        })
+        setWebView("100.0.4896.127")
         val viewer = pdf()
         assertThat(viewer.floats).isFalse()
         assertThat(Uri.parse(shadowOf(viewer.web).lastLoadedUrl).getQueryParameter("top")).isNull()

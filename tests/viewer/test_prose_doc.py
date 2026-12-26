@@ -694,3 +694,29 @@ def test_a_footnote_marked_by_hand_keeps_its_words_and_takes_no_number(viewer, p
     assert page.text_content(".vw-body > p") == "Prices rose*, and1 wages did not."
     notes = page.eval_on_selector_all(".vw-notes > div", "ns => ns.map(n => n.textContent)")
     assert [" ".join(n.split()) for n in notes] == ["* Provisional figures.", "1 Before tax."]
+
+
+# ---------------------------------------------------------------------------
+# Right to left
+# ---------------------------------------------------------------------------
+
+RTL = sprm(0x2441)              # sprmPFBiDi
+
+
+@pytest.mark.parametrize("pap, align, margins", [
+    (sprm(0x2461, b"\x00"), "right", ["0px", "0px"]),
+    (sprm(0x2461, b"\x02"), "left", ["0px", "0px"]),
+    (sprm(0x2403, b"\x00"), "left", ["0px", "0px"]),
+    (sprm(0x845E, i16(1440)) + sprm(0x845D, i16(720)), "start", ["48px", "96px"]),
+    (sprm(0x840F, i16(1440)) + sprm(0x840E, i16(720)), "start", ["96px", "48px"]),
+], ids=["start", "end", "left-of-the-page", "from-the-start", "from-the-left-of-the-page"])
+@pytest.mark.parametrize("last", [False, True], ids=["said-first", "said-last"])
+def test_a_right_to_left_paragraph_is_aligned_and_indented_from_its_own_start(viewer, page, made, pap, align, margins, last):
+    """MS-DOC calls sprmPJc and sprmPDxaLeft logical, and sprmPJc80 and sprmPDxaLeft80, Word 97's own, physical."""
+    doc = Word97()
+    doc.add("\u05e9\u05dc\u05d5\u05dd\r", pap=pap + RTL if last else RTL + pap)
+    viewer("prose.html", made("rtl.doc", doc.build()))
+    wait_for_text(page, "\u05e9\u05dc\u05d5\u05dd")
+    drawn = page.evaluate("() => { const s = getComputedStyle(document.querySelector('.vw-body p'));"
+                          " return [s.direction, s.textAlign, [s.marginLeft, s.marginRight]]; }")
+    assert drawn == ["rtl", align, margins]

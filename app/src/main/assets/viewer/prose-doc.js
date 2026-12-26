@@ -372,17 +372,27 @@ function docApplyChp(chp, base, code, at, len, b) {
 /*
  * Applies a paragraph sprm to pap. Table sprms arrive here too, since a row's
  * properties are the sprms of the paragraph that ends it, and go into pap.tap.
+ *
+ * Word 97's codes for an alignment or an indent name a side of the page, and those later
+ * versions write beside them name the side the paragraph starts from or ends at, which is
+ * the other one in a right-to-left paragraph. Whether it is one may only be known later,
+ * so both readings are kept, the right-to-left one under the rtl names.
  */
 function docApplyPap(pap, code, at, len, b) {
   switch (code) {
     case 0x4600: pap.istd = docU16(b, at); break;
-    case 0x2403: pap.align = ["left", "center", "right", "justify"][b[at]] || null; break;
-    case 0x2461: pap.align = ["left", "center", "right", "justify", "justify", "justify"][b[at]] || null; break;
+    case 0x2403: pap.align = pap.rtlAlign = ["left", "center", "right", "justify"][b[at]] || null; break;
+    case 0x2461:
+      pap.align = ["left", "center", "right", "justify", "justify", "justify"][b[at]] || null;
+      pap.rtlAlign = ["right", "center", "left"][b[at]] || pap.align;
+      break;
     case 0x2407: pap.pageBreakBefore = !!b[at]; break;
     case 0x260A: pap.ilvl = b[at]; break;
     case 0x460B: pap.ilfo = docU16(b, at); break;
-    case 0x840E: case 0x845D: pap.right = docI16(b, at) / 20; break;
-    case 0x840F: case 0x845E: pap.left = docI16(b, at) / 20; break;
+    case 0x840E: pap.right = pap.rtlRight = docI16(b, at) / 20; break;
+    case 0x845D: pap.right = pap.rtlLeft = docI16(b, at) / 20; break;
+    case 0x840F: pap.left = pap.rtlLeft = docI16(b, at) / 20; break;
+    case 0x845E: pap.left = pap.rtlRight = docI16(b, at) / 20; break;
     case 0x8411: case 0x8460: pap.first = docI16(b, at) / 20; break;
     case 0x6412:
       var dya = docI16(b, at);
@@ -1455,9 +1465,12 @@ function docChpBag(doc, chp) {
 
 function docPapBag(pap, para) {
   var bag = {};
-  if (pap.align) bag.align = pap.align;
-  if (pap.left) bag.left = pap.left;
-  if (pap.right) bag.right = pap.right;
+  var align = pap.rtl ? pap.rtlAlign : pap.align;
+  var left = pap.rtl ? pap.rtlLeft : pap.left;
+  var right = pap.rtl ? pap.rtlRight : pap.right;
+  if (align) bag.align = align;
+  if (left) bag.left = left;
+  if (right) bag.right = right;
   if (pap.first) bag.first = pap.first;
   if (pap.before) bag.before = pap.before;
   if (pap.after) bag.after = pap.after;

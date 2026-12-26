@@ -743,6 +743,8 @@ function vwDxfMtextLines(raw) {
     } else if (code === "S") {
       var end = raw.indexOf(";", i + 1);
       if (end < 0) end = raw.length;
+      // A whole number runs into its fraction once both are on one line: 2 and 1/2 is not 21/2
+      if (/\d$/.test(out)) out += " ";
       out += raw.substring(i + 1, end).replace(/[\^#]/, "/").replace(/^\s+|\s+$/g, "");
       i = end;
     } else if (/[ACcFfHQTWp]/.test(code)) {

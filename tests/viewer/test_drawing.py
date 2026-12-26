@@ -316,6 +316,18 @@ def test_mtext_formatting_is_dropped_and_its_lines_kept(viewer, page, fixture_pa
     assert s["texts"][0]["lines"] == ["Bold", "next 1/2 \u230010\u00a0mm"]
 
 
+def mtext(words):
+    return dxf([(0, "MTEXT"), (8, "0"), (10, 0), (20, 0), (40, 2.5), (1, words)])
+
+
+def test_a_stacked_fraction_stands_apart_from_the_whole_number_before_it(viewer, page, fixture_path):
+    """AutoCAD writes two and a half inches this way, which must not read as twenty-one halves"""
+    reader(viewer, page, fixture_path)
+    for words in ("2\\S1/2;\"", "2{\\H0.7x;\\S1#2;}\""):
+        assert sketch(page, mtext(words))["texts"][0]["lines"] == ['2 1/2"']
+    assert sketch(page, mtext("\\S1/2;\""))["texts"][0]["lines"] == ['1/2"']
+
+
 def test_text_aligned_to_its_middle_is_placed_by_its_second_point(viewer, page, fixture_path):
     reader(viewer, page, fixture_path)
     s = sketch(page, dxf([(0, "TEXT"), (10, 0), (20, 0), (11, 50), (21, 20), (40, 2), (72, 1), (73, 2),

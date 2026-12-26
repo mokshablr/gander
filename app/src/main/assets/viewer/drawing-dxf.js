@@ -1235,7 +1235,9 @@ function vwDxfDraw(d, sk, ctx, ent) {
   // In a block, what is on layer 0 takes the layer of the insert it is drawn through
   if (layer === "0" && ctx.layer) layer = ctx.layer;
   var l = d.layers[layer];
-  if (l && (l.off || l.frozen)) return;
+  // An insert on a layer that is off still shows what its block has on other layers, as ezdxf
+  // draws it; only a frozen layer hides the block whole
+  if (l && (l.frozen || (l.off && ent.type !== "INSERT"))) return;
   var type = ent.type;
   var colour = vwDxfColour(d, ent, layer, ctx);
   var look = { colour: colour, dashes: null };
@@ -1791,7 +1793,8 @@ function vwDxfRead(text, most) {
     if (vwDxfInt(e, 67, 0) === 1) paper.push(e);
     else vwDxfDraw(d, sk, ctx, e);
   }
-  if (!sk.count && paper.length) {
+  // Told by the extents and not by the count, which has inserts that showed nothing
+  if (!(sk.max[0] >= sk.min[0]) && !sk.rays.length && paper.length) {
     for (var p = 0; p < paper.length; p++) vwDxfDraw(d, sk, ctx, paper[p]);
   }
   vwDxfRays(sk);

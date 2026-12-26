@@ -300,6 +300,30 @@ def test_byblock_takes_the_colour_of_its_insert(viewer, page, fixture_path):
     assert s["strokes"][0]["colour"] == 0xFF0000
 
 
+def test_a_block_inserted_on_a_layer_that_is_off_keeps_what_is_on_others(viewer, page, fixture_path):
+    """Only a frozen layer hides a whole block; one that is off hides what is on it"""
+    reader(viewer, page, fixture_path)
+
+    def drawn(flags, colour, *more):
+        tables = [(0, "TABLE"), (2, "LAYER"), (0, "LAYER"), (2, "PARTS"), (70, flags), (62, colour), (0, "ENDTAB")]
+        blocks = [(0, "BLOCK"), (2, "B"), (70, 0), (10, 0), (20, 0)]
+        for layer, y in (("SHOWN", 0), ("0", 5), ("PARTS", 9)):
+            blocks += [(0, "LINE"), (8, layer), (10, 0), (20, y), (11, 10), (21, y)]
+        blocks += [(0, "ENDBLK"), (0, "BLOCK"), (2, "E"), (70, 0), (10, 0), (20, 0),
+                   (0, "LINE"), (8, "0"), (10, 0), (20, 0), (11, 1), (21, 0), (0, "ENDBLK")]
+        s = sketch(page, dxf(*(more or [insert("B")]), tables=tables, blocks=blocks))
+        return [xy for g in s["strokes"] for xy in g["xy"][1::4]]
+
+    def insert(name):
+        return [(0, "INSERT"), (8, "PARTS"), (2, name), (10, 0), (20, 0)]
+
+    assert drawn(0, 7) == [0, 5, 9]
+    assert drawn(0, -7) == [0]
+    assert drawn(1, 7) == []
+    # An insert that shows nothing leaves model space empty, so the paper layout is still drawn
+    assert drawn(0, -7, insert("E"), [(0, "LINE"), (8, "0"), (67, 1), (10, 0), (20, 3), (11, 1), (21, 3)]) == [3]
+
+
 def test_a_block_that_inserts_itself_is_drawn_once(viewer, page, fixture_path):
     reader(viewer, page, fixture_path)
     blocks = [(0, "BLOCK"), (2, "LOOP"), (70, 0), (10, 0), (20, 0),

@@ -473,7 +473,10 @@ function docApplyTap(pap, code, at, len, b) {
       for (i = 0; i * 10 + 9 < len && from + i < tap.cells.length; i++) tap.cells[from + i].background = docShd(b, at + i * 10);
       break;
     case 0xD62D: case 0xD62E:
-      if (len >= 4) for (i = b[at]; i < b[at + 1] && i < tap.cells.length; i++) tap.cells[i].background = docShd80(b, at + 2);
+      // itcFirst, itcLim, then the shading for them, or with the second code for every other one
+      if (len >= 12) for (i = b[at]; i < b[at + 1] && i < tap.cells.length; i += code === 0xD62E ? 2 : 1) {
+        tap.cells[i].background = docShd(b, at + 2);
+      }
       break;
     case 0xD62B:
       if (len >= 2 && b[at] < tap.cells.length) {

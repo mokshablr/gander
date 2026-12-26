@@ -720,3 +720,30 @@ def test_a_right_to_left_paragraph_is_aligned_and_indented_from_its_own_start(vi
     drawn = page.evaluate("() => { const s = getComputedStyle(document.querySelector('.vw-body p'));"
                           " return [s.direction, s.textAlign, [s.marginLeft, s.marginRight]]; }")
     assert drawn == ["rtl", align, margins]
+
+
+# ---------------------------------------------------------------------------
+# Tables
+# ---------------------------------------------------------------------------
+
+def table_row(doc, words, edges, *extra):
+    """A row of one cell for each of words, between edges in twips, black lines round each."""
+    tc = u16(0) + u16(0) + bytes([8, 1, 1, 0]) * 4
+    definition = bytes([len(words)]) + b"".join(i16(x) for x in edges) + tc * len(words)
+    for word in words:
+        doc.add(word + "\x07", pap=IN_TABLE)
+    doc.add("\x07", pap=IN_TABLE + ROW_END + sprm(0xD608, u16(len(definition) + 1) + definition) + b"".join(extra))
+
+
+@pytest.mark.parametrize("code, shaded", [(0xD62D, [True, True, True, False]), (0xD62E, [True, False, True, False])],
+                         ids=["sprmTSetShd", "sprmTSetShdOdd"])
+def test_shading_set_on_a_run_of_cells_is_drawn(viewer, page, made, code, shaded):
+    """Its shading is the ten-byte one, two colours and a pattern, and the first two bytes were read as the old one."""
+    doc = Word97()
+    red = bytes([0, 0, 0, 0xFF]) + bytes([0xFF, 0, 0, 0]) + u16(0)
+    table_row(doc, ["A", "B", "C", "D"], [0, 1440, 2880, 4320, 5760], sprm(code, bytes([12, 0, 3]) + red))
+    doc.add("Under the table.\r")
+    viewer("prose.html", made("shade.doc", doc.build()))
+    wait_for_text(page, "Under the table.")
+    fills = page.eval_on_selector_all(".vw-paper td", "ts => ts.map(t => getComputedStyle(t).backgroundColor)")
+    assert [fill == "rgb(255, 0, 0)" for fill in fills] == shaded, fills

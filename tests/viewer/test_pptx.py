@@ -10,7 +10,7 @@ import pytest
 from PIL import Image
 from playwright.sync_api import Error as PlaywrightError
 
-from helpers import status_text, wait_until_done
+from helpers import rewritten, status_text, wait_until_done
 
 
 def test_the_slide_titles_are_there(viewer, page):
@@ -408,21 +408,16 @@ def test_a_bullet_in_a_part_domparser_cannot_read_is_still_one_a_phone_draws(vie
     or 3 bullet up in a table of its own, and without one it threw and the shape was left out.
     pptx.js gives it that table, made of characters a phone has.
     """
+    def unread(xml):
+        return xml.replace("<p:sld ", '<p:sld vw:unread="1" ', 1)
+
     with zipfile.ZipFile(fixture_path("symbol-bullets.pptx")) as z:
-        parts = {name: z.read(name) for name in z.namelist()}
-    slide = parts["ppt/slides/slide1.xml"].decode()
-    unread = slide.replace("<p:sld ", '<p:sld vw:unread="1" ', 1)
-    assert unread != slide
+        slide = z.read("ppt/slides/slide1.xml").decode()
     assert page.evaluate(
         "x => new DOMParser().parseFromString(x, 'application/xml').getElementsByTagName('parsererror').length",
-        unread,
+        unread(slide),
     )
-    parts["ppt/slides/slide1.xml"] = unread.encode()
-    out = io.BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for name, data in parts.items():
-            z.writestr(name, data)
-    viewer("pptx.html", made("unread.pptx", out.getvalue()))
+    viewer("pptx.html", deck_changed(made, fixture_path, "unread.pptx", unread))
     wait_for_deck(page, 3)
     assert bullets(page, "Bullets")[:2] == [
         ["●", "A circle from Wingdings 2"],
@@ -436,17 +431,7 @@ def test_a_bullet_in_a_part_domparser_cannot_read_is_still_one_a_phone_draws(vie
 
 def deck_changed(made, fixture_path, name, change):
     """symbol-bullets.pptx with its first slide's XML put through [change]."""
-    with zipfile.ZipFile(fixture_path("symbol-bullets.pptx")) as z:
-        parts = {part: z.read(part) for part in z.namelist()}
-    slide = parts["ppt/slides/slide1.xml"].decode()
-    changed = change(slide)
-    assert changed != slide
-    parts["ppt/slides/slide1.xml"] = changed.encode()
-    out = io.BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for part, data in parts.items():
-            z.writestr(part, data)
-    return made(name, out.getvalue())
+    return made(name, rewritten(fixture_path("symbol-bullets.pptx"), {"ppt/slides/slide1.xml": change}))
 
 
 def first_lines(page, name):
@@ -848,20 +833,6 @@ def test_a_groups_members_are_placed_in_its_own_units_and_no_group_is_outlined(v
     outlined = page.evaluate("""() => [...document.querySelectorAll('#result .group')]
         .filter(g => parseFloat(getComputedStyle(g).borderTopWidth) > 0).length""")
     assert outlined == 0
-
-
-def rewritten(path, changes):
-    """The zip at path with some of its parts changed: {name: function of its text}."""
-    out = io.BytesIO()
-    with zipfile.ZipFile(path) as old, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as new:
-        for name in old.namelist():
-            data = old.read(name)
-            if name in changes:
-                changed = changes[name](data.decode())
-                assert changed != data.decode(), f"{name} is as it was"
-                data = changed.encode()
-            new.writestr(name, data)
-    return out.getvalue()
 
 
 def test_an_equation_and_an_object_in_a_moved_group_are_placed_with_the_rest_of_it(viewer, page, made, fixture_path):

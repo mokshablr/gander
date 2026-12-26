@@ -473,6 +473,22 @@ def offered(page):
     return page.evaluate("() => window.__vwOffered || []")
 
 
+def rewritten(path, changes, add=None):
+    """The zip at [path] with some of its parts changed, {name: function of its text}, and others added."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(path) as old, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as new:
+        for name in old.namelist():
+            data = old.read(name)
+            if name in changes:
+                changed = changes[name](data.decode())
+                assert changed != data.decode(), f"{name} is as it was"
+                data = changed.encode()
+            new.writestr(name, data)
+        for name, data in (add or {}).items():
+            new.writestr(name, data)
+    return out.getvalue()
+
+
 def small_xlsx(sheet_data, strings=(), dimension=None, after_data="", before_data="", styles="", book=""):
     """
     The bytes of a one-sheet workbook with nothing in it but what a test gives: the rows'

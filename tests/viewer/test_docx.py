@@ -1,11 +1,10 @@
 """docx.html: docx-preview, plus the private-use bullet fix."""
 
 import io
-import zipfile
 
 import pytest
 
-from helpers import status_text, status_visible, wait_until_done
+from helpers import rewritten, status_text, status_visible, wait_until_done
 
 
 def wait_for_document(page, timeout=25000):
@@ -37,14 +36,9 @@ def test_a_symbol_is_the_character_its_own_font_has(viewer, page, made, fixture_
     """The same code is a different character in Symbol and in Wingdings, here alpha, at most and a club."""
     symbols = "".join(f'<w:r><w:sym w:font="{font}" w:char="{code}"/></w:r>' for font, code in
                       [("Symbol", "F061"), ("Symbol", "F0A3"), ("Symbol", "F0A7"), ("Wingdings", "F0A7")])
-    out = io.BytesIO()
-    with zipfile.ZipFile(fixture_path("report.docx")) as src, zipfile.ZipFile(out, "w") as z:
-        for name in src.namelist():
-            data = src.read(name)
-            if name == "word/document.xml":
-                data = data.replace(b"<w:body>", f"<w:body><w:p><w:r><w:t>Signs</w:t></w:r>{symbols}</w:p>".encode(), 1)
-            z.writestr(name, data)
-    viewer("docx.html", made("symbols.docx", out.getvalue()))
+    doc = rewritten(fixture_path("report.docx"), {"word/document.xml": lambda xml: xml.replace(
+        "<w:body>", f"<w:body><w:p><w:r><w:t>Signs</w:t></w:r>{symbols}</w:p>", 1)})
+    viewer("docx.html", made("symbols.docx", doc))
     wait_for_document(page)
     page.wait_for_function("() => document.querySelector('#container').textContent.includes('Signsα≤♣▪')")
 
@@ -260,28 +254,10 @@ def test_windows_metafiles_and_an_old_equation_are_drawn(viewer, page):
     assert text.index("old equation editor") < text.index("After the formula")
 
 
-def word_with(path, parts, add=None):
-    """word-metafiles.docx with some of its parts changed and others added."""
-    import io
-    import zipfile
-    out = io.BytesIO()
-    with zipfile.ZipFile(path) as old, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as new:
-        for name in old.namelist():
-            data = old.read(name)
-            if name in parts:
-                changed = parts[name](data.decode())
-                assert changed != data.decode(), f"{name} is as it was"
-                data = changed.encode()
-            new.writestr(name, data)
-        for name, data in (add or {}).items():
-            new.writestr(name, data)
-    return out.getvalue()
-
-
 def test_a_formula_in_a_sentence_stays_in_its_line(viewer, page, made, fixture_path):
     """docx-preview draws a VML picture in a block, so a formula inside a sentence broke it in three."""
     start = '<w:p><w:r><w:object '
-    doc = word_with(fixture_path("word-metafiles.docx"), {
+    doc = rewritten(fixture_path("word-metafiles.docx"), {
         "word/document.xml": lambda xml: xml.replace(start, '<w:p><w:r><w:t>where </w:t></w:r><w:r><w:object ')
         .replace("width:216pt;height:144pt", "width:36pt;height:24pt")
         .replace("</w:object></w:r></w:p>", "</w:object></w:r><w:r><w:t> is the mean</w:t></w:r></w:p>")})
@@ -305,7 +281,7 @@ def test_a_picture_in_a_header_that_names_none_leaves_the_document(viewer, page,
               'style="width:36pt;height:24pt"><v:imagedata r:id="rId1"/></v:shape></w:pict></w:r></w:p></w:hdr>')
     rel = ('<Relationship Id="rIdHead" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" '
            'Target="header1.xml"/></Relationships>')
-    doc = word_with(fixture_path("word-metafiles.docx"), {
+    doc = rewritten(fixture_path("word-metafiles.docx"), {
         "word/document.xml": lambda xml: xml.replace('<w:pgSz ', f'<w:headerReference {ns} w:type="default" r:id="rIdHead"/><w:pgSz '),
         "word/_rels/document.xml.rels": lambda xml: xml.replace("</Relationships>", rel),
         "[Content_Types].xml": lambda xml: xml.replace("</Types>",
@@ -325,7 +301,7 @@ def test_a_damaged_object_leaves_the_document_and_its_formula(viewer, page, made
     Every file in the zip was inflated to put the formulas in, so one damaged embedding that
     nothing shows took the document with it. Its size here is not the one the zip gives.
     """
-    doc = bytearray(word_with(fixture_path("word-metafiles.docx"), {}, {"word/embeddings/unused.bin": b"x" * 5000}))
+    doc = bytearray(rewritten(fixture_path("word-metafiles.docx"), {}, {"word/embeddings/unused.bin": b"x" * 5000}))
     entry = doc.rindex(b"word/embeddings/unused.bin") - 46
     assert doc[entry:entry + 4] == b"PK\x01\x02"
     doc[entry + 24:entry + 28] = (4999).to_bytes(4, "little")

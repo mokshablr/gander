@@ -168,6 +168,14 @@ class FileKindTest {
         assertThat(FileKind.detect("", "text/plain")).isEqualTo(TEXT)
     }
 
+    /** As a README shared with no extension can be. A text file's own extension still wins. */
+    @Test
+    fun markdownByTypeAloneIsDrawnRatherThanShownAsText() {
+        assertThat(FileKind.detect("", "text/markdown")).isEqualTo(MD)
+        assertThat(FileKind.detect("", "text/x-markdown")).isEqualTo(MD)
+        assertThat(FileKind.detect("txt", "text/markdown")).isEqualTo(TEXT)
+    }
+
     /**
      * .ts is TypeScript far more often than it is a transport stream, so it
      * reads as text unless the provider positively says otherwise. That branch

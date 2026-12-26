@@ -119,6 +119,7 @@ enum class FileKind(val page: String) {
         private val sheetExt = setOf("xlsx", "xls", "xlsm", "xlsb", "xltx", "csv", "ods")
         private val slideExt = setOf("pptx", "ppsx", "pptm", "potx")
         private val mdExt = setOf("md", "markdown")
+        private val mdMimes = setOf("text/markdown", "text/x-markdown")
         private val htmlExt = setOf("html", "htm")
         private val modelExt = setOf("stl")
         private val drawingExt = setOf("dxf")
@@ -294,8 +295,9 @@ enum class FileKind(val page: String) {
             mime == MIME_EPUB -> EPUB
             mime == MIME_ZIP || mime == MIME_ZIP_WINDOWS -> ARCHIVE
             mime?.startsWith("image/") == true -> IMAGE_WEB
-            // Ahead of the text branch, which would otherwise take it
+            // Both ahead of the text branch, which would otherwise take them
             mime == "text/html" -> HTML
+            mime in mdMimes -> MD
             mime?.startsWith("text/") == true -> TEXT
             mime in textMimes -> TEXT
             else -> UNSUPPORTED

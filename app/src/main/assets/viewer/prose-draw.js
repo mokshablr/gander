@@ -437,6 +437,20 @@ function vwProseLabel(prose, para, text, bag, hang) {
   return label;
 }
 
+/*
+ * Where a hyperlink leads, from a field's code as Word 97 and Rich Text both write one, or null
+ * for any other field: { address }, which is empty for a link within the document. The address
+ * comes first, in quotes or bare, and a place in the page it leads to after an \l.
+ */
+function vwProseHyperlink(code) {
+  var m = /^\s*HYPERLINK\b\s*(?:"([^"]*)"|([^\s"\\]\S*))?/i.exec(code);
+  if (!m) return null;
+  var address = m[1] || m[2] || "";
+  var place = /\s\\l\s*"([^"]*)"/i.exec(code);
+  if (address && place && address.indexOf("#") < 0) address += "#" + place[1];
+  return { address: address };
+}
+
 /* ------------------------------------------------------------------------------------
  * Symbol fonts
  * ---------------------------------------------------------------------------------- */

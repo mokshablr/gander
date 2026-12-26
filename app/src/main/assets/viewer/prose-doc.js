@@ -1495,12 +1495,19 @@ function docPapBag(pap, para) {
  * Takes one of a field's three marks: 0x13 opens it, 0x14 ends its code and starts what it
  * shows, 0x15 closes it. fields holds those open, innermost last. A field can have no 0x14 and
  * show nothing, and one inside another's code is hidden with it whatever it shows itself.
+ * link is vwProseHyperlink's answer for the hyperlink a field's text is in, its own or that of a field
+ * around it, or null.
  */
 function docFieldMark(fields, ch) {
   var field = fields[fields.length - 1];
-  if (ch === 0x13) fields.push({ code: "", hidden: true, inCode: !!field && field.hidden });
-  else if (ch === 0x15) fields.pop();
-  else if (field) field.hidden = field.inCode;
+  if (ch === 0x13) {
+    fields.push({ code: "", hidden: true, inCode: !!field && field.hidden, link: field ? field.link : null });
+  } else if (ch === 0x15) {
+    fields.pop();
+  } else if (field) {
+    field.hidden = field.inCode;
+    field.link = vwProseHyperlink(field.code) || field.link;
+  }
 }
 
 /*
@@ -1525,10 +1532,22 @@ function docDrawParagraph(state, para, into) {
   }
   state.lastParagraph = { el: el, istd: pap.istd };
 
-  var link = null;
   var fields = state.fields || (state.fields = []);
+  var link = null;
+  var anchor = null;
 
-  function target() { return link || el; }
+  // Where text goes: a link's own element, made when the first of its text comes, or el
+  function target() {
+    var field = fields[fields.length - 1];
+    var to = field ? field.link : null;
+    if (to && to !== link) {
+      anchor = document.createElement("a");
+      vwLinkTo(anchor, to.address);
+      el.appendChild(anchor);
+    }
+    link = to;
+    return link ? anchor : el;
+  }
 
   for (var r = 0; r < para.runs.length; r++) {
     var run = para.runs[r];
@@ -1559,12 +1578,7 @@ function docDrawParagraph(state, para, into) {
       // Fields: code between 0x13 and 0x14 is hidden, the result after 0x14 is shown
       if (ch >= 0x13 && ch <= 0x15) {
         flush();
-        if (ch === 0x14 && !link && fields.length && /^\s*HYPERLINK\b/i.test(fields[fields.length - 1].code)) {
-          link = document.createElement("a");
-          el.appendChild(link);
-        }
         docFieldMark(fields, ch);
-        if (!fields.length) link = null;
         continue;
       }
       var field = fields[fields.length - 1];
@@ -1664,7 +1678,11 @@ function docDrawShape(state, cp, into) {
       if (anchor.width > 0) box.style.width = vwProsePt(anchor.width);
       if (state.depth < 4) {
         state.depth++;
+        // The text around the box may be inside a field, which the box's own text is not
+        var fields = state.fields;
+        state.fields = [];
         docDrawStory(state, base + txbx.cps[story], base + txbx.cps[story + 1], box);
+        state.fields = fields;
         state.depth--;
       }
       into.appendChild(box);

@@ -605,6 +605,28 @@ def test_a_link_to_a_website_mail_or_a_phone_leads_there_and_any_other_nowhere(v
     ]
 
 
+def test_a_rich_text_link_leads_where_an_opendocument_one_does(viewer, page, made):
+    """
+    A Rich Text link is a field: its address in one group, its words in the next. The words can be
+    in several formats and hold another field, and what follows the field is no part of the link.
+    """
+    def field(code, words):
+        return r"{\field{\*\fldinst{ " + code + r" }}{\fldrslt{\ul " + words + "}}}"
+    open_rtf(viewer, page, made, RTF_HEAD + r"\pard Before "
+             + field(r'HYPERLINK "https://example.invalid/caf\u233\'e9" \\l "times"', r"w{\b e}b" + field("PAGE", "7")) + " plain "
+             + field("HYPERLINK mailto:keeper@example.invalid", r"mail{\footnote\pard A note.\par}") + " plain "
+             + field(r'HYPERLINK "..\\\\a.rtf"', "file") + field('HYPERLINK "javascript:alert(1)"', "script")
+             + field("PAGE", "9") + r" after\par}")
+    links = page.eval_on_selector_all(".vw-paper a", "as => as.map(a => [a.textContent, a.getAttribute('href')])")
+    assert links == [
+        ["web7", "https://example.invalid/caf\u00e9#times"],
+        ["mail", "mailto:keeper@example.invalid"],
+        ["file", None],
+        ["script", None],
+    ]
+    assert page.text_content(".vw-body > p") == "Before web7 plain mail plain filescript9 after"
+
+
 # ---------------------------------------------------------------------------
 # Windows metafiles (#100): see vwProseMetafile in prose-draw.js
 # ---------------------------------------------------------------------------

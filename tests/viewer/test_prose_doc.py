@@ -768,6 +768,33 @@ def test_a_field_hides_its_own_code_and_nothing_around_it(viewer, page, made, te
     assert page.text_content(".vw-body > p") == shown + "."
 
 
+def test_a_link_leads_to_its_website_mail_or_phone_and_any_other_nowhere(viewer, page, made):
+    """
+    A tap on the first three is offered to the reader by the app (#91). A link can hold another
+    field, a contents entry its page number, and can run on into the next paragraph.
+    """
+    doc = Word97()
+    for code, words in [('"https://example.invalid/ferry" \\l "times"', "web"), ("mailto:keeper@example.invalid", "mail"),
+                        ('"tel:+15550100"', "phone"), ('"..\\\\a.doc"', "file"), ('"javascript:alert(1)"', "script")]:
+        doc.add(f"\x13HYPERLINK {code} \x14{words}\x15 plain\r")
+    doc.add('\x13 HYPERLINK \\l "_Toc1" \x14Contents\t\x13 PAGEREF _Toc1 \x147\x15 end\x15 plain\r')
+    doc.add('\x13HYPERLINK "http://example.invalid"\x14one\r')
+    doc.add("two\x15 plain\r")
+    viewer("prose.html", made("links.doc", doc.build()))
+    wait_for_text(page, "two plain")
+    links = page.eval_on_selector_all(".vw-paper a", "as => as.map(a => [a.textContent, a.getAttribute('href')])")
+    assert links == [
+        ["web", "https://example.invalid/ferry#times"],
+        ["mail", "mailto:keeper@example.invalid"],
+        ["phone", "tel:+15550100"],
+        ["file", None],
+        ["script", None],
+        ["Contents\t7 end", None],
+        ["one", "http://example.invalid"],
+        ["two", "http://example.invalid"],
+    ]
+
+
 def test_a_word_95_file_shows_what_its_fields_show_and_keeps_its_line_breaks(viewer, page, made):
     """
     Its text is in one byte a character, straight after a FIB laid out otherwise, and is all that is

@@ -162,7 +162,7 @@ function rtfCopy(bag) {
  * the middle of a paragraph of the body and must leave that paragraph as it found it.
  */
 function rtfFlow(container, top) {
-  return { container: container, top: top, para: null, run: null, runKey: null,
+  return { container: container, top: top, para: null, run: null, runKey: null, link: null, anchor: null,
     label: null, rows: [], cells: [], cell: null, nested: [] };
 }
 
@@ -232,7 +232,25 @@ function rtfOpenPara(state, flow) {
   flow.para = document.createElement("p");
   flow.run = null;
   flow.runKey = null;
+  flow.link = null;
   return flow.para;
+}
+
+/* Where text goes in the open paragraph: the link the group is in, made when its first text comes, or itself. */
+function rtfInto(state, flow) {
+  var para = rtfOpenPara(state, flow);
+  var to = state.group.link;
+  if (to !== flow.link) {
+    flow.run = null;
+    flow.runKey = null;
+    flow.link = to;
+    if (to) {
+      flow.anchor = document.createElement("a");
+      vwLinkTo(flow.anchor, to.address);
+      para.appendChild(flow.anchor);
+    }
+  }
+  return to ? flow.anchor : para;
 }
 
 /*
@@ -251,7 +269,7 @@ function rtfText(state, text) {
     return;
   }
 
-  var para = rtfOpenPara(state, flow);
+  var into = rtfInto(state, flow);
   var bag = rtfCharBag(state, g.cf);
   var name = vwProseClass(state.prose, bag);
   text = rtfSymbols(state, g.cf, text);
@@ -264,9 +282,9 @@ function rtfText(state, text) {
     var span = document.createElement("span");
     span.className = name;
     span.appendChild(node);
-    para.appendChild(span);
+    into.appendChild(span);
   } else {
-    para.appendChild(node);
+    into.appendChild(node);
   }
   flow.run = node;
   flow.runKey = name;
@@ -280,7 +298,7 @@ function rtfSymbols(state, cf, text) {
 
 function rtfInlineNode(state, node) {
   var flow = state.group.flow;
-  rtfOpenPara(state, flow).appendChild(node);
+  rtfInto(state, flow).appendChild(node);
   flow.run = null;
   flow.runKey = null;
 }
@@ -596,6 +614,11 @@ function rtfWord(state, word, param, has) {
     if (word === "s") state.styleNumber = param;
     return;
   }
+  if (g.dest === "fldinst" && word === "u") {
+    g.field.code += String.fromCharCode(param < 0 ? param + 65536 : param);
+    state.skip = g.uc;
+    return;
+  }
   if (g.dest === "shapevalue" || g.dest === "fldinst") return;
 
   var cf, pf;
@@ -816,9 +839,12 @@ function rtfEnter(state, dest, word) {
     state.font = { name: "" };
   } else if (dest === "colortbl") {
     state.rgb = [null, null, null];
+  } else if (dest === "fldinst") {
+    g.field = { code: "" };
   } else if (dest === "footnote") {
     g.flow = rtfFlow(document.createElement("div"), false);
     g.inNote = true;
+    g.link = null;
     g.pf = rtfNewPara();
   } else if (dest === "header" || dest === "headerr" || dest === "footer" || dest === "footerr") {
     g.flow = rtfFlow(document.createElement("div"), false);
@@ -841,6 +867,9 @@ function rtfLeave(state, g) {
     var outer = state.group;
     if (state.pict && outer.dest !== "skip" && state.pict.length) rtfPicture(state, state.pict);
     state.pict = null;
+  } else if (g.opened === "fldinst") {
+    // The group around this one is the field, and what the field shows comes next in it
+    state.group.link = vwProseHyperlink(g.field.code) || state.group.link;
   } else if (g.opened === "footnote") {
     rtfClosePara(state, g.flow, g.pf, false);
     rtfCloseTable(state, g.flow);
@@ -908,8 +937,9 @@ function rtfAwaitsTrail(state) {
 /* Text on its way to wherever the open group sends it. */
 function rtfTextOut(state, text) {
   var g = state.group;
-  if (g.dest === "skip" || g.dest === "shapevalue" || g.dest === "fldinst" ||
+  if (g.dest === "skip" || g.dest === "shapevalue" ||
       g.dest === "pict" || g.dest === "stylesheet-skip") return;
+  if (g.dest === "fldinst") { g.field.code += text; return; }
 
   if (g.dest === "fonttbl") {
     var f = state.font;
@@ -973,7 +1003,8 @@ function vwReadRtf(buffer, container) {
     sectionRunsOn: false, sectionBreak: false, pict: null, font: null, rgb: null, sheet: null
   };
   var body = rtfFlow(null, true);
-  state.group = { dest: "body", cf: rtfNewChar(state), pf: rtfNewPara(), uc: 1, flow: body, fresh: false };
+  state.group = { dest: "body", cf: rtfNewChar(state), pf: rtfNewPara(), uc: 1, flow: body,
+    link: null, field: null, fresh: false };
   var stack = [];
 
   state.sheet = function () {
@@ -1006,7 +1037,7 @@ function vwReadRtf(buffer, container) {
       g.unicodeTwin = false;
       state.group = {
         dest: twin ? "skip" : g.dest, cf: g.cf, pf: g.pf, uc: g.uc, flow: g.flow,
-        inNote: g.inNote, fresh: true, starred: false, opened: null
+        inNote: g.inNote, link: g.link, field: g.field, fresh: true, starred: false, opened: null
       };
     } else if (b === 0x7D) {                // }
       rtfFlushBytes(state);
@@ -1024,8 +1055,7 @@ function vwReadRtf(buffer, container) {
         g.fresh = false;
         // Every group whose text is kept takes the byte, a footnote's as much as the
         // body's, and so uses up the fallback a \u character before it leaves
-        if (!isNaN(hex) && g.dest !== "skip" && g.dest !== "shapevalue" &&
-            g.dest !== "fldinst" && g.dest !== "pict") {
+        if (!isNaN(hex) && g.dest !== "skip" && g.dest !== "shapevalue" && g.dest !== "pict") {
           rtfByte(state, hex);
         }
       } else if ((c >= 0x61 && c <= 0x7A) || (c >= 0x41 && c <= 0x5A)) {
@@ -1076,7 +1106,7 @@ function vwReadRtf(buffer, container) {
         if (state.pict.nibble < 0) state.pict.nibble = digit;
         else { rtfPictByte(state.pict, state.pict.nibble * 16 + digit); state.pict.nibble = -1; }
       }
-    } else if (g.dest === "skip" || g.dest === "shapevalue" || g.dest === "fldinst") {
+    } else if (g.dest === "skip" || g.dest === "shapevalue") {
       g.fresh = false;
     } else {
       g.fresh = false;

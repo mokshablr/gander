@@ -554,7 +554,7 @@ Sheet.prototype.sectionHtml = function (rows, letters) {
 Sheet.prototype.grows = function (d) {
   if (!d.text) return false;
   var lookOf = d.lookOf;
-  if (lookOf.wrap || lookOf.rot) return true;
+  if (d.wrap || lookOf.rot) return true;
   if (d.cell && d.cell.h && /<span|<b>|<i>|<u>|<s>/.test(d.cell.h)) return true;
   return (lookOf.px || this.normal.px) * 1.2 + 1 > d.height + 0.5;
 };
@@ -597,12 +597,14 @@ Sheet.prototype.describe = function (r, spec, rowInfo, nextBelow) {
     r === this.rows[0] && own ? own.t : null
   );
 
-  var type = cell ? cell.t : "z";
+  var type = cell ? cell.t : "z", number = type === "n" || type === "d";
   var align = lookOf.h || (type === "n" || type === "d" ? "right" : type === "b" || type === "e" ? "center" : "left");
   return {
     r: r, c: c, across: spec[1], down: spec[2], merge: merge, cell: cell, text: text,
     look: look, lookOf: lookOf, edge: edge, type: type, align: align, width: width, height: height,
-    custom: !!(rowInfo && rowInfo.custom),
+    custom: !!(rowInfo && rowInfo.custom), number: number,
+    // A number stays on one line in a cell set to wrap, but for a line break its format puts in it
+    wrap: !!lookOf.wrap && !(number && text.indexOf("\n") < 0),
     // A filled cell covers the gridlines round it, as in Excel, and so does one beside it
     noRight: !!lookOf.fill || (right >= 0 && this.filled(r, right)),
     noBottom: !!lookOf.fill || (below >= 0 && this.filled(below, c)),
@@ -622,7 +624,7 @@ Sheet.prototype.fontOf = function (lookOf) {
  * text set to the left, to the left of text set to the right, both ways from centred text, and is
  * cut off at the first cell that holds something. Text that wraps, turns, fills or sits in a
  * merged range stays in its cell. A number does not run on, as in Excel, but by a hair: see
- * NUMBER_RUN_ON. Each cell whose text is too wide for it and runs on nowhere is clipped.
+ * NUMBER_RUN_ON. Nor is it ever cut or broken, wherever it sits, since what is left reads as another. Each cell whose text is too wide for it and runs on nowhere is clipped.
  */
 Sheet.prototype.spill = function (cells, boundary) {
   for (var i = 0; i < cells.length; i++) {
@@ -635,7 +637,7 @@ Sheet.prototype.spill = function (cells, boundary) {
       if (d.custom) d.clip = true;
       continue;
     }
-    if (lookOf.wrap || d.align === "fill" || d.align === "justify") continue;
+    if (d.wrap) continue;
     var room = d.width - 2 * VW_CELL_PAD - (lookOf.indent || 0) * VW_INDENT_PX;
     var text = d.text.replace(/\s*\n\s*/g, " ");
     // Most text is short enough to fit by its length alone, without measuring it
@@ -644,13 +646,11 @@ Sheet.prototype.spill = function (cells, boundary) {
     var wide = measure(text, font);
     var need = wide - room;
     if (need <= 0.5) continue;
-    if (d.merge) {
-      // A merged range keeps its text inside it
+    if (!d.number && (d.merge || d.align === "fill")) {
       d.clip = true;
       continue;
     }
     d.over = true;
-    var number = d.type === "n" || d.type === "d";
     var toLeft = d.align === "right" ? need : d.align === "center" || d.align === "centerContinuous" ? need / 2 : 0;
     var toRight = d.align === "left" ? need : d.align === "right" ? 0 : need / 2;
     // Text runs on rightwards out of the frozen columns into the rest, but never back into them
@@ -658,7 +658,7 @@ Sheet.prototype.spill = function (cells, boundary) {
     var gotRight = 0, gotLeft = 0, j;
     for (j = i + 1; toRight > gotRight && j < cells.length && this.free(cells[j]); j++) gotRight += cells[j].width;
     for (j = i - 1; toLeft > gotLeft && j >= leftmost && this.free(cells[j]); j--) gotLeft += cells[j].width;
-    if (number && (gotLeft < toLeft || gotRight < toRight || need > room * NUMBER_RUN_ON)) {
+    if (d.number && (gotLeft < toLeft || gotRight < toRight || need > room * NUMBER_RUN_ON)) {
       // Excel never runs a number on: it shows a General one to fewer places, and any other as ###
       d.text = this.shorter(d.cell, d.lookOf, room, font) || "#".repeat(Math.max(1, Math.floor(room / measure("#", font))));
       d.cut = true;
@@ -740,7 +740,8 @@ Sheet.prototype.cellHtml = function (d) {
   var colour = d.cell && d.cell.t === "n" ? formatColour(lookOf.nf, d.cell.v) : null;
   if (colour) classes += " " + looks.inkClass(colour);
   if (d.bar) classes += " " + looks.barClass(d.bar.colour);
-  var wrap = !!lookOf.wrap;
+  var wrap = d.wrap;
+  if (lookOf.wrap && !wrap) classes += " vw-one";
   var content = this.contentHtml(d, wrap);
   if (d.clip) classes += " vw-cut";
   if (d.carry) {

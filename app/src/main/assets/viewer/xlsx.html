@@ -93,6 +93,8 @@
   /* Only a cell whose text is wider or taller than it is clipped: a clip on every cell kept one for
      each in the WebView, which on a sheet of a million cells cost 50 MB and seconds */
   #grid td.vw-cut { overflow: hidden; }
+  /* A number in a cell set to wrap, which keeps to one line: twice, to win over the cell's look */
+  #grid td.vw-one.vw-one { white-space: pre; }
   /* Text that runs on over the empty cells beside it, in a box as wide as they are */
   #grid td.vw-sx { overflow: visible; padding: 0; }
   .vw-sp { display: flex; white-space: pre; overflow: hidden; box-sizing: border-box; }

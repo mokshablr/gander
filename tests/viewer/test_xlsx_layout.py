@@ -276,6 +276,52 @@ def test_a_number_too_wide_for_its_column_shows_as_excel_shows_it(viewer, page):
     assert set(cell("C5")["text"]) == {"#"}
 
 
+def small(made, rows, xfs="", cols="", numfmts="", **parts):
+    """
+    A one-sheet workbook of [rows] as XML, whose styles 1 and on are [xfs], formats 200 and on
+    [numfmts], a list of codes, and columns [cols], a list of widths in characters.
+    """
+    formats = "".join(f'<numFmt numFmtId="{200 + k}" formatCode={quoteattr(code)}/>' for k, code in enumerate(numfmts))
+    widths = "".join(f'<col min="{k + 1}" max="{k + 1}" width="{w}" customWidth="1"/>' for k, w in enumerate(cols))
+    return made("small.xlsx", small_xlsx(
+        rows, styles=parts.pop("fonts", "") + f'<numFmts>{formats}</numFmts><cellXfs><xf/>{xfs}</cellXfs>',
+        before_data=parts.pop("before", "") + (f"<cols>{widths}</cols>" if widths else ""), **parts))
+
+
+@pytest.mark.parametrize("row", ["", ' ht="15" customHeight="1"'], ids=["row-grows", "row-set-by-hand"])
+def test_a_number_too_wide_is_never_cut_or_broken_where_it_is_merged_wrapped_or_fills(viewer, page, made, row):
+    """1,234,567.89 cut at a merge's edge read 1,234, and one broken across lines lost its end in a row set short"""
+    xfs = ('<xf numFmtId="200"/>' '<xf numFmtId="200"><alignment wrapText="1"/></xf>'
+           '<xf numFmtId="200"><alignment horizontal="fill"/></xf>' '<xf numFmtId="200"><alignment horizontal="justify"/></xf>'
+           '<xf><alignment wrapText="1"/></xf>')
+    value = "<v>1234567.89</v>"
+    rows = (f'<row r="1"{row}><c r="A1" s="1">{value}</c><c r="C1"><v>1</v></c></row>'
+            + "".join(f'<row r="{r}"{row}><c r="A{r}" s="{r}">{value}</c><c r="B{r}"><v>1</v></c></row>' for r in (2, 3, 4))
+            + f'<row r="5"{row}><c r="A5" s="2"><v>1</v></c><c r="C5" s="5">{value}</c><c r="D5"><v>1</v></c></row>')
+    cell = opened(viewer, page, small(made, rows, xfs, [5, 3, 9], ["#,##0.00"],
+                                      after_data='<mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells>'))
+    for r in (1, 2, 3, 4):
+        assert set(cell(f"A{r}")["text"]) == {"#"}, r
+        assert cell(f"A{r}")["height"] < 25, r
+    # A General one is shown to fewer places instead, as it is in a cell that does not wrap
+    assert float(cell("C5")["text"]) == pytest.approx(1234567.89, rel=1e-4) and cell("C5")["height"] < 25
+    assert cell("A5")["text"] == "1.00"
+
+
+def test_a_number_whose_format_breaks_its_line_keeps_the_break_where_its_cell_wraps(viewer, page, made):
+    rows = '<row r="1"><c r="A1" s="1"><v>12</v></c><c r="B1"><v>1</v></c></row>'
+    xfs = '<xf numFmtId="200"><alignment wrapText="1"/></xf>'
+    cell = opened(viewer, page, small(made, rows, xfs, [9, 9], ['0"\npieces"']))
+    assert cell("A1")["html"] == "12<br>pieces" and cell("A1")["height"] > 30
+
+
+def test_text_set_to_fill_its_cell_is_cut_off_at_its_edge(viewer, page, made):
+    """It was drawn on over what the next cell holds"""
+    rows = '<row r="1"><c r="A1" s="1" t="str"><v>Words that need far more room than this</v></c><c r="B1" t="str"><v>Next</v></c></row>'
+    opened(viewer, page, small(made, rows, '<xf><alignment horizontal="fill"/></xf>', [9, 9]))
+    assert page.evaluate("() => getComputedStyle(vwCellAt('A1')).overflowX") == "hidden"
+
+
 def test_a_merged_range_spans_its_cells_with_its_text_in_the_first(viewer, page):
     cell = opened(viewer, page)
     merged = cell("E14")

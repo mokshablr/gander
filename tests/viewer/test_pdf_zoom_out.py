@@ -19,6 +19,7 @@ from helpers import (
     PAGES, SETTLED, highlight_count, set_page_scale, tile_count, wait_for_band,
     wait_for_page, wait_for_pdf, wait_for_text_layer,
 )
+from test_pdf_selection import HOLES_DOWN_THE_PAGE
 
 # The layout width pdf.html is laid out at, which the harness fixes in conftest.py.
 PAGE_WIDTH = 980
@@ -627,29 +628,6 @@ def test_the_words_stay_over_the_picture_while_shrunk(viewer, page):
     for a, b in zip(at_fit, at_floor):
         for k in range(1, 5):
             assert b[k] == pytest.approx(a[k], abs=0.003), f"{a[0]!r} moved: {a} against {b}"
-
-
-# The vertical intervals of every span in the first page's layer, merged, and what is left
-# between them, which is a band a finger can drag a selection through with no word under
-# it. The same measure as test_pdf_selection.py's, in the shrunk page's px.
-HOLES_DOWN_THE_PAGE = """() => {
-  const layer = document.querySelector('#pages .pg .textLayer');
-  const top = layer.getBoundingClientRect().top;
-  const iv = [...layer.querySelectorAll('span')]
-    .map(s => s.getBoundingClientRect()).filter(r => r.height > 0)
-    .map(r => [r.top, r.bottom]).sort((a, b) => a[0] - b[0]);
-  const merged = [iv[0].slice()];
-  for (const [from, to] of iv.slice(1)) {
-    const last = merged[merged.length - 1];
-    if (from <= last[1]) last[1] = Math.max(last[1], to);
-    else merged.push([from, to]);
-  }
-  const holes = [];
-  for (let i = 1; i < merged.length; i++)
-    holes.push({ at: +(merged[i - 1][1] - top).toFixed(1),
-                 size: +(merged[i][0] - merged[i - 1][1]).toFixed(3) });
-  return holes.sort((a, b) => b.size - a.size);
-}"""
 
 
 # How far the spans of the first page's layer reach past the page, at most. A padding too

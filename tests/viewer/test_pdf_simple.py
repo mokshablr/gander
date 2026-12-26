@@ -11,6 +11,8 @@ import time
 
 import pytest
 
+from helpers import after_frames
+
 A4 = (595, 842)
 LANDSCAPE = (842, 595)
 
@@ -57,14 +59,6 @@ def top_of(page, n):
     """Where page n's picture is, from the top of the screen."""
     return page.evaluate(
         "(n) => document.querySelector(`img[alt=\"Page ${n}\"]`).getBoundingClientRect().top", n)
-
-
-def frames(page, count=2):
-    """Waits for [count] frames, by which a scroll has been heard and what it sets off has run."""
-    page.evaluate("""(count) => new Promise((done) => {
-      const next = (left) => left ? requestAnimationFrame(() => next(left - 1)) : done();
-      next(count);
-    })""", count)
 
 
 def first_asked(server):
@@ -119,7 +113,7 @@ def test_pages_come_and_go_as_the_reader_scrolls_and_nothing_on_screen_moves(pag
     above = "() => document.getElementById('pages').firstElementChild.getBoundingClientRect().height"
     spacer, y = page.evaluate(above), page.evaluate("() => scrollY")
     page.evaluate("() => window.scrollBy(0, 3000)")
-    frames(page)
+    after_frames(page)
     assert page.evaluate(above) > spacer + pitch, "no page went from the top of those laid out"
     assert page.evaluate("() => scrollY") == pytest.approx(y + 3000, abs=1)
     assert top_of(page, 101) == pytest.approx(before - 3000, abs=1)

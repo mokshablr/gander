@@ -15,7 +15,8 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
 from helpers import (
-    highlight_count, pan, set_page_scale, wait_for_band, wait_for_page, wait_for_pdf, wait_for_text_layer,
+    canvas_widths, highlight_count, pan, set_page_scale, wait_for_band, wait_for_page, wait_for_pdf,
+    wait_for_text_layer,
 )
 
 
@@ -217,7 +218,6 @@ def test_stepping_to_a_hit_brings_its_page_into_view(viewer, page, port):
     stepTo draws the target page before scrolling to it, so a hit on a page
     outside the band is not scrolled to and then found blank.
     """
-    from helpers import canvas_widths
     p = open_and_attach(viewer, page, port)
     p.query("tenancy")
     p.wait_for_count(1, 3)
@@ -383,7 +383,6 @@ def test_going_to_a_page_scrolls_to_it_and_says_so(viewer, page, port):
 
 
 def test_going_to_a_page_draws_it(viewer, page, port):
-    from helpers import canvas_widths
     p = open_and_attach(viewer, page, port, fixture="forty-pages.pdf")
     p.go_to_page(25)
     # The jump arrives over the port, so the band could settle on pages 1 and 2 before it

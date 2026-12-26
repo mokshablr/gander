@@ -486,3 +486,42 @@ def test_the_band_keeps_a_page_you_scroll_back_over(viewer, page):
     after_frames(page, 3)
 
     assert canvas_widths(page)[0] > 300, "the first page was thrown away and rebuilt"
+
+
+@pytest.mark.parametrize("late", ["getPage", "words"])
+def test_a_page_left_behind_while_it_was_on_its_way_is_let_go(viewer, page, big_pdf, late):
+    """
+    A jump on and back again before the pages there have arrived, or before their words have. The
+    observers say once that a page has left, so one that lands after that has to be let go as it
+    does, or its bitmap stays for as long as the reader is elsewhere.
+    """
+    viewer("pdf.html", big_pdf)
+    wait_for_pdf(page)
+    wait_for_band(page)
+    # Every page from the 40th on is held up at the step named, until free() is called
+    page.evaluate("""(late) => {
+      const proxy = document.querySelector('.pg')._slot.page, open = new Promise(r => { window.free = r; });
+      window.waiting = 0;
+      const hold = (go) => { window.waiting++; return open.then(go); };
+      if (late === 'getPage') {
+        const t = proxy._transport, get = t.getPage.bind(t);
+        t.getPage = (n) => n < 40 ? get(n) : hold(() => get(n));
+      } else {
+        const layer = pdfjsLib.TextLayer.prototype, render = layer.render;
+        layer.render = function () { return scrollY < 40000 ? render.call(this) : hold(() => render.call(this)); };
+      }
+    }""", late)
+    page.evaluate("() => document.querySelectorAll('.pg')[59].scrollIntoView()")
+    page.wait_for_function("() => window.waiting >= 3")
+    page.evaluate("() => scrollTo(0, 0)")
+    after_frames(page, 3)
+    page.evaluate("() => free()")
+    page.wait_for_function("() => [...document.querySelectorAll('.pg')].every(p => p._slot.state !== 'drawing')")
+    after_frames(page, 3)
+    wait_for_band(page)
+    left = page.evaluate("() => [...document.querySelectorAll('.pg')].slice(20).filter("
+                         "p => p._slot.state !== 'blank' || p._slot.canvas.width > 300 || p._slot.text.childElementCount).length")
+    assert left == 0
+    # And one is drawn as ever when the reader comes back to it
+    page.evaluate("() => document.querySelectorAll('.pg')[59].scrollIntoView()")
+    wait_for_page(page, 59)

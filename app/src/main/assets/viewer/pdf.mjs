@@ -237,6 +237,7 @@ function distance(slot) {
  * once the whole batch is in.
  */
 function want(slot) {
+  slot.gone = false;
   if (slot.state !== "blank") return;
   slot.state = "queued";
   queue.push(slot);
@@ -250,6 +251,9 @@ function want(slot) {
  * still going to be drawn, and fifty-at-once comes back as three-at-once repeated
  * three hundred times. pdf.js rejects a cancelled render with
  * RenderingCancelledException, which the failure path below puts back to blank.
+ *
+ * A page still being fetched has no render to cancel, so it is marked gone for draw() to give up:
+ * no observer says a second time that it has left.
  */
 function unwant(slot) {
   if (slot.state === "queued") {
@@ -258,8 +262,8 @@ function unwant(slot) {
     /* A page keeping its old picture while it waited for a new one has left the band,
        so nobody is looking at it any more and the picture goes with it. */
     if (slot.held) blank(slot); else slot.state = "blank";
-  } else if (slot.state === "drawing" && slot.task) {
-    slot.task.cancel();
+  } else if (slot.state === "drawing") {
+    if (slot.task) slot.task.cancel(); else slot.gone = true;
   }
 }
 
@@ -275,6 +279,8 @@ function unwant(slot) {
  * on screen and costs the reader a redraw rather than a reflow.
  */
 function release(slot) {
+  /* Its picture may be finished and only its words on their way: draw() lets go of both */
+  if (slot.state === "drawing") slot.gone = true;
   if (slot.state !== "drawn") return;
   blank(slot);
 }
@@ -653,6 +659,7 @@ function draw(slot) {
   var at = shrink;
   return doc.getPage(slot.n).then(function (page) {
     slot.page = page;
+    if (slot.gone) throw new Error("The reader has gone past this page");
 
     var unscaled = page.getViewport({ scale: 1 });
     /* Correct the placeholder to this page's own shape. Page 1's shape was a
@@ -747,6 +754,10 @@ function draw(slot) {
     });
   }).then(function () {
     slot.state = "drawn";
+    if (slot.gone) {
+      blank(slot);
+      return;
+    }
     /*
      * Night mode moved while this was being drawn, so the picture that just arrived is
      * of the wrong one. Ask for it again, keeping this one up meanwhile; the mode is read
@@ -2913,7 +2924,9 @@ if (!vwPdfBlocked) {
           layer: null, unscaled: null, tile: null, pending: null,
           /* The picture being drawn to replace this page's, until it does, and whether
              the page is keeping an old picture up while it waits: see redraw(). */
-          fresh: null, held: false
+          fresh: null, held: false,
+          /* Whether the reader left it while it was being drawn: see unwant() */
+          gone: false
         };
         /* The observers are handed elements and need the slot back. Hanging it on
            the element beats writing a data attribute and parsing it out again on

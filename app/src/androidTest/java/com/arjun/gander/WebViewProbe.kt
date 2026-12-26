@@ -8,6 +8,7 @@ import androidx.core.view.children
 import androidx.test.core.app.ActivityScenario
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import org.json.JSONTokener
 
 /**
  * Reads a viewer page by running JavaScript in the WebView showing it.
@@ -39,18 +40,7 @@ object WebViewProbe {
 
     /** The string [js] evaluates to, with the JSON quoting taken off. */
     fun text(scenario: ActivityScenario<ViewerActivity>, js: String): String =
-        eval(scenario, js).orEmpty()
-            .removeSurrounding("\"")
-            .replace("\\n", "\n")
-            .replace("\\\"", "\"")
-            .replace("\\\\", "\\")
-            .let { unescapeUnicode(it) }
-
-    /** WebView returns non-ASCII as \\uXXXX inside its JSON string. */
-    private fun unescapeUnicode(s: String): String =
-        Regex("""\\u([0-9a-fA-F]{4})""").replace(s) {
-            it.groupValues[1].toInt(16).toChar().toString()
-        }
+        eval(scenario, js)?.let { JSONTokener(it).nextValue().toString() }.orEmpty()
 
     /**
      * Waits for [condition] to hold, polling. Documents take seconds to open

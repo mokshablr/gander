@@ -12,8 +12,9 @@ import zipfile
 
 import pytest
 
+from helpers import small_xlsx
 from server import FIXTURES
-from test_xlsx import LOOK, rgb
+from test_xlsx import LOOK, contrast, rgb
 from test_xlsx_layout import BAR, CELL, opened, tab
 
 R = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
@@ -228,6 +229,30 @@ def test_text_set_in_no_colour_of_its_own_takes_the_workbooks_own(viewer, page, 
     assert page.evaluate(LOOK, "A3")["ink"] == "rgb(64, 64, 64)"
     # A cell in a colour of its own keeps it
     assert page.evaluate(LOOK, "E16")["ink"] == "rgb(255, 0, 0)"
+
+
+def test_black_and_automatic_text_stay_black_where_the_workbooks_own_is_coloured(viewer, page, made):
+    """Both were drawn in the workbook's own colour; automatic text still turns white on a dark fill"""
+    fonts = ('<fonts><font><color rgb="FF0000FF"/></font><font><color rgb="FF000000"/></font><font><b/></font></fonts><fills><fill/><fill/>'
+             '<fill><patternFill patternType="solid"><fgColor rgb="FF000080"/></patternFill></fill></fills>')
+    xfs = '<xf/><xf fontId="1"/><xf fontId="2"/><xf fontId="2" fillId="2"/>'
+    row = "".join(f'<c r="{c}1" s="{k}"><v>1</v></c>' for k, c in enumerate("ABCD"))
+    path = made("ink.xlsx", small_xlsx(f'<row r="1">{row}</row>', styles=f"{fonts}<cellXfs>{xfs}</cellXfs>"))
+    inks = lambda: [page.evaluate(LOOK, f"{c}1")["ink"] for c in "ABCD"]
+    opened(viewer, page, path)
+    assert inks() == ["rgb(0, 0, 255)", "rgb(0, 0, 0)", "rgb(0, 0, 0)", "rgb(255, 255, 255)"]
+    opened(viewer, page, path, night=1)
+    assert inks()[1] == inks()[2] != inks()[0] and contrast(rgb(inks()[1]), (0x17, 0x13, 0x0A)) > 4.5
+
+
+def test_an_xls_whose_own_text_is_coloured_draws_it_so(viewer, page, made, fixture_path):
+    """colours.xls with its first font, the one its plain cells are in, made red: they were black"""
+    data = bytearray(fixture_path("colours.xls").read_bytes())
+    font = data.index(b"\x31\x00\x15\x00")
+    assert data[font + 8:font + 10] == b"\xff\x7f"
+    data[font + 8:font + 10] = b"\x0a\x00"
+    opened(viewer, page, made("red.xls", bytes(data)))
+    assert page.evaluate(LOOK, "A1")["ink"] == "rgb(255, 0, 0)"
 
 
 # A sheet right to left: its columns run from the right, and what is placed on them with them

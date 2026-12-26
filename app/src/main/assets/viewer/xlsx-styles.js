@@ -413,7 +413,8 @@ var VW_VALIGN = { top: "top", center: "middle", justify: "top", distributed: "mi
 
 /*
  * The fields of a look, every one of them empty in a cell drawn as the sheet's normal text:
- *   fill, ink   a colour in hex, or null for none and for the page's own
+ *   fill, ink   a colour in hex, or null for none and for the workbook's own
+ *   auto        whether its ink is black for being automatic, which a table's colour wins over
  *   b, i, s     bold, italic, struck through; u is 1 underlined, 2 underlined twice
  *   font, px    a font stack and a size in px, where they are not the sheet's normal ones
  *   h, v        alignments as Excel names them, null for general and for bottom
@@ -424,10 +425,14 @@ var VW_VALIGN = { top: "top", center: "middle", justify: "top", distributed: "mi
  *               a value, which SheetJS drops, and for how a number too wide for its column shows
  *   borders     { l, r, t, b }, each a vwBorderLine or null, or null for none
  */
-var VW_LOOK_FIELDS = ["fill", "ink", "b", "i", "u", "s", "font", "px", "h", "v", "wrap", "indent", "rot", "nf"];
+var VW_LOOK_FIELDS = ["fill", "ink", "b", "i", "u", "s", "font", "px", "h", "v", "wrap", "indent", "rot", "nf", "auto"];
 
-/* Every look in a workbook, every edge between cells, and the stylesheet that draws them */
+/*
+ * Every look in a workbook, every edge between cells, and the stylesheet that draws them. [inked] says
+ * the workbook's own text is in a colour, so that a cell in black needs a rule for it.
+ */
 function VwLooks() {
+  this.inked = false;
   this.list = [null];
   this.classes = [""];
   this.byKey = {};
@@ -439,8 +444,10 @@ function VwLooks() {
 
 /* The number of [look], made if it is new; 0 for one drawn as the sheet's normal text */
 VwLooks.prototype.add = function (look) {
-  // Black text is the page's own, by day and as the night ink
-  if (look.ink === "000000") look.ink = null;
+  // Black text is the page's own, by day and as the night ink, unless the workbook's is coloured
+  if (look.ink === "000000" && !this.inked) look.ink = null;
+  if (!look.ink) look.auto = false;
+  else if (look.auto && look.fill) look.ink = vwReadableOn(look.fill, "000000", "FFFFFF");
   if (look.h === "general") look.h = null;
   if (look.v === "bottom") look.v = null;
   if (look.h === "justify" || look.h === "distributed") look.wrap = true;
@@ -493,7 +500,11 @@ VwLooks.prototype.under = function (base, table) {
   if (this.unders[key] !== undefined) return this.unders[key];
   var own = this.list[base] || {}, look = {};
   for (var field in own) if (own.hasOwnProperty(field)) look[field] = own[field];
-  ["fill", "ink"].forEach(function (field) { if (!own[field] && table[field]) look[field] = table[field]; });
+  if (!own.fill && table.fill) look.fill = table.fill;
+  if ((!own.ink || own.auto) && table.ink) {
+    look.ink = table.ink;
+    look.auto = false;
+  }
   ["b", "i"].forEach(function (field) { if (!own[field] && table[field]) look[field] = true; });
   var mine = own.borders || {}, theirs = table.borders;
   look.borders = { l: mine.l || theirs.l, r: mine.r || theirs.r, t: mine.t || theirs.t, b: mine.b || theirs.b };
@@ -510,6 +521,7 @@ VwLooks.prototype.mix = function (base, ruled) {
   ["fill", "ink", "b", "i", "u", "s"].forEach(function (field) {
     if (ruled[field] !== undefined && ruled[field] !== null) look[field] = ruled[field];
   });
+  if (ruled.ink) look.auto = false;
   return (this.mixes[key] = this.add(look));
 };
 
@@ -559,7 +571,7 @@ function vwLookRules(n, look) {
   var paper = fill || "FFFFFF";
   var text = ink || (fill ? vwReadableOn(fill, "000000", "FFFFFF") : "000000");
   if (fill) day.push("background-color: #" + fill);
-  if (text !== "000000") day.push("color: #" + text);
+  if (ink || text !== "000000") day.push("color: #" + text);
   if (look.b) day.push("font-weight: 700");
   if (look.i) day.push("font-style: italic");
   if (look.u || look.s) {
@@ -831,7 +843,7 @@ function vwXlsxLook(xf, fonts, fills, borders, normal, formats) {
   var rot = +vwXmlAttr(al, "textRotation") || 0;
   return {
     fill: fills[+vwXmlAttr(a, "fillId") || 0] || null,
-    ink: font.ink === normal.ink ? null : font.ink,
+    ink: font.ink === normal.ink ? null : font.ink || "000000", auto: !font.ink,
     b: font.b, i: font.i, u: font.u, s: font.s,
     font: font.name && font.name !== normal.name ? vwFontStack(font.name) : null,
     px: font.pt && font.pt !== normal.pt ? Math.round(font.pt * VW_PT * 100) / 100 : null,
@@ -1255,6 +1267,7 @@ function vwXlsxStyles(wb, looks) {
   var first = fonts[xfs.length ? +vwXmlAttr(xfs[0][0], "fontId") || 0 : 0] || {};
   var normal = vwNormal(first.name, first.pt);
   normal.ink = first.ink || null;
+  looks.inked = !!normal.ink && normal.ink !== "000000";
   var xfLooks = xfs.map(function (xf) { return looks.add(vwXlsxLook(xf, fonts, fills, borders, normal, formats)); });
   // The workbook's own table styles, each element a format from its dxfs
   var customTables = {}, dxfList = null;
@@ -1423,6 +1436,8 @@ function vwXlsStyles(wb, looks) {
   function fontOf(n) { return fonts[n < 4 ? n : n - 1] || {}; }
   var first = fontOf(0);
   var normal = vwNormal(first.name, first.pt);
+  normal.ink = first.ink === null || first.ink === undefined ? null : colour(first.ink, null);
+  looks.inked = !!normal.ink && normal.ink !== "000000";
   var xfLooks = xfs.map(function (xf) {
     var font = fontOf(xf.font);
     var share = VW_XL_PATTERN[VW_XLS_PATTERNS[xf.more >>> 26]] || 0, fill = null;
@@ -1434,7 +1449,7 @@ function vwXlsStyles(wb, looks) {
     var lines = xf.lines, more = xf.more, rot = xf.align >> 8 & 0xFF;
     return looks.add({
       fill: fill,
-      ink: font.ink === null || font.ink === first.ink ? null : colour(font.ink, null),
+      ink: font.ink === first.ink ? null : font.ink === null ? "000000" : colour(font.ink, null), auto: font.ink === null,
       b: font.b, i: font.i, u: font.u, s: font.s,
       font: font.name && font.name !== normal.name ? vwFontStack(font.name) : null,
       px: font.pt && font.pt !== normal.pt ? Math.round(font.pt * VW_PT * 100) / 100 : null,

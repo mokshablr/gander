@@ -2993,6 +2993,22 @@ Text after the injected markup, so the sanitiser can be seen to have kept it.
 # quietly test nothing.
 
 
+def _write_pdf(path: Path, objs) -> None:
+    """A PDF of [objs], each object's bytes by its number from 1, the first of them its catalog."""
+    out = bytearray(b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n")
+    offsets = {}
+    for n in sorted(objs):
+        offsets[n] = len(out)
+        out += b"%d 0 obj\n" % n + objs[n] + b"\nendobj\n"
+    start = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for n in sorted(objs):
+        out += b"%010d 00000 n \n" % offsets[n]
+    out += (b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n"
+            % (len(objs) + 1, start))
+    path.write_bytes(bytes(out))
+
+
 def _raw_image_pdf(path: Path, w: int, h: int, entries: bytes, data: bytes) -> None:
     """A one-page PDF whose only content is a single image XObject, undecoded."""
     content = b"q 480 0 0 200 20 30 cm /Im0 Do Q"
@@ -3006,18 +3022,7 @@ def _raw_image_pdf(path: Path, w: int, h: int, entries: bytes, data: bytes) -> N
             b"%s /Length %d >>\nstream\n" % (w, h, entries, len(data))
             + data + b"\nendstream"),
     }
-    out = bytearray(b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n")
-    offsets = {}
-    for n in sorted(objs):
-        offsets[n] = len(out)
-        out += b"%d 0 obj\n" % n + objs[n] + b"\nendobj\n"
-    start = len(out)
-    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
-    for n in sorted(objs):
-        out += b"%010d 00000 n \n" % offsets[n]
-    out += (b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n"
-            % (len(objs) + 1, start))
-    path.write_bytes(bytes(out))
+    _write_pdf(path, objs)
 
 
 def _bitonal(w: int, h: int):
@@ -3113,18 +3118,7 @@ def searched_text() -> None:
         7: encoding,
         8: b"<< /Length %d >>\nstream\n" % len(cmap) + cmap + b"\nendstream",
     }
-    out = bytearray(b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n")
-    offsets = {}
-    for n in sorted(objs):
-        offsets[n] = len(out)
-        out += b"%d 0 obj\n" % n + objs[n] + b"\nendobj\n"
-    start = len(out)
-    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
-    for n in sorted(objs):
-        out += b"%010d 00000 n \n" % offsets[n]
-    out += (b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n"
-            % (len(objs) + 1, start))
-    (OUT / "search-runs.pdf").write_bytes(bytes(out))
+    _write_pdf(OUT / "search-runs.pdf", objs)
     written(OUT / "search-runs.pdf")
 
 

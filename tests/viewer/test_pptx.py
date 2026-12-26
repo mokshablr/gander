@@ -10,7 +10,7 @@ import pytest
 from PIL import Image
 from playwright.sync_api import Error as PlaywrightError
 
-from helpers import rewritten, status_text, wait_until_done
+from helpers import near, rewritten, status_text, wait_until_done
 
 
 def test_the_slide_titles_are_there(viewer, page):
@@ -697,10 +697,6 @@ def middle_colour(page, img):
     """The colour in the middle of a picture as the page shows it, read off a screenshot of it."""
     shot = Image.open(io.BytesIO(img.screenshot())).convert("RGB")
     return shot.getpixel((shot.width // 2, shot.height // 2))
-
-
-def near(colour, expected):
-    return all(abs(a - b) <= 3 for a, b in zip(colour, expected))
 
 
 def test_windows_metafiles_are_drawn_where_they_are_and_those_that_cannot_be_are_marked(viewer, page):

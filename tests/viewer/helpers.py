@@ -415,6 +415,11 @@ def region_fingerprint(page, index, fx0, fy0, fx1, fy1):
     )
 
 
+def near(colour, expected):
+    """Whether two colours are within 3 of each other in red, in green and in blue."""
+    return all(abs(a - b) <= 3 for a, b in zip(colour, expected))
+
+
 def body_ground(page):
     return page.evaluate("() => getComputedStyle(document.body).backgroundColor")
 

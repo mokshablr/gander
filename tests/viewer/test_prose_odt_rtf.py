@@ -12,7 +12,8 @@ import zipfile
 
 import pytest
 
-from helpers import status_text
+from helpers import near, status_text
+from test_prose import paper_text
 
 
 def drawn(page):
@@ -28,10 +29,6 @@ def open_rtf(viewer, page, made, text, name="t.rtf"):
     viewer("prose.html", made(name, text.encode("latin-1")))
     drawn(page)
     assert not page.query_selector(".vw-error"), status_text(page)
-
-
-def paper_text(page):
-    return page.evaluate("() => document.querySelector('#container').innerText")
 
 
 def note_text(page):
@@ -667,10 +664,6 @@ def picture_colours(page):
         shot = Image.open(io.BytesIO(img.screenshot())).convert("RGB")
         colours.append(shot.getpixel((shot.width // 2, shot.height // 2)))
     return colours
-
-
-def near(colour, expected):
-    return all(abs(a - b) <= 3 for a, b in zip(colour, expected))
 
 
 def test_a_rich_text_metafile_and_an_objects_picture_are_drawn(viewer, page, made):

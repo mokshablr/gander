@@ -13,6 +13,7 @@ import time
 
 import pytest
 
+from helpers import near
 from server import FIXTURES
 
 
@@ -371,7 +372,7 @@ def test_a_deflated_metafile_picture_is_drawn(viewer, page, made):
     img.scroll_into_view_if_needed()
     shot = Image.open(io.BytesIO(img.screenshot())).convert("RGB")
     colour = shot.getpixel((shot.width // 2, shot.height // 2))
-    assert all(abs(a - b) <= 3 for a, b in zip(colour, (70, 130, 180))), colour
+    assert near(colour, (70, 130, 180)), colour
     assert page.query_selector(".vw-nopicture") is None
 
 

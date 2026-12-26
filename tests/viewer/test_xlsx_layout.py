@@ -9,7 +9,7 @@ from xml.sax.saxutils import quoteattr
 
 import pytest
 
-from helpers import big_sheet, small_xlsx, wait_until_done
+from helpers import big_sheet, near, small_xlsx, wait_until_done
 from test_xlsx import LOOK, NONE, rgb, contrast, wait_for_sheet
 
 # A cell's box and computed style, by its address
@@ -593,7 +593,7 @@ def test_a_windows_metafile_picture_is_drawn_where_the_workbook_anchors_it(viewe
     assert (picture["width"], picture["height"]) == (pytest.approx(80, abs=1), pytest.approx(40, abs=1))
     shot = Image.open(io.BytesIO(img.screenshot())).convert("RGB")
     colour = shot.getpixel((shot.width // 2, shot.height // 2))
-    assert all(abs(a - b) <= 3 for a, b in zip(colour, (70, 130, 180))), colour
+    assert near(colour, (70, 130, 180)), colour
     assert "can't show" not in page.text_content("#grid")
 
 

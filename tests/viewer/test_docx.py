@@ -4,7 +4,7 @@ import io
 
 import pytest
 
-from helpers import rewritten, status_text, status_visible, wait_until_done
+from helpers import near, rewritten, status_text, status_visible, wait_until_done
 
 
 def wait_for_document(page, timeout=25000):
@@ -244,7 +244,7 @@ def test_windows_metafiles_and_an_old_equation_are_drawn(viewer, page):
         picture.scroll_into_view_if_needed()
         shot = Image.open(io.BytesIO(picture.screenshot())).convert("RGB")
         colour = shot.getpixel((shot.width // 2, shot.height // 2))
-        assert all(abs(a - b) <= 3 for a, b in zip(colour, fill)), (colour, fill)
+        assert near(colour, fill), (colour, fill)
     # All three are 3 by 2 inches, whatever scale the page is drawn at
     sizes = page.evaluate(
         "() => [document.querySelector('#container img'), document.querySelector('#container svg image').closest('svg')]"

@@ -1008,6 +1008,13 @@ BARS = """
 }))"""
 
 
+def bar_charts(page):
+    """bars.pptx's charts, once nv.d3 has eased each bar into place, which takes it 500 ms."""
+    wait_for_deck(page, 9)
+    page.wait_for_timeout(1000)
+    return page.evaluate(BARS)
+
+
 def test_a_bar_chart_is_drawn_across_or_up_and_stacked_as_the_deck_says(viewer, page):
     """
     PPTXjs read a bar chart's series and nothing else of it, so bars across, stacked bars and
@@ -1016,10 +1023,7 @@ def test_a_bar_chart_is_drawn_across_or_up_and_stacked_as_the_deck_says(viewer, 
     across list their first category at the foot, as PowerPoint does.
     """
     viewer("pptx.html", "bars.pptx")
-    wait_for_deck(page, 9)
-    # nv.d3 eases each bar into place over 500 ms
-    page.wait_for_timeout(1000)
-    across, stacked, across_stacked, shares = page.evaluate(BARS)[:4]
+    across, stacked, across_stacked, shares = bar_charts(page)[:4]
     assert [c["across"] for c in (across, stacked, across_stacked, shares)] == [True, False, True, False]
     assert [c["switch"] for c in (across, stacked, across_stacked, shares)] == [0, 0, 0, 0]
     assert across["categories"] == ["East", "South", "North"]
@@ -1056,9 +1060,7 @@ def test_a_stacked_chart_with_an_empty_cell_or_an_na_is_drawn_whole(viewer, page
     point for each category, 0 where a cell is empty or #N/A, and the categories stay in order.
     """
     viewer("pptx.html", "bars.pptx")
-    wait_for_deck(page, 9)
-    page.wait_for_timeout(1000)
-    gaps = page.evaluate(BARS)[4]
+    gaps = bar_charts(page)[4]
     assert gaps["across"] and gaps["categories"] == ["East", "South", "North"]
     # Visits are 1, 2 and 3; Calls are 3, empty and #N/A, for North, South and East
     east, south, north = category_bars(gaps)
@@ -1071,9 +1073,7 @@ def test_a_stacked_chart_with_an_empty_cell_or_an_na_is_drawn_whole(viewer, page
 def test_a_chart_stacked_to_100_divides_by_the_absolute_values(viewer, page):
     """3 and -1 are 75% and -25% of a category, not 150% and -50% of the 2 they add up to."""
     viewer("pptx.html", "bars.pptx")
-    wait_for_deck(page, 9)
-    page.wait_for_timeout(1000)
-    negative = page.evaluate(BARS)[5]
+    negative = bar_charts(page)[5]
     up, down = negative["bars"]
     # The pixels to a percent, from the value axis's labels, which reach from -75% to 75%
     labels = sorted((float(text.rstrip("%")), y) for text, y in negative["labels"] if text)
@@ -1088,9 +1088,7 @@ def test_a_chart_stacked_to_100_divides_by_the_absolute_values(viewer, page):
 def test_bars_across_leave_room_for_long_names(viewer, page):
     """The names of bars across came out cut off at the left: "Research and development" was "velopment"."""
     viewer("pptx.html", "bars.pptx")
-    wait_for_deck(page, 9)
-    page.wait_for_timeout(1000)
-    long = page.evaluate(BARS)[6]
+    long = bar_charts(page)[6]
     assert long["names"] > 120
     assert long["names_left"] >= 0
     assert long["plot"] >= long["names"]
@@ -1099,9 +1097,7 @@ def test_bars_across_leave_room_for_long_names(viewer, page):
 def test_an_ampersand_in_a_bar_charts_names_is_drawn_as_one(viewer, page):
     """The XML's own spelling was drawn: "Research & development" was "Research &amp; development"."""
     viewer("pptx.html", "bars.pptx")
-    wait_for_deck(page, 9)
-    page.wait_for_timeout(1000)
-    long = page.evaluate(BARS)[6]
+    long = bar_charts(page)[6]
     assert long["categories"] == ["General and administrative", "Sales and marketing", "Research & development"]
     assert long["legend"] == ["Budget", "Spent & owed"]
 
@@ -1139,9 +1135,7 @@ def test_a_narrow_chart_with_a_long_name_keeps_its_bars_and_cuts_the_name_short(
     now stops at half the chart's width, and a name too long for the room left ends in an ellipsis.
     """
     viewer("pptx.html", "bars.pptx")
-    wait_for_deck(page, 9)
-    page.wait_for_timeout(1000)
-    narrow = page.evaluate(BARS)[8]
+    narrow = bar_charts(page)[8]
     assert narrow["across"]
     drawn = [bar for series in narrow["bars"] for bar in series]
     assert len(drawn) == 4 and all(bar[2] > 0 and bar[3] > 0 for bar in drawn)
@@ -1157,9 +1151,7 @@ def test_a_narrow_chart_with_a_long_name_keeps_its_bars_and_cuts_the_name_short(
 def test_bars_across_over_dates_in_reverse_list_the_first_date_at_the_top(viewer, page):
     """A reversed date axis is c:dateAx, where a reversed category axis is c:catAx."""
     viewer("pptx.html", "bars.pptx")
-    wait_for_deck(page, 9)
-    page.wait_for_timeout(1000)
-    reverse = page.evaluate(BARS)[7]
+    reverse = bar_charts(page)[7]
     assert reverse["across"]
     assert reverse["categories"] == sorted(reverse["categories"])
     visits = sorted(reverse["bars"][0], key=lambda b: b[1])

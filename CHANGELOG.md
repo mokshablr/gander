@@ -91,6 +91,23 @@
   margins keeps its size, and a hatch of dots alone is fitted to the screen.
 - A note with a leader line in a `.dxf` is drawn level. The size of its arrowhead was taken as an
   angle, so it could stand at a slant or upside down.
+- A recording or track whose name has no extension, or one Gander doesn't know, opens in the audio
+  player with its lock screen controls, and is marked AUD in a folder. It opened as a video with a
+  black screen.
+- Two texts shared to Gander one after the other each keep their own. Share and Save a copy in the
+  first gave the second's text, or failed once the second was closed.
+- A picture, video or PDF changed under the same name gets a new thumbnail in its folder's list,
+  where the old one stayed.
+- A PDF or video with no extension on its name gets its thumbnail in a folder's list.
+- Photos can be swiped through, and a Markdown file's pictures are drawn, in folders from apps that
+  can't tell Gander where a file is. Each photo came alone and the pictures were missing.
+- A Markdown file that arrives with no extension is drawn, where its source was shown.
+- Newest and Largest list files of the same date or size from A to Z, where they ran from Z to A.
+- Choosing another name encoding inside a folder of a zip goes back to the start of the zip's list,
+  where it could land partway down.
+- A folder whose app could not give its name at first gets it once the app answers, where a code
+  stood in for it until Gander was reopened.
+- The progress bar stays up until every copy being saved is done, where the first to finish hid it.
 
 ## 2.15 (2026-12-20)
 

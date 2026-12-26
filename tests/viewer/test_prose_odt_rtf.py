@@ -316,6 +316,23 @@ def test_a_table_inside_a_table_is_drawn_inside_its_cell(viewer, page, made):
     assert paper_text(page).rstrip().endswith("After table")
 
 
+@pytest.mark.parametrize("first, second", [((0, 1440, 2880), (1440, 2880)), ((1440, 2880), (0, 1440, 2880))],
+                         ids=["second-row-in", "first-row-in"])
+def test_a_rich_text_row_that_starts_further_right_is_drawn_there(viewer, page, made, first, second):
+    """Whichever row it is: the table stands where its leftmost row starts, and not its first."""
+    def row(edges, words):
+        cells = "".join(rf"\cellx{edge}" for edge in edges[1:])
+        return rf"\trowd\trleft{edges[0]}{cells}\pard\intbl " + "".join(rf"{word}\cell " for word in words) + r"\row"
+    open_rtf(viewer, page, made, RTF_HEAD + row(first, "ABC"[:len(first) - 1]) + row(second, "xyz"[:len(second) - 1]) +
+             r"\pard After\par}")
+    left = page.evaluate("() => { const all = {}; const from = document.querySelector('.vw-body').getBoundingClientRect().left;"
+                         " for (const t of document.querySelectorAll('.vw-paper td')) if (t.textContent)"
+                         "   all[t.textContent.trim()] = t.getBoundingClientRect().left - from; return all; }")
+    whole, short = ("AB", "x") if len(first) == 3 else ("xy", "A")
+    assert abs(left[whole[0]]) < 1 and left[whole[1]] > 10
+    assert abs(left[short] - left[whole[1]]) < 1
+
+
 def test_a_page_break_straight_after_a_table_leaves_the_table_where_it_was(viewer, page, made):
     """
     A table is only put on the page when something outside it comes along, and \\page

@@ -753,6 +753,21 @@ def test_shading_set_on_a_run_of_cells_is_drawn(viewer, page, made, code, shaded
     assert [fill == "rgb(255, 0, 0)" for fill in fills] == shaded, fills
 
 
+def test_a_row_that_starts_further_right_is_drawn_there(viewer, page, made):
+    """Its first cell went under the first column, whatever its own edges said."""
+    doc = Word97()
+    table_row(doc, ["A", "B", "C"], [0, 1440, 2880, 4320])
+    table_row(doc, ["D"], [2880, 4320])
+    table_row(doc, ["E", "F"], [1440, 2880, 4320])
+    doc.add("Under the table.\r")
+    viewer("prose.html", made("rows.doc", doc.build()))
+    wait_for_text(page, "Under the table.")
+    left = page.evaluate("() => { const all = {}; for (const t of document.querySelectorAll('.vw-paper td'))"
+                         " if (t.textContent) all[t.textContent] = Math.round(t.getBoundingClientRect().left); return all; }")
+    assert left["D"] == left["C"] > left["B"] == left["E"] > left["A"]
+    assert left["F"] == left["C"]
+
+
 def test_a_page_break_part_way_through_a_row_leaves_the_row_whole(viewer, page, made):
     """
     Page break before, on a paragraph in a row's second cell, put the first cell on one sheet as a

@@ -316,8 +316,17 @@ function vwProseTable(prose, rows, how) {
   for (r = 0; r < rows.length; r++) {
     var tr = document.createElement("tr");
     if (rows[r].height) tr.style.height = vwProsePt(how.pt(Math.abs(rows[r].height)));
+    var filled = 0;
     for (c = 0; c < spans[r].length; c++) {
       var span = spans[r][c];
+      // HTML puts a cell straight after the one before it, so an empty one stands in the room a
+      // row leaves ahead of a cell, as one indented further than the rows around it does
+      if (span.from > filled) {
+        var gap = document.createElement("td");
+        if (span.from - filled > 1) gap.colSpan = span.from - filled;
+        tr.appendChild(gap);
+      }
+      filled = Math.max(filled, span.to);
       if (span.cell.mergedDown) continue;
       var td = document.createElement("td");
       if (span.to - span.from > 1) td.colSpan = span.to - span.from;

@@ -480,7 +480,7 @@ function rtfBuildTable(state, t) {
     near: 15,
     pt: rtfPt,
     align: rows[0].align,
-    indent: function () { return rtfPt(rows[0].left); },
+    indent: rtfPt,
     style: function (cell, r) {
       var def = cell.def;
       var bag = {};

@@ -722,3 +722,18 @@ def test_a_rich_text_footnote_at_twelve_points_is_drawn_at_twelve(viewer, page, 
     open_rtf(viewer, page, made, RTF_HEAD + r"\pard Body{\super\chftn}{\footnote\pard\fs24 twelve {\fs22 eleven}\par}\par}")
     assert font_size(page, "twelve ") == 16
     assert round(font_size(page, "eleven"), 1) == 14.7
+
+
+def test_an_opendocument_style_can_put_its_parents_raised_text_back_on_the_line(viewer, page, made):
+    """text-position="0% 100%", which is how LibreOffice writes a superscript taken off by hand."""
+    def style(name, position, parent=""):
+        return (f'<style:style style:name="{name}" style:family="text"{parent}>'
+                f'<style:text-properties style:text-position="{position}"/></style:style>')
+    open_odt(viewer, page, made,
+             '<text:p><text:span text:style-name="Raised">up</text:span><text:span text:style-name="T1">level</text:span></text:p>',
+             styles=style("Raised", "super 58%"),
+             automatic=style("T1", "0% 100%", ' style:parent-style-name="Raised"'))
+    drawn = page.eval_on_selector_all(
+        ".vw-paper p span", "ss => ss.map(s => [s.textContent, getComputedStyle(s).verticalAlign])")
+    assert drawn == [["up", "super"], ["level", "baseline"]]
+    assert font_size(page, "up") < font_size(page, "level")

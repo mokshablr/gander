@@ -218,7 +218,7 @@ function odtReadStyle(index, node) {
       var shift = position.trim().split(/\s+/);
       var by = odtPercent(shift[0]);
       bag.position = shift[0] === "super" || by > 0 ? "super" :
-        shift[0] === "sub" || by < 0 ? "sub" : null;
+        shift[0] === "sub" || by < 0 ? "sub" : false;
       var share = shift.length > 1 ? odtPercent(shift[1]) : 58;
       if (bag.position && share != null && share < 100) bag._shrink = share;
     }
@@ -326,6 +326,10 @@ function odtBag(index, scope, family, name) {
     }
     // Only what the last style says about itself: an inherited "own indent" is not own
     delete bag._ownIndent;
+    // A style that says where its text sits takes nothing of a parent's raised text, neither its
+    // place nor the size it shrinks to, and one that says it sits on the line has no more to add
+    if (own.position != null) { delete bag.position; delete bag._shrink; }
+    if (!own.position) delete own.position;
     for (var k in own) if (own[k] != null) bag[k] = own[k];
 
     // The nearest style with a name of its own, which is the one a person chose. The

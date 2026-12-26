@@ -153,6 +153,19 @@ def test_each_page_has_its_own_number(viewer, page):
     ]
 
 
+@pytest.mark.parametrize("start, footer", [
+    (28, "Page bb of 6"), (99999999999, "Page cccccccccccccccccccc of 6"),
+], ids=["second-round", "damaged"])
+def test_a_page_number_in_letters_is_never_longer_than_twenty(viewer, page, made, fixture_path, start, footer):
+    """A page counts in letters by repeating one, and a start this high took more of it than a string can hold."""
+    target = remade(made, fixture_path, FIXTURE, {
+        "word/document.xml": lambda xml: re.sub(
+            rb"<w:pgNumType[^>]*/>", b'<w:pgNumType w:fmt="lowerLetter" w:start="%d"/>' % start, xml),
+    })
+    seen = pages(open_word(viewer, page, target))
+    assert footer in [p["footer"] for p in seen]
+
+
 def test_a_file_without_words_record_keeps_its_breaks_and_counts_its_pages(viewer, page, made, fixture_path):
     """
     The same document as WPS or LibreOffice would save it, with no record of where its pages

@@ -1329,11 +1329,12 @@ function roman(n) {
   return out;
 }
 
-/* A to Z, then AA to ZZ, as Word counts in letters */
+/* A to Z, then AA to ZZ, as Word counts in letters, but never more than 20, since a damaged
+   file can start a section at a number whose letters would not fit in memory */
 function letters(n) {
   if (n < 1) return String(n);
   var c = String.fromCharCode(65 + (n - 1) % 26);
-  return new Array(Math.floor((n - 1) / 26) + 2).join(c);
+  return new Array(Math.min(Math.floor((n - 1) / 26) + 1, 20) + 1).join(c);
 }
 
 /*

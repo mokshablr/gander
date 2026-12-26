@@ -16,44 +16,26 @@ import argparse
 import os
 import re
 import subprocess
-import sys
 import tempfile
 import time
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "screenshots"))
-import ui  # noqa: E402
+from spike import DOWNLOAD, PKG, SPIKE, media_id, say, sh, spike_lines, ui
 
 LOG = os.path.join(tempfile.mkdtemp(prefix="pdf-faults-", dir=os.environ.get("PDF_SPIKE_LOG_DIR")), "logcat.txt")
 
-PKG = "com.arjun.gander.debug"
-SPIKE = f"{PKG}/com.arjun.gander.PdfSpikeActivity"
 NAME = "gander-test-faults.pdf"
-DOWNLOAD = "/sdcard/Download"
 CASES = "plain,crash-open,crash-draw,segv-open,segv-draw,hang-open,hang-draw,slow-draw,frozen,reclaimed"
-
-
-def sh(cmd):
-    return ui.shell(cmd).strip()
-
-
-def say(text):
-    print(f"[{time.strftime('%H:%M:%S')}] {text}", flush=True)
-
-
-def spike_lines():
-    with open(LOG, errors="replace") as f:
-        return [line.rstrip("\n") for line in f if "PdfSpike(" in line]
 
 
 def wait_for(prefix, seen, timeout):
     """The PdfSpike lines after the first [seen], once one holding [prefix] has arrived."""
     end = time.time() + timeout
     while time.time() < end:
-        fresh = spike_lines()[seen:]
+        fresh = spike_lines(LOG)[seen:]
         if any(prefix in line for line in fresh):
             return fresh
         time.sleep(0.5)
-    return spike_lines()[seen:]
+    return spike_lines(LOG)[seen:]
 
 
 def stamp(line):
@@ -84,16 +66,6 @@ def crash_dialog():
     """The words of a crash dialog on screen, if Android put one up."""
     found = [t for t in ui.texts() if re.search(r"keeps stopping|has stopped|isn.t responding", t, re.I)]
     return found[0] if found else None
-
-
-def media_id(name):
-    # API 28's scanner leaves _display_name empty for a file that isn't media, so the path too
-    for where in (f"_display_name='{name}'", f"_data LIKE '%/{name}'"):
-        out = sh(f"content query --uri content://media/external/file --projection _id --where \"{where}\"")
-        m = re.search(r"_id=(\d+)", out)
-        if m:
-            return m.group(1)
-    return None
 
 
 def start(file_id, fault):
@@ -127,7 +99,7 @@ def main():
     ui.sh("push", a.pdf, target)
     sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{target}")
     time.sleep(3)
-    file_id = media_id(NAME)
+    file_id = media_id("file", NAME)
     if not file_id:
         say("the PDF is not in MediaStore")
         return
@@ -159,7 +131,7 @@ def main():
             results.append(f"{case}: SKIPPED (no su)")
             continue
         fault = {"frozen": "slow-draw", "plain": None, "reclaimed": None}.get(case, case)
-        seen = len(spike_lines())
+        seen = len(spike_lines(LOG))
         start(file_id, fault)
         if case == "plain":
             lines = wait_for("RESULT", seen, 30)
@@ -172,7 +144,7 @@ def main():
             lines = wait_for("GONE", seen, 30)
             gone = first(lines, "GONE") or ""
             alive = leftover()
-            result = first(spike_lines()[seen:], "RESULT") or ""
+            result = first(spike_lines(LOG)[seen:], "RESULT") or ""
             # Gander carried on, which its RESULT line shows, with no dialog over it
             dialog = crash_dialog() if case.startswith("segv-") else None
             report(case, "crashed=true" in gone and not alive and not dialog and
@@ -206,7 +178,7 @@ def main():
             sh(f"su 0 kill -CONT {pids}")
             lines = wait_for("RESULT", seen, 40)
             time.sleep(3)
-            lines = spike_lines()[seen:]
+            lines = spike_lines(LOG)[seen:]
             result = first(lines, "RESULT") or ""
             report(case, "drew=1" in result and not first(lines, "GONE"),
                    f"{result.split(': ', 1)[-1]}; {first(lines, 'GONE') or 'no GONE'}")

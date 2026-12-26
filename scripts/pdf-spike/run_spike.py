@@ -16,12 +16,10 @@ import argparse
 import os
 import re
 import subprocess
-import sys
 import tempfile
 import time
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "screenshots"))
-import ui  # noqa: E402
+from spike import DOWNLOAD, PKG, SPIKE, media_id, say, sh, spike_lines, ui
 
 _plain_sh = ui.sh
 
@@ -41,48 +39,21 @@ ui.sh = _sh_with_timeout
 # A phone's logcat can rotate within a minute, so the whole run is streamed to a file
 LOG = os.path.join(tempfile.mkdtemp(prefix="pdf-spike-", dir=os.environ.get("PDF_SPIKE_LOG_DIR")), "logcat.txt")
 
-PKG = "com.arjun.gander.debug"
-SPIKE = f"{PKG}/com.arjun.gander.PdfSpikeActivity"
 HELPER = "com.arjun.gander.spikehelper"
 NAME = "gander-test-spike.pdf"
-DOWNLOAD = "/sdcard/Download"
-
-
-def sh(cmd):
-    return ui.shell(cmd).strip()
-
-
-def say(text):
-    print(f"[{time.strftime('%H:%M:%S')}] {text}", flush=True)
-
-
-def spike_lines():
-    with open(LOG, errors="replace") as f:
-        return [line.rstrip("\n") for line in f if "PdfSpike(" in line]
 
 
 def wait_for(prefix, seen, timeout=60):
     """New PdfSpike lines, once one starting with prefix has arrived."""
     end = time.time() + timeout
     while time.time() < end:
-        lines = spike_lines()
+        lines = spike_lines(LOG)
         fresh = lines[seen:]
         if any(prefix in line for line in fresh):
             time.sleep(1.5)
-            return spike_lines()[seen:]
+            return spike_lines(LOG)[seen:]
         time.sleep(1)
-    return spike_lines()[seen:] + [f"TIMEOUT waiting for {prefix}"]
-
-
-def media_id(collection, name):
-    # API 28's scanner leaves _display_name empty for a file that isn't media, so the path too
-    for where in (f"_display_name='{name}'", f"_data LIKE '%/{name}'"):
-        out = sh(f"content query --uri content://media/external/{collection} --projection _id "
-                 f"--where \"{where}\"")
-        m = re.search(r"_id=(\d+)", out)
-        if m:
-            return m.group(1)
-    return None
+    return spike_lines(LOG)[seen:] + [f"TIMEOUT waiting for {prefix}"]
 
 
 def start_spike(extra):
@@ -217,7 +188,7 @@ def main():
     results = []
 
     def run(label, prefix, action):
-        seen = len(spike_lines())
+        seen = len(spike_lines(LOG))
         problem = action()
         if problem:
             results.append(f"{label}: SKIPPED ({problem})")
@@ -253,7 +224,7 @@ def main():
         def tree():
             start_spike("--es pick tree")
             return pick_tree(a.tree_folder, a.storage, sdk)
-        seen = len(spike_lines())
+        seen = len(spike_lines(LOG))
         problem = tree()
         if problem:
             results.append(f"tree: SKIPPED ({problem})")
@@ -265,7 +236,7 @@ def main():
             end = time.time() + 30 + 20 * count
             while time.time() < end and sum("source=tree" in line for line in lines) < count:
                 time.sleep(2)
-                lines = spike_lines()[seen:]
+                lines = spike_lines(LOG)[seen:]
             results.extend(f"tree: {line.split(': ', 1)[-1]}" for line in lines)
 
     # Leaving the spike unbinds the renderer, whose process should end with it

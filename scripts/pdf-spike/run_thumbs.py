@@ -22,22 +22,12 @@ from PIL import Image, ImageChops
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import run_spike  # noqa: E402  (its tree picker, and ui with a deadline on each command)
+import run_spike  # noqa: E402  (its tree picker, and a deadline on each of ui's commands)
+from spike import PKG, say, sh, ui  # noqa: E402
 
-ui = run_spike.ui
-
-PKG = "com.arjun.gander.debug"
 MAIN = f"{PKG}/com.arjun.gander.MainActivity"
 THUMBS = f"{PKG}:com.arjun.gander.PdfThumbService"
 IDLE_S = 10  # PdfThumbs.IDLE_MS
-
-
-def sh(cmd):
-    return ui.shell(cmd).strip()
-
-
-def say(text):
-    print(f"[{time.strftime('%H:%M:%S')}] {text}", flush=True)
 
 
 def isolated():

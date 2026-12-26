@@ -203,17 +203,7 @@ def build(cues, duration, lines):
     music = music * held[:, None]
     sound = sfx.a + b.reverb(sfx_wet.a, room) * 0.8
 
-    # ---- the narration, as the brand film has it ------------------------------------------------------
-    vo = b.Bus(duration + 3)
-    for ln in lines:
-        rate, y = wavfile.read(OUT / "voice" / f"{ln['id']}.wav")
-        y = y.astype(np.float64) / (2 ** 31 if y.dtype == np.int32 else 2 ** 15 if y.dtype == np.int16 else 1)
-        y = b.hp(b.signal.resample_poly(y, SR, rate), 85)
-        y = y / (np.sqrt(np.mean(y ** 2)) + 1e-9) * 0.2
-        y = y + 0.22 * b.bp(y, 2500, 6000)
-        vo.add(y, ln["at"])
-    voice = vo.a + b.reverb(vo.a, room) * 0.06
-    return music, chord, sound, voice, fin
+    return music, chord, sound, b.narration(lines, OUT / "voice", duration, room), fin
 
 
 def level(a, where):

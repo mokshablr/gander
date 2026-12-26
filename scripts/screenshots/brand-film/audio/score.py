@@ -546,17 +546,20 @@ def build(cues, duration, lines):
     music = music - 0.3 * lp(music, 120) + 0.9 * hp(music, 3500)
     sound = sfx.a + reverb(sfx_wet.a, room) * 0.8
 
-    # ---- the narration ---------------------------------------------------------------------------------------
+    return music, sound, narration(lines, OUT / "voice", duration, room)
+
+
+def narration(lines, folder, duration, room):
+    """The spoken lines from [folder], each at its place, in the room the effects are in."""
     vo = Bus(duration + 3)
     for ln in lines:
-        rate, y = wavfile.read(OUT / "voice" / f"{ln['id']}.wav")
+        rate, y = wavfile.read(folder / f"{ln['id']}.wav")
         y = y.astype(np.float64) / (2 ** 31 if y.dtype == np.int32 else 2 ** 15 if y.dtype == np.int16 else 1)
         y = hp(signal.resample_poly(y, SR, rate), 85)
         y = y / (np.sqrt(np.mean(y ** 2)) + 1e-9) * 0.2    # every line at the same level
         y = y + 0.22 * bp(y, 2500, 6000)                    # and a little forward, to sit over a marimba
         vo.add(y, ln["at"])
-    voice = vo.a + reverb(vo.a, room) * 0.06
-    return music, sound, voice
+    return vo.a + reverb(vo.a, room) * 0.06
 
 
 def duck(voice, depth_db, attack=0.06, release=0.35):

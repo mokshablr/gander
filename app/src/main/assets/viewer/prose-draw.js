@@ -381,7 +381,7 @@ function vwProseRgb(r, g, b) {
  * in it came out in a serif. The file's word is for the names nobody here has heard of.
  */
 var VW_PROSE_SERIF = /times|georgia|garamond|palatino|cambria|book|roman|serif|century|minion|baskerville|didot|caslon|mincho|song|sim ?sun|batang|charter|utopia|antiqua|constantia/i;
-var VW_PROSE_MONO = /courier|consol|mono|typewriter|fixed|menlo|lucida console|andale|terminal|gothic che/i;
+var VW_PROSE_MONO = /courier|consol|mono(?!type)|typewriter|fixed|menlo|lucida console|andale|terminal|gothic che/i;
 var VW_PROSE_SANS = /sans|arial|helvetica|calibri|verdana|tahoma|segoe|roboto|gothic|trebuchet/i;
 
 function vwProseFont(name, kind) {

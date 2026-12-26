@@ -706,3 +706,12 @@ def test_an_opendocument_objects_metafile_picture_is_drawn(viewer, page, made):
     colours = picture_colours(page)
     assert len(colours) == 1 and near(colours[0], (60, 160, 90)), colours
     assert not page.query_selector(".vw-nopicture")
+
+
+def test_a_font_by_monotype_is_not_a_typewriters(viewer, page, made):
+    """Monotype Corsiva, a script face, had "mono" found in its maker's name, and fell back to monospace."""
+    open_rtf(viewer, page, made,
+             r"{\rtf1\ansi\deff0{\fonttbl{\f0\froman Times New Roman;}{\f1\fscript Monotype Corsiva;}{\f2\fmodern Andale Mono;}}"
+             r"\pard {\f1 invited}{\f2 listed}\par}")
+    fonts = page.eval_on_selector_all(".vw-body span", "ss => ss.map(s => getComputedStyle(s).fontFamily)")
+    assert fonts == ['"Monotype Corsiva", cursive', '"Andale Mono", monospace']

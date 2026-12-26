@@ -609,3 +609,56 @@ def test_styles_based_on_each_other_in_a_ring_are_read_without_running_out_of_st
         "  return [0, 1, 2].map(i => docStyle(doc, i).chp.size); }"
     )
     assert sizes == [10, 10, 10]
+
+
+# ---------------------------------------------------------------------------
+# Lists
+# ---------------------------------------------------------------------------
+
+def level(nfc, text, start=1, flags=0, limit=0):
+    """An LVL: how to number, from what, its fLegal (4) and fNoRestart (8), and its text, places in it by level."""
+    places = bytes(i + 1 for i, c in enumerate(text) if ord(c) < 9)
+    return (u32(start) + bytes([nfc, flags]) + places.ljust(9, b"\0") + bytes(9) + bytes([0, 0, limit, 0]) +
+            u16(len(text)) + text.encode("utf-16-le"))
+
+
+def one_list(doc, levels, overrides):
+    """
+    Puts one list of nine levels in the document, and the overrides its paragraphs name, counted
+    from one. An override is {level: start}, or {level: LVL} where it replaces the level.
+    """
+    head = u16(1) + i32(77) + u32(77) + u16(0xFFF) * 9 + bytes(2)
+    levels = levels + [level(0, chr(i) + ".") for i in range(len(levels), 9)]
+    doc.table[73] = (head + b"".join(levels), len(head))
+    lfo = b"".join(i32(77) + bytes(8) + bytes([len(over), 0, 0, 0]) for over in overrides)
+    data = b""
+    for over in overrides:
+        data += u32(0xFFFFFFFF)
+        for at, how in over.items():
+            data += i32(how) + u32(at | 0x10) if isinstance(how, int) else i32(-1) + u32(at | 0x20) + how
+    doc.table[74] = u32(len(overrides)) + lfo + data
+
+
+def listed(viewer, page, made, doc, items):
+    """The labels drawn for items, each the override it is under, counted from one, and its level."""
+    for ilfo, ilvl in items:
+        doc.add("Item\r", pap=sprm(0x260A, bytes([ilvl])) + sprm(0x460B, u16(ilfo)))
+    doc.add("After the list.\r")
+    viewer("prose.html", made("list.doc", doc.build()))
+    wait_for_text(page, "After the list.")
+    return page.eval_on_selector_all(".vw-paper .vw-label", "ls => ls.map(l => l.textContent.trim())")
+
+
+def test_an_override_that_replaces_a_levels_format_is_followed(viewer, page, made):
+    """Each override's data opens with a CP, whether or not it replaces anything, and it was read as a level."""
+    doc = Word97()
+    one_list(doc, [], [{}, {0: level(4, "\0)")}])
+    assert listed(viewer, page, made, doc, [(2, 0), (2, 0)]) == ["a)", "b)"]
+
+
+def test_a_list_restarted_at_one_starts_again_and_one_only_continued_does_not(viewer, page, made):
+    """Word restarts a list with an override that gives a start, and continues one with an override that gives none."""
+    doc = Word97()
+    one_list(doc, [], [{}, {0: 1}, {}])
+    assert listed(viewer, page, made, doc, [(1, 0), (1, 0), (2, 0), (2, 0), (3, 0), (2, 0)]) == \
+        ["1.", "2.", "1.", "2.", "3.", "4."]

@@ -996,11 +996,12 @@ function docLists(doc) {
   var lfoCount = docU32(b, lfoEntry.fc);
   at = lfoEntry.fc + 4;
   for (i = 0; i < lfoCount && at + 16 <= b.length; i++) {
-    lists.lfo.push({ id: docI32(b, at), count: b[at + 12], levels: {} });
+    lists.lfo.push({ id: docI32(b, at), count: b[at + 12], levels: {}, begun: {} });
     at += 16;
   }
   for (i = 0; i < lists.lfo.length; i++) {
     var lfo = lists.lfo[i];
+    at += 4;   // the CP each override's data opens with, whether or not it replaces any level
     for (l = 0; l < lfo.count && at + 8 <= b.length; l++) {
       var startAt = docI32(b, at);
       var f = docU32(b, at + 4);
@@ -1011,6 +1012,8 @@ function docLists(doc) {
         var lvl2 = level(at, b.length);
         if (!lvl2) break;
         over.level = lvl2;
+        // A replaced level says where it starts itself, and the number ahead of it means nothing
+        if (over.start != null) over.start = lvl2.start;
         at = lvl2.end;
       }
       lfo.levels[ilvl] = over;
@@ -1030,7 +1033,8 @@ function docLevel(doc, ilfo, ilvl) {
   var over = lfo.levels[ilvl];
   var lvl = (over && over.level) || lfo.lst.levels[lfo.lst.simple ? 0 : ilvl];
   if (!lvl) return null;
-  return { lvl: lvl, start: over && over.start != null ? over.start : lvl.start, lfo: lfo };
+  var restarts = !!over && over.start != null;
+  return { lvl: lvl, start: restarts ? over.start : lvl.start, restarts: restarts, lfo: lfo };
 }
 
 /* 1st, 2nd, 3rd, 4th, and 11th to 13th. */
@@ -1043,7 +1047,9 @@ function docOrdinal(n) {
 /*
  * The label of a numbered paragraph, counted. counts is kept per list, so two
  * paragraphs pointing at the same list continue each other's numbers however far
- * apart they are, and a deeper level starts again when a shallower one moves on.
+ * apart they are, and a deeper level starts again when a shallower one moves on. An
+ * override that gives a level a start is how Word restarts a list, so the first
+ * paragraph under it takes that number.
  */
 function docLabel(doc, pap) {
   var found = docLevel(doc, pap.ilfo, pap.ilvl || 0);
@@ -1054,7 +1060,9 @@ function docLabel(doc, pap) {
   var level = pap.ilvl || 0;
 
   if (lvl.nfc !== 23 && lvl.nfc !== 255) {
-    counts[level] = counts[level] == null ? found.start : counts[level] + 1;
+    var restart = found.restarts && !found.lfo.begun[level];
+    counts[level] = counts[level] == null || restart ? found.start : counts[level] + 1;
+    found.lfo.begun[level] = true;
     for (var deeper = level + 1; deeper < 9; deeper++) counts[deeper] = null;
   }
   var text = "";

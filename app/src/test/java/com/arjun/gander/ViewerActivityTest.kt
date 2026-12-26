@@ -129,10 +129,7 @@ class ViewerActivityTest {
         get().findViewById(R.id.container)
 
     private fun ActivityController<ViewerActivity>.webView(): WebView? =
-        container().children().filterIsInstance<WebView>().firstOrNull()
-
-    private fun FrameLayout.children(): List<android.view.View> =
-        (0 until childCount).map { getChildAt(it) }
+        container().children.filterIsInstance<WebView>().firstOrNull()
 
     private fun ActivityController<ViewerActivity>.loadedUrl(): String =
         shadowOf(webView()!!).lastLoadedUrl
@@ -819,7 +816,7 @@ class ViewerActivityTest {
     fun aPhotoIsDrawnByTheTilingViewInstead() {
         val controller = open("exif-1.jpg")
         assertThat(controller.webView()).isNull()
-        assertThat(controller.container().children().filterIsInstance<SubsamplingScaleImageView>())
+        assertThat(controller.container().children.filterIsInstance<SubsamplingScaleImageView>().toList())
             .hasSize(1)
     }
 
@@ -832,7 +829,7 @@ class ViewerActivityTest {
         for (still in listOf("still.webp", "tiny.png")) {
             val controller = open(still)
             assertThat(controller.webView()).isNull()
-            assertThat(controller.container().children().filterIsInstance<SubsamplingScaleImageView>())
+            assertThat(controller.container().children.filterIsInstance<SubsamplingScaleImageView>().toList())
                 .hasSize(1)
         }
     }
@@ -1583,7 +1580,7 @@ class ViewerActivityTest {
 
     /** The tiling view drawing a photo opened alone. */
     private fun ActivityController<ViewerActivity>.still(): StillPhotoView =
-        container().children().filterIsInstance<StillPhotoView>().single()
+        container().children.filterIsInstance<StillPhotoView>().single()
 
     @Test
     fun rotateTurnsAPhotoAQuarterTurnClockwiseAtATimeAndFitsItOnItsSide() {
@@ -2822,7 +2819,7 @@ class ViewerActivityTest {
     }
 
     private fun ActivityController<ViewerActivity>.list(): RecyclerView =
-        container().children().filterIsInstance<RecyclerView>().single()
+        container().children.filterIsInstance<RecyclerView>().single()
 
     /** Each row, bound through the adapter, as its title or its message. */
     private fun ActivityController<ViewerActivity>.rows(): List<android.view.View> {
@@ -2844,16 +2841,13 @@ class ViewerActivityTest {
         shadowOf(Looper.getMainLooper()).idle()
     }
 
-    private fun ActivityController<ViewerActivity>.toolbarTitle(): String =
-        get().findViewById<MaterialToolbar>(R.id.toolbar).title.toString()
-
     @Test
     fun aZipOpensAsAListOfWhatIsInIt() {
         val controller = zip()
         assertThat(controller.webView()).isNull()
         assertThat(controller.titles())
             .containsExactly("nested", "photos", "private", "reports", "plain.txt").inOrder()
-        assertThat(controller.toolbarTitle()).isEqualTo("archive.zip")
+        assertThat(controller.title()).isEqualTo("archive.zip")
     }
 
     /** Back walks up a level at a time, and only leaves from the top. */
@@ -2862,11 +2856,11 @@ class ViewerActivityTest {
         val controller = zip()
         controller.tap("reports")
         assertThat(controller.titles()).containsExactly("notes.md", "six-pages.pdf").inOrder()
-        assertThat(controller.toolbarTitle()).isEqualTo("reports")
+        assertThat(controller.title()).isEqualTo("reports")
 
         controller.get().onBackPressedDispatcher.onBackPressed()
         assertThat(controller.titles()).contains("reports")
-        assertThat(controller.toolbarTitle()).isEqualTo("archive.zip")
+        assertThat(controller.title()).isEqualTo("archive.zip")
         assertThat(controller.get().isFinishing).isFalse()
 
         controller.get().onBackPressedDispatcher.onBackPressed()
@@ -2890,7 +2884,7 @@ class ViewerActivityTest {
      */
     @Test
     fun aZipsListCachesItsSpanIndexes() {
-        val list = zip().container().children().filterIsInstance<RecyclerView>().single()
+        val list = zip().container().children.filterIsInstance<RecyclerView>().single()
         val spans = (list.layoutManager as androidx.recyclerview.widget.GridLayoutManager).spanSizeLookup
         assertThat(spans.isSpanIndexCacheEnabled).isTrue()
         assertThat(spans.isSpanGroupIndexCacheEnabled).isTrue()
@@ -3144,7 +3138,7 @@ class ViewerActivityTest {
             }
         }
         val controller = zip(FixtureProvider.install().add("many.zip", zip))
-        val list = controller.container().children().filterIsInstance<RecyclerView>().single()
+        val list = controller.container().children.filterIsInstance<RecyclerView>().single()
         val top = { (list.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition() }
         controller.tap("季度报告")
         list.scrollToPosition(40)
@@ -3217,7 +3211,7 @@ class ViewerActivityTest {
 
         val second = zip(state = state)
         assertThat(second.titles()).containsExactly("notes.md", "six-pages.pdf").inOrder()
-        assertThat(second.toolbarTitle()).isEqualTo("reports")
+        assertThat(second.title()).isEqualTo("reports")
     }
 
     @Test
@@ -3497,7 +3491,7 @@ class ViewerActivityTest {
             while (photo == null && System.currentTimeMillis() < deadline) {
                 Thread.sleep(20)
                 shadowOf(Looper.getMainLooper()).idle()
-                photo = controller.container().children().filterIsInstance<SubsamplingScaleImageView>().firstOrNull()
+                photo = controller.container().children.filterIsInstance<SubsamplingScaleImageView>().firstOrNull()
             }
             assertThat(photo?.orientation).isEqualTo(90)
         } finally {

@@ -427,6 +427,7 @@ function vwRuleTestOf(rule, sheet) {
       var v = vwRuleValue(sheet.cell(r, c), sheet);
       if (typeof v === "object" && v !== null) return false;
       var a = vwEvaluate(trees[0], sheet, r, c, origin), b = trees[1] ? vwEvaluate(trees[1], sheet, r, c, origin) : null;
+      if (vwIsError(a) || vwIsError(b)) return false;
       switch (rule.operator) {
         case "between": case "notBetween":
           var lo = vwRuleCompare(a, b) <= 0 ? a : b, hi = lo === a ? b : a;

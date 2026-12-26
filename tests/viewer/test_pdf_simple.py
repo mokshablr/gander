@@ -407,6 +407,8 @@ def test_a_page_out_of_range_is_not_gone_to(page, server, port):
     opened(page, server, [A4] * 10)
     channel = port()
     channel.wait_for("page 1 10")
+    # Asked for only once the loading line has gone, which lets page 2 on screen and a box more in
+    drawn(page, 5)
     before = layout(page)
     channel.go_to_page(11)
     channel.go_to_page(0)

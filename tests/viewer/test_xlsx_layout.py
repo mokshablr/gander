@@ -753,7 +753,8 @@ def test_a_csvs_number_too_wide_for_its_column_is_not_written_as_another(viewer,
     texts = page.evaluate("""() => { const s = document.createElement('div'); const out = [];
       for (let i = 0; i < vwFindParts.count(); i++) for (const tr of vwFindParts.root(i).querySelectorAll('tr[data-r="601"], tr[data-r="602"]'))
         if (tr.closest('.vw-tr')) out.push(tr.cells[1].textContent); return out; }""")
-    assert set(texts[0]) == {"#"} and float(texts[1]) == pytest.approx(12345678.9, rel=1e-3)
+    # How many digits fit is the font's to say, 1.2346E+07 or 1.23E+07
+    assert set(texts[0]) == {"#"} and float(texts[1]) == pytest.approx(12345678.9, rel=0.05)
 
 
 def test_the_bar_shows_a_cells_note_and_link(viewer, page):

@@ -983,7 +983,10 @@ function docLists(doc) {
     if (at + 28 > end) return null;
     var lvl = {
       start: docI32(b, at), nfc: b[at + 4], align: ["left", "center", "right"][b[at + 5] & 3] || "left",
-      follow: b[at + 15],
+      legal: !!(b[at + 5] & 4), follow: b[at + 15],
+      // A level starts again after any level above it, or, where the list says otherwise,
+      // only after those above the one given here
+      restartsUnder: b[at + 5] & 8 ? b[at + 26] : null,
       papx: null, chpx: null, text: "", places: []
     };
     var cbChpx = b[at + 24];
@@ -1096,7 +1099,11 @@ function docLabel(doc, pap) {
     var restart = found.restarts && !found.lfo.begun[level];
     counts[level] = counts[level] == null || restart ? found.start : counts[level] + 1;
     found.lfo.begun[level] = true;
-    for (var deeper = level + 1; deeper < 9; deeper++) counts[deeper] = null;
+    for (var deeper = level + 1; deeper < 9; deeper++) {
+      if (counts[deeper] == null) continue;
+      var under = docLevel(doc, pap.ilfo, deeper);
+      if (!under || under.lvl.restartsUnder == null || level < under.lvl.restartsUnder) counts[deeper] = null;
+    }
   }
   var text = "";
   var last = 0;
@@ -1106,6 +1113,9 @@ function docLabel(doc, pap) {
     var n = counts[place.level];
     if (n == null) n = shown ? shown.start : 1;
     var format = shown ? shown.lvl.nfc : 0;
+    // Legal numbering, "1.1" under "Article I", counts every level in digits, but leaves alone
+    // the kind with a nought in front, which is digits already
+    if (lvl.legal && format !== 22) format = 0;
     var number = format === 22 ? (n < 10 ? "0" + n : String(n))
       : format === 5 ? docOrdinal(n)
       : vwProseNumber(n, DOC_NFC[format] || "decimal");

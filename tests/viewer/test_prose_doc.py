@@ -853,3 +853,29 @@ def test_a_character_style_changes_what_it_says_and_nothing_else(viewer, page, m
     courier = '"Courier New", monospace'
     assert drawn == {"plain": ["400", 12, courier], "strong": ["700", 12, courier], "small": ["400", 10, courier],
                      "both": ["700", 10, courier], ".": ["400", 12, courier]}
+
+
+# ---------------------------------------------------------------------------
+# Lists that count otherwise
+# ---------------------------------------------------------------------------
+
+def test_legal_numbering_counts_in_digits_under_a_level_that_does_not(viewer, page, made):
+    """Word's Article and Section list: Article I. over Section 1.01, whose second number has a nought in front."""
+    doc = Word97()
+    one_list(doc, [level(1, "Article \0."), level(22, "Section \0.\1", flags=4), level(4, "(\0-\1-\2)", flags=4)], [{}])
+    assert listed(viewer, page, made, doc, [(1, 0), (1, 0), (1, 1), (1, 1), (1, 2)]) == \
+        ["Article I.", "Article II.", "Section 2.01", "Section 2.02", "(2-02-1)"]
+
+
+@pytest.mark.parametrize("flags, limit, labels", [
+    (0, 0, ["1.", "a.", "i.", "i.", "2.", "a.", "i."]),
+    (8, 0, ["1.", "a.", "i.", "ii.", "2.", "a.", "iii."]),
+    (8, 1, ["1.", "a.", "i.", "ii.", "2.", "a.", "i."]),
+], ids=["restarts", "never", "only-under-the-first"])
+def test_a_level_starts_again_under_the_levels_it_says(viewer, page, made, flags, limit, labels):
+    """fNoRestart, with ilvlRestartLim the first of the levels after which the count runs on."""
+    doc = Word97()
+    one_list(doc, [level(0, "\0."), level(4, "\1."), level(2, "\2.", flags=flags, limit=limit)], [{}])
+    items = [(1, 0), (1, 1), (1, 2), (1, 1), (1, 2), (1, 0), (1, 1), (1, 2)]
+    drawn = listed(viewer, page, made, doc, items)
+    assert drawn[:3] + drawn[4:] == labels

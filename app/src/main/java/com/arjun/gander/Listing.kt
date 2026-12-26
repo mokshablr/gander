@@ -179,18 +179,19 @@ internal fun orderChildren(
     val (dirs, files) = visible.partition { it.mime == MIME_DIR }
 
     val nameCmp = compareBy(String.CASE_INSENSITIVE_ORDER) { c: ChildDoc -> c.name }
-    val dateCmp = compareBy<ChildDoc> { it.modified }
-        .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
-    val sizeCmp = compareBy<ChildDoc> { it.size }
-        .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+    // Ties go by name, A to Z, whichever way the dates or sizes run
+    val oldestCmp = compareBy<ChildDoc> { it.modified }.then(nameCmp)
+    val newestCmp = compareByDescending<ChildDoc> { it.modified }.then(nameCmp)
+    val smallestCmp = compareBy<ChildDoc> { it.size }.then(nameCmp)
+    val largestCmp = compareByDescending<ChildDoc> { it.size }.then(nameCmp)
     // A name with no extension sorts first, under the empty string
     val typeCmp = compareBy(String.CASE_INSENSITIVE_ORDER) { c: ChildDoc -> c.name.substringAfterLast('.', "") }
         .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
 
     val dirComparator = when (sortOrder) {
         Settings.SortOrder.NAME_ZA -> nameCmp.reversed()
-        Settings.SortOrder.NEWEST -> dateCmp.reversed()
-        Settings.SortOrder.OLDEST -> dateCmp
+        Settings.SortOrder.NEWEST -> newestCmp
+        Settings.SortOrder.OLDEST -> oldestCmp
         else -> nameCmp
     }
 
@@ -198,10 +199,10 @@ internal fun orderChildren(
         Settings.SortOrder.NAME_AZ -> nameCmp
         Settings.SortOrder.NAME_ZA -> nameCmp.reversed()
         Settings.SortOrder.TYPE -> typeCmp
-        Settings.SortOrder.NEWEST -> dateCmp.reversed()
-        Settings.SortOrder.OLDEST -> dateCmp
-        Settings.SortOrder.LARGEST -> sizeCmp.reversed()
-        Settings.SortOrder.SMALLEST -> sizeCmp
+        Settings.SortOrder.NEWEST -> newestCmp
+        Settings.SortOrder.OLDEST -> oldestCmp
+        Settings.SortOrder.LARGEST -> largestCmp
+        Settings.SortOrder.SMALLEST -> smallestCmp
     }
 
     return dirs.sortedWith(dirComparator) to files.sortedWith(fileComparator)

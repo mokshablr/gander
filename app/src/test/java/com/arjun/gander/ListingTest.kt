@@ -2,6 +2,7 @@ package com.arjun.gander
 
 import android.provider.DocumentsContract
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlin.math.pow
 import org.junit.Test
 
@@ -335,6 +336,20 @@ class ListingTest {
             sortOrder = Settings.SortOrder.SMALLEST
         )
         assertThat(smallest.map { it.name }).containsExactly("small.pdf", "medium.pdf", "large.pdf").inOrder()
+    }
+
+    /** Every one of them is a tie where the provider gives no dates. */
+    @Test
+    fun aTieIsListedByNameWhicheverWayTheOrderRuns() {
+        val children = listOf(dir("Beta"), dir("alpha"), file("c.pdf"), file("a.pdf"), file("B.pdf"))
+        listOf(
+            Settings.SortOrder.NEWEST, Settings.SortOrder.OLDEST,
+            Settings.SortOrder.LARGEST, Settings.SortOrder.SMALLEST,
+        ).forEach { order ->
+            val (dirs, files) = orderChildren(children, order)
+            assertWithMessage("$order").that((dirs + files).map { it.name })
+                .containsExactly("alpha", "Beta", "a.pdf", "B.pdf", "c.pdf").inOrder()
+        }
     }
 
     @Test

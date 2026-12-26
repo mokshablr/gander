@@ -310,11 +310,8 @@ def visible_rect(page, index=0):
 
 
 def device_pixels_per_css_pixel(page):
-    """What the page derives its scale from: the screen width over what is visible."""
-    return page.evaluate(
-        "() => (visualViewport.width * devicePixelRatio * visualViewport.scale)"
-        " / visualViewport.width"
-    )
+    """The screen's own and the pinch's together, which the page works out from the screen's width."""
+    return page.evaluate("() => devicePixelRatio * visualViewport.scale")
 
 
 # ---------------------------------------------------------------------------

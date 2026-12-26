@@ -949,11 +949,7 @@ def test_a_double_tap_zooms_in_twice_about_the_place_tapped_and_the_next_back(ph
     page = open_sheet("budget.xlsx")
     before = place(page, 120, 500)
     for expected in (2, 1):
-        for _ in range(2):
-            touch("touchStart", [(120, 500)])
-            touch("touchEnd", [])
-            page.wait_for_timeout(60)
-        page.wait_for_function(f"() => Math.abs(vwSheetZoom() - {expected}) < 0.01", timeout=5000)
+        double_tap(page, touch, 120, 500, expected)
         after = place(page, 120, 500)
         assert after[0] == pytest.approx(before[0], abs=2)
         assert after[1] == pytest.approx(before[1], abs=2)

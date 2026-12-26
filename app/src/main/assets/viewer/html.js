@@ -120,10 +120,13 @@
     var href = vwLinkAddress(link);
     if (href.charAt(0) !== "#") return;
     event.preventDefault();
-    var id = decodeURIComponent(href.slice(1));
+    var id = href.slice(1);
+    try { id = decodeURIComponent(id); } catch (ignored) { /* a bare percent sign, as written */ }
     if (!id) return window.scrollTo(0, 0);
     var to = shadow.getElementById(id) || shadow.querySelector('a[name="' + CSS.escape(id) + '"]');
     if (to) to.scrollIntoView();
+    // The top of the page wherever nothing in it is called that, as in a browser
+    else if (id.toLowerCase() === "top") window.scrollTo(0, 0);
   }
 
   function draw(source) {

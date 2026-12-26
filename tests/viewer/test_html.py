@@ -43,6 +43,21 @@ def test_its_stylesheet_styles_it_and_nothing_of_ganders(viewer, page):
     assert "serif" not in card_font.split(",")[0]
 
 
+def test_a_link_to_the_top_or_to_a_name_with_a_percent_sign_is_followed(viewer, page, made):
+    words = "<p>words</p>" * 200
+    opened(viewer, page, made("links.html", f'<h1>Sale</h1>{words}<h2 id="50%">Half price</h2>{words}'
+                              '<a href="#top">Back to top</a> <a href="#50%">Half price</a>'))
+
+    def tapped(name):
+        page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+        shadow(page, "[...root.querySelectorAll('a')].find(a => a.textContent === arg).click()", name)
+        return page.evaluate("scrollY")
+
+    assert tapped("Back to top") == 0
+    assert tapped("Half price") > 1000
+    assert abs(shadow(page, "return root.querySelector('h2').getBoundingClientRect().top")) < 5
+
+
 def test_nothing_in_it_runs_or_loads_another_page(viewer, page):
     opened(viewer, page)
     page.wait_for_timeout(300)

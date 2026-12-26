@@ -26,12 +26,39 @@ import java.util.concurrent.Executors
  */
 internal class SaveCopy(private val activity: Activity) {
 
+    /** A copy being written, and how far along it is, or null until its file's length is known. */
+    internal class Running(var percent: Int? = null)
+
+    /** The copies being written, oldest first, since a second can be started before the first is done. */
+    @androidx.annotation.VisibleForTesting
+    internal val running = mutableListOf<Running>()
+
     /**
      * Whether a copy is reporting on the bar under the toolbar. A zip's list waits on the
      * same bar and leaves it alone meanwhile.
      */
-    var saving = false
-        @androidx.annotation.VisibleForTesting internal set
+    val saving get() = running.isNotEmpty()
+
+    /** The bar for the newest copy still being written, or gone once there is none. */
+    private fun draw(bar: LinearProgressIndicator) {
+        if (activity.isDestroyed) return
+        val newest = running.lastOrNull()
+        val percent = newest?.percent
+        when {
+            newest == null -> bar.visibility = View.GONE
+            // A spinner until the file's length is known
+            percent == null -> {
+                bar.isIndeterminate = true
+                bar.visibility = View.VISIBLE
+            }
+            bar.isIndeterminate -> {
+                bar.max = 100
+                bar.progress = percent
+                bar.isIndeterminate = false
+            }
+            else -> bar.setProgressCompat(percent, true)
+        }
+    }
 
     /** Copies [src] to [dest], the document the picker made. */
     fun copy(src: Uri, dest: Uri) {
@@ -42,10 +69,9 @@ internal class SaveCopy(private val activity: Activity) {
         val main = Handler(Looper.getMainLooper())
         val bar = activity.findViewById<LinearProgressIndicator>(R.id.saveProgress)
 
-        // A spinner until the file's length is known
-        bar.isIndeterminate = true
-        bar.visibility = View.VISIBLE
-        saving = true
+        val copy = Running()
+        running += copy
+        draw(bar)
 
         // Shut down immediately after submitting: the already-queued copy still
         // runs to completion, and the worker thread ends with it instead of idling
@@ -58,11 +84,8 @@ internal class SaveCopy(private val activity: Activity) {
             val total = documentLength(app, src)
             if (total > 0L) {
                 main.post {
-                    if (!activity.isDestroyed) {
-                        bar.max = 100
-                        bar.progress = 0
-                        bar.isIndeterminate = false
-                    }
+                    copy.percent = 0
+                    draw(bar)
                 }
             }
             var shown = -1
@@ -74,14 +97,15 @@ internal class SaveCopy(private val activity: Activity) {
                     if (percent != shown) {
                         shown = percent
                         main.post {
-                            if (!activity.isDestroyed) bar.setProgressCompat(percent, true)
+                            copy.percent = percent
+                            draw(bar)
                         }
                     }
                 }
             }
             main.post {
-                saving = false
-                if (!activity.isDestroyed) bar.visibility = View.GONE
+                running -= copy
+                draw(bar)
                 Toast.makeText(
                     app,
                     when (result) {

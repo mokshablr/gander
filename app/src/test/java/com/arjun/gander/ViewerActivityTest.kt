@@ -2747,6 +2747,33 @@ class ViewerActivityTest {
         }
     }
 
+    /** The bar goes with the last of two copies being written at once, not the first to be done. */
+    @Test
+    fun theBarStaysWhileAnotherCopyIsStillBeingSaved() {
+        val activity = open("six-pages.pdf").get()
+        val disk = DiskDocumentsProvider.install()
+        val bar = activity.findViewById<LinearProgressIndicator>(R.id.saveProgress)
+        FixtureProvider.gate = java.util.concurrent.CountDownLatch(1)
+        try {
+            activity.copier.copy(FixtureProvider.uriFor(FixtureProvider.SLOW), disk.put("slow.pdf"))
+            activity.copier.copy(FixtureProvider.uriFor("six-pages.pdf"), disk.put("quick.pdf"))
+            val deadline = System.nanoTime() + 10_000_000_000
+            while (ShadowToast.shownToastCount() == 0 && System.nanoTime() < deadline) {
+                Thread.sleep(20)
+                shadowOf(Looper.getMainLooper()).idle()
+            }
+            assertThat(disk.bytes("quick.pdf")).isEqualTo(Fixtures.bytes("six-pages.pdf"))
+            assertThat(activity.copier.saving).isTrue()
+            assertThat(bar.visibility).isEqualTo(android.view.View.VISIBLE)
+            // The slow one's own, whose length its provider hasn't given yet
+            assertThat(bar.isIndeterminate).isTrue()
+        } finally {
+            FixtureProvider.gate.countDown()
+        }
+        waitForCopy(activity)
+        assertThat(bar.visibility).isEqualTo(android.view.View.GONE)
+    }
+
     /** Picked on the save screen, the open file is left as it is, and the reader is told why. */
     @Test
     fun aCopyOntoTheOpenFileIsRefused() {
@@ -3143,7 +3170,7 @@ class ViewerActivityTest {
         val activity = controller.get()
         val bar = activity.findViewById<LinearProgressIndicator>(R.id.saveProgress)
         // As Save a copy leaves it partway through
-        activity.copier.saving = true
+        activity.copier.running += SaveCopy.Running()
         bar.isIndeterminate = false
         bar.visibility = android.view.View.VISIBLE
         activity.findViewById<MaterialToolbar>(R.id.toolbar).menu

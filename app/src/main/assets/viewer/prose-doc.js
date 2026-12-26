@@ -1492,6 +1492,18 @@ function docPapBag(pap, para) {
 }
 
 /*
+ * Takes one of a field's three marks: 0x13 opens it, 0x14 ends its code and starts what it
+ * shows, 0x15 closes it. fields holds those open, innermost last. A field can have no 0x14 and
+ * show nothing, and one inside another's code is hidden with it whatever it shows itself.
+ */
+function docFieldMark(fields, ch) {
+  var field = fields[fields.length - 1];
+  if (ch === 0x13) fields.push({ code: "", hidden: true, inCode: !!field && field.hidden });
+  else if (ch === 0x15) fields.pop();
+  else if (field) field.hidden = field.inCode;
+}
+
+/*
  * One paragraph onto the page. flow is where it goes and what it may draw into:
  * the state a story keeps while its paragraphs are drawn.
  */
@@ -1514,8 +1526,7 @@ function docDrawParagraph(state, para, into) {
   state.lastParagraph = { el: el, istd: pap.istd };
 
   var link = null;
-  var fieldDepth = state.fieldDepth || 0;
-  var hiddenDepth = state.hiddenDepth || 0;
+  var fields = state.fields || (state.fields = []);
 
   function target() { return link || el; }
 
@@ -1546,24 +1557,18 @@ function docDrawParagraph(state, para, into) {
       var ch = text.charCodeAt(cp);
 
       // Fields: code between 0x13 and 0x14 is hidden, the result after 0x14 is shown
-      if (ch === 0x13) { flush(); fieldDepth++; hiddenDepth++; state.fieldCode = ""; continue; }
-      if (ch === 0x14) {
+      if (ch >= 0x13 && ch <= 0x15) {
         flush();
-        if (hiddenDepth > 0) hiddenDepth--;
-        if (/^\s*HYPERLINK\b/i.test(state.fieldCode || "") && !link) {
+        if (ch === 0x14 && !link && fields.length && /^\s*HYPERLINK\b/i.test(fields[fields.length - 1].code)) {
           link = document.createElement("a");
           el.appendChild(link);
         }
+        docFieldMark(fields, ch);
+        if (!fields.length) link = null;
         continue;
       }
-      if (ch === 0x15) {
-        flush();
-        if (fieldDepth > 0) fieldDepth--;
-        if (hiddenDepth > fieldDepth) hiddenDepth = fieldDepth;
-        if (!fieldDepth) link = null;
-        continue;
-      }
-      if (hiddenDepth > 0) { if (ch >= 0x20) state.fieldCode = (state.fieldCode || "") + String.fromCharCode(ch); continue; }
+      var field = fields[fields.length - 1];
+      if (field && field.hidden) { if (ch >= 0x20) field.code += String.fromCharCode(ch); continue; }
       if (chp.hidden || chp.deleted) continue;
 
       // A note marked by hand is called by the mark's own characters, which are drawn as text
@@ -1593,8 +1598,6 @@ function docDrawParagraph(state, para, into) {
     }
     flush();
   }
-  state.fieldDepth = fieldDepth;
-  state.hiddenDepth = hiddenDepth;
 
   if (para.label && para.label.text) {
     var lvl = para.label.lvl;

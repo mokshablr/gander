@@ -747,3 +747,22 @@ def test_shading_set_on_a_run_of_cells_is_drawn(viewer, page, made, code, shaded
     wait_for_text(page, "Under the table.")
     fills = page.eval_on_selector_all(".vw-paper td", "ts => ts.map(t => getComputedStyle(t).backgroundColor)")
     assert [fill == "rgb(255, 0, 0)" for fill in fills] == shaded, fills
+
+
+# ---------------------------------------------------------------------------
+# Fields
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("text, shown", [
+    ('\x13INCLUDETEXT "a.doc"\x14One \x13XE "index"\x15two\x15 three', "One two three"),
+    ("\x13IF \x13PAGE\x147\x15 = 7 \x14One\x15 two", "One two"),
+    ("One \x13XE \x13PAGE\x147\x15 \x15two", "One two"),
+], ids=["no-result-inside-a-result", "a-field-inside-a-code", "no-result-around-one"])
+def test_a_field_hides_its_own_code_and_nothing_around_it(viewer, page, made, text, shown):
+    """An index entry has a code and no result, and one inside a field's result hid the rest of that result."""
+    doc = Word97()
+    doc.add(text + ".\r")
+    doc.add("After the fields.\r")
+    viewer("prose.html", made("fields.doc", doc.build()))
+    wait_for_text(page, "After the fields.")
+    assert page.text_content(".vw-body > p") == shown + "."

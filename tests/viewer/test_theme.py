@@ -21,6 +21,9 @@ phone must not turn a document over by itself.
 
 import pytest
 
+from helpers import page_colours, wait_for_pdf
+from test_cards import contrast as contrast_on_page
+
 # Pages that follow prefers-color-scheme.
 THEMED = [
     ("text.html", "plain.txt"),
@@ -79,38 +82,6 @@ def loaded(page):
     return page
 
 
-def readability(page, selector):
-    """
-    The contrast between the words in [selector] and whatever is actually
-    behind them.
-
-    The background is found by walking up from the element until something
-    paints one, because a paragraph is almost always transparent and sitting
-    on a card that is not.
-    """
-    return page.evaluate("""(sel) => {
-      const el = document.querySelector(sel);
-      if (!el) return null;
-      const f = c => { const s = c / 255;
-        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
-      const lum = value => {
-        const rgb = value.match(/\\d+(\\.\\d+)?/g).slice(0, 3).map(Number);
-        return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
-      };
-      const opaque = value =>
-        value && value !== 'transparent' && !value.startsWith('rgba(0, 0, 0, 0)');
-
-      let behind = el;
-      while (behind && !opaque(getComputedStyle(behind).backgroundColor)) {
-        behind = behind.parentElement;
-      }
-      const ink = lum(getComputedStyle(el).color);
-      const ground = lum(getComputedStyle(behind || document.body).backgroundColor);
-      const lighter = Math.max(ink, ground), darker = Math.min(ink, ground);
-      return (lighter + 0.05) / (darker + 0.05);
-    }""", selector)
-
-
 def contrast(a, b):
     lighter, darker = max(a, b), min(a, b)
     return (lighter + 0.05) / (darker + 0.05)
@@ -149,8 +120,7 @@ def test_prose_stays_readable_in_both_schemes(
     page.emulate_media(color_scheme=scheme)
     viewer(html, fixture)
     loaded(page)
-    ratio = readability(page, selector)
-    assert ratio is not None, f"{selector} is not on {html}"
+    ratio = contrast_on_page(page, selector)
     assert ratio >= 4.5, \
         f"{html} text measures {ratio:.2f}:1 in {scheme}, below the 4.5 WCAG AA asks"
 
@@ -215,7 +185,6 @@ def test_the_system_scheme_does_not_turn_a_pdf_page_over(viewer, page):
     viewer's menu is for. Wiring one to the other would turn every diagram and
     every letterhead over for people who only ever wanted a dark app.
     """
-    from helpers import page_colours, wait_for_pdf
     page.emulate_media(color_scheme="dark")
     viewer("pdf.html", "colours.pdf")
     wait_for_pdf(page)
@@ -225,7 +194,6 @@ def test_the_system_scheme_does_not_turn_a_pdf_page_over(viewer, page):
 
 def test_a_pdf_page_stands_out_against_its_surround(viewer, page):
     """The whole reason the ground is fixed and warm rather than themed."""
-    from helpers import wait_for_pdf
     page.emulate_media(color_scheme="dark")
     viewer("pdf.html", "six-pages.pdf")
     wait_for_pdf(page)

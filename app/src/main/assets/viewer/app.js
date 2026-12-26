@@ -648,10 +648,14 @@ function vwShowBusy(doc, size) {
   });
 }
 
-/* Fetch the document being viewed. kind: "buffer" | "text" */
-function vwFetchDoc(kind) {
-  return fetch(vwDocUrl()).then(function (r) {
+/*
+ * Fetch the document being viewed. kind: "buffer" | "text". [guessed], where given, is told the code
+ * page the app takes the file to be written in, or null: see vwEncodingOf.
+ */
+function vwFetchDoc(kind, guessed) {
+  return fetch(vwDocUrl() + (guessed ? "?encoding=guess" : "")).then(function (r) {
     if (!r.ok) throw new Error("Could not read the file (HTTP " + r.status + ")");
+    if (guessed) guessed(r.headers.get("X-Gander-Encoding"));
     return kind === "text" ? r.text() : r.arrayBuffer();
   }).then(function (doc) {
     return vwShowBusy(doc, kind === "text" ? doc.length : doc.byteLength);

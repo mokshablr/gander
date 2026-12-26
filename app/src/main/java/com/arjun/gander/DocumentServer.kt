@@ -13,7 +13,7 @@ import java.io.SequenceInputStream
 /** The host the viewer pages and the open document are served from, by Gander itself. */
 internal const val ASSET_HOST = "appassets.androidplatform.net"
 
-/** The query the text page asks for the document with, `?encoding=guess`: see [TextEncoding]. */
+/** The query a page of text or of a CSV asks for the document with, `?encoding=guess`: see [TextEncoding]. */
 internal const val ENCODING_QUERY = "encoding"
 
 /** The response header the guessed code page comes back under; app.js reads it by this name. */
@@ -87,8 +87,9 @@ internal class DocumentServer(
      *
      * A fresh stream per request: the page asks for many, and out of order.
      *
-     * Asked with [guessEncoding], by the text page and the HTML page, a whole file comes with the code page
-     * [TextEncoding] finds it in, under [ENCODING_HEADER], when it is not UTF-8.
+     * Asked with [guessEncoding], by the text page, the HTML page and the spreadsheet page for a
+     * CSV, a whole file comes with the code page [TextEncoding] finds it in, under
+     * [ENCODING_HEADER], when it is not UTF-8.
      */
     private fun docResponse(range: String?, total: Long, guessEncoding: Boolean = false): WebResourceResponse {
         return try {

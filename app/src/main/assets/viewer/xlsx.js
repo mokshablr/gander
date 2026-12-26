@@ -7,23 +7,114 @@
  * here rather than in the WebView: see the zoom below.
  */
 
+/* The extensions of workbooks. A file sent as a sheet with any other, or with none, is a CSV if it is text. */
+var WORKBOOK_EXT = /^(xls[xmb]?|xltx|ods)$/;
+
+/* A web page or an XML workbook, which some programs save as .csv and SheetJS reads as the table in it */
+var MARKUP = /^\s*<(\?xml|!doctype|html|head|meta|body|table)\b/i;
+
 /*
  * SheetJS reads text as Latin-1 unless it starts with a UTF-8 byte order mark, so a file that is
- * valid UTF-8 goes in decoded (issue #37) and anything else goes in as bytes. dense keeps each
- * row's cells in an array, faster past 10,000 rows; bookFiles keeps the parts xlsx-styles.js
- * reads the looks from; cellNF keeps each number's format, for its halves; nodim ignores the size a file declares, which a crafted one can make
- * the largest Excel allows, and measures the cells there are.
+ * valid UTF-8 goes in decoded (issue #37) and anything else goes in as bytes, but for a CSV: see
+ * csvText. dense keeps each row's cells in an array, faster past 10,000 rows; bookFiles keeps the
+ * parts xlsx-styles.js reads the looks from; cellNF keeps each number's format, for its halves;
+ * nodim ignores the size a file declares, which a crafted one can make the largest Excel allows,
+ * and measures the cells there are. [guessed] is the code page the app took the file for, or null.
  */
-function readWorkbook(bytes) {
-  var text = null;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch (e) {
-    // Not UTF-8
+function readWorkbook(bytes, guessed) {
+  var text = csvText(bytes, guessed);
+  if (text !== null) text = withSeparator(text);
+  else {
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch (e) {
+      // Not UTF-8
+    }
   }
   return text === null
     ? XLSX.read(bytes, { type: "array", cellDates: true, cellNF: true, dense: true, bookFiles: true, nodim: true })
     : XLSX.read(text, { type: "string", cellDates: true, dense: true, nodim: true });
+}
+
+/*
+ * A CSV's text, or null for a file that is not one, a workbook named .csv among them: those have a
+ * zero byte near their start, which text has only in UTF-16, and UTF-16 says so with its mark.
+ * Text that is not UTF-8 is in the code page the app guessed, as in the text viewer, or in Windows'
+ * Western one where it had none to give.
+ */
+function csvText(bytes, guessed) {
+  if (WORKBOOK_EXT.test(vwExt)) return null;
+  var text, marked = vwEncodingOf(bytes, null);
+  if (marked === "utf-8") {
+    for (var i = 0; i < bytes.length && i < 1024; i++) if (!bytes[i]) return null;
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch (e) {
+      text = vwDecoder(guessed || "windows-1252").decode(bytes);
+    }
+  } else {
+    text = vwDecoder(marked).decode(bytes);
+  }
+  return MARKUP.test(text) ? null : text;
+}
+
+/*
+ * A CSV's text with its separator named in a first line, as Excel has one, "sep=;". SheetJS counts
+ * for itself without one, and takes 1,5;2,5 to be split at its commas. The line also keeps it from
+ * taking the text for another format by its first letters, as it does TABLE_NAME for a DIF file.
+ */
+function withSeparator(text) {
+  var own = /^sep=([^\r\n])(\r\n|\r|\n)/i.exec(text.slice(0, 7));
+  return "sep=" + (own ? own[1] : separatorOf(text)) + "\n" + (own ? text.slice(own[0].length) : text);
+}
+
+/* How much of a CSV its separator is told from */
+var SEPARATOR_CHARS = 65536;
+var SEPARATOR_LINES = 100;
+
+/*
+ * The character a CSV's fields are split at: the one on the most of its first lines, and there the
+ * same number of times. A comma, unless another does as well and is a tab, or the commas are all
+ * decimal ones.
+ */
+function separatorOf(text) {
+  var sample = text.slice(0, SEPARATOR_CHARS), best = ",", most = 0;
+  ["\t", ",", ";", "|"].forEach(function (sep) {
+    var lines = 0, counts = {}, n = 0, any = false, start = true, quoted = false, decimal = sep === ",";
+    // A quote opens a field only at its start, as SheetJS reads one
+    for (var i = 0, opened = false; i <= sample.length && lines < SEPARATOR_LINES; i++) {
+      var ch = sample.charAt(i);
+      if (start) opened = ch === '"';
+      start = false;
+      if (ch === '"' && opened) quoted = !quoted;
+      else if (quoted && ch) any = true;
+      else if (ch === sep && ch) {
+        n++;
+        start = true;
+        if (decimal && !/^\d,\d$/.test(sample.slice(i - 1, i + 2))) decimal = false;
+      } else if (ch === "\n" || ch === "\r" || !ch) {
+        // The last line may be cut short by the end of the sample, unless the text ends there
+        if ((any || n) && (ch || !lines || sample.length === text.length)) {
+          lines++;
+          if (n) counts[n] = (counts[n] || 0) + 1;
+        }
+        n = 0;
+        any = false;
+        start = true;
+      } else any = true;
+    }
+    var having = 0, alike = 0;
+    for (var k in counts) {
+      having += counts[k];
+      alike = Math.max(alike, counts[k]);
+    }
+    var score = decimal ? 0 : (having + alike) / Math.max(1, lines);
+    if (score > most) {
+      most = score;
+      best = sep;
+    }
+  });
+  return best;
 }
 
 /*
@@ -1067,10 +1158,11 @@ function unlocked(bytes) {
   });
 }
 
-vwFetchDoc("buffer")
+var guessed = null;
+vwFetchDoc("buffer", WORKBOOK_EXT.test(vwExt) ? null : function (label) { guessed = label; })
   .then(function (buf) { return unlocked(new Uint8Array(buf)); })
   .then(function (bytes) {
-    var wb = readWorkbook(bytes);
+    var wb = readWorkbook(bytes, guessed);
     if (!wb.SheetNames.length) throw new Error("The workbook has no sheets");
     var root = document.documentElement;
     var tabs = document.getElementById("tabs");

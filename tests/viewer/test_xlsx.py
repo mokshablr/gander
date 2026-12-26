@@ -61,6 +61,79 @@ def test_a_latin1_csv_still_reads_as_latin1(viewer, page):
     assert "Grüße" in text
 
 
+# What a cell shows, by its address
+SHOWN = "(address) => { const td = vwCellAt(address); return td && td.textContent; }"
+
+
+@pytest.fixture
+def csv(viewer, page, made):
+    """Opens [data] as a file, a .csv unless [name] says otherwise, and answers a reader of its cells"""
+    def opens(data, name="export.csv", **served):
+        viewer("xlsx.html", made(name, data), **served)
+        wait_for_sheet(page)
+        wait_until_done(page)
+        return lambda *cells: [page.evaluate(SHOWN, a) for a in cells]
+    return opens
+
+
+@pytest.mark.parametrize("head", ["TABLE_NAME", "ID;P", "<name>"])
+def test_a_csv_is_not_taken_for_another_format_by_its_first_letters(csv, head):
+    """TABLE is how a DIF file starts, and SheetJS showed an export of a database's tables as an empty sheet"""
+    sep = ";" if ";" in head else ","
+    cells = csv(f"{head}{sep}COLUMN{sep}LAST\norders{sep}id{sep}x\norders{sep}total{sep}y\n")
+    assert cells("A2", "B3") == ["orders", "total"]
+
+
+@pytest.mark.parametrize("name", ["export.csv", "export"])
+def test_a_csv_in_a_windows_code_page_is_read_in_the_one_the_app_finds(csv, name):
+    """The guess is TextEncoding.kt's, as in the text viewer; as Latin-1 both were garbage"""
+    text = "Город,Цена\nМосква,5\n"
+    assert csv(text.encode("cp1251"), name, encoding="windows-1251")("A1", "A2") == ["Город", "Москва"]
+
+
+def test_a_csv_the_app_has_no_guess_for_keeps_windows_euro_sign_and_quotes(csv):
+    text = "item,price\ncafé “Bon” – large,€5\n"
+    assert csv(text.encode("cp1252"))("A2", "B2") == ["café “Bon” – large", "€5"]
+
+
+@pytest.mark.parametrize("encoding", ["utf-16-le", "utf-16-be", "utf-8"])
+def test_a_csv_with_a_byte_order_mark_is_read_by_it(csv, encoding):
+    """Excel's "Unicode text" is UTF-16 split at tabs"""
+    cells = csv("\ufeffTABLE\tÅrs\nМосква\t1,5\n".encode(encoding))
+    assert cells("A1", "B1", "A2", "B2") == ["TABLE", "Års", "Москва", "1,5"]
+
+
+@pytest.mark.parametrize("text, shown", [
+    ("x;y\n1,5;2,5\n3,5;4,5\n", ["1,5", "2,5"]),
+    # No heading, so commas and semicolons are each on every line as often
+    ("1,5;2,5\n3,5;4,5\n", ["3,5", "4,5"]),
+    ("a\tb\n1,5\t2,5;3\n", ["1,5", "2,5;3"]),
+    ("a|b\nx, y|z\n", ["x, y", "z"]),
+    # Split at commas, with text or lists holding the others
+    ("name,tags\nJo,red;blue;green;grey\n", ["Jo", "red;blue;green;grey"]),
+    ("name,tags\n\"Lee; Jo\",\"a;b\"\n", ["Lee; Jo", "a;b"]),
+    # Separators and line breaks inside quotes are the field's own
+    ('name;note\n"one, two, three;\nfour, five";end\n', ["one, two, three; four, five", "end"]),
+    ("sep=;\r\na,b;c\r\nd,e;f\r\n", ["d,e", "f"]),
+    ("sep=^\na,b^c\nd,e^f\n", ["d,e", "f"]),
+    ("title\nplain words\nmore\n", ["plain words", ""]),
+])
+def test_a_csv_is_split_at_its_own_separator(csv, text, shown):
+    """SheetJS takes the character there is most of, so numbers written 1,5 were split in two"""
+    assert csv(text)("A2", "B2") == shown
+
+
+@pytest.mark.parametrize("fixture", ["budget.xlsx", "budget.xls", "budget.ods"])
+def test_a_workbook_named_csv_opens_as_the_workbook_it_is(csv, page, fixture_path, fixture):
+    csv(fixture_path(fixture).read_bytes())
+    assert "Surveying" in page.text_content("#sheet")
+    assert len(page.query_selector_all("#tabs button")) > 1
+
+
+def test_a_web_page_named_csv_opens_as_the_table_in_it(csv):
+    assert csv("<html><body><table><tr><td>City</td><td>5</td></tr></table></body></html>")("A1", "B1") == ["City", "5"]
+
+
 @pytest.mark.parametrize("name, declared", [
     ("budget.xltx", "application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml"),
     ("budget.xlsm", "application/vnd.ms-excel.sheet.macroEnabled.main+xml"),

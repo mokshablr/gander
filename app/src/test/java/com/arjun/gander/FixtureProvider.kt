@@ -1,7 +1,5 @@
 package com.arjun.gander
 
-import android.content.ContentProvider
-import android.content.ContentValues
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
@@ -22,7 +20,7 @@ import org.robolectric.Robolectric
  * A URI is content://test.fixtures/<fixture name>. One that misbehaves is
  * simulated by name: see [BROKEN].
  */
-internal class FixtureProvider : ContentProvider() {
+internal class FixtureProvider : FakeProvider() {
 
     companion object {
         const val AUTHORITY = "test.fixtures"
@@ -69,8 +67,6 @@ internal class FixtureProvider : ContentProvider() {
         return uriFor(name)
     }
 
-    override fun onCreate() = true
-
     private fun nameOf(uri: Uri): String = uri.lastPathSegment.orEmpty()
 
     private fun fileFor(uri: Uri): File {
@@ -108,13 +104,4 @@ internal class FixtureProvider : ContentProvider() {
         if (nameOf(uri) in SLOW_STAND_INS) gate.await()
         return ParcelFileDescriptor.open(fileFor(uri), ParcelFileDescriptor.MODE_READ_ONLY)
     }
-
-    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
-    override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
-    override fun update(
-        uri: Uri,
-        values: ContentValues?,
-        selection: String?,
-        args: Array<out String>?
-    ) = 0
 }

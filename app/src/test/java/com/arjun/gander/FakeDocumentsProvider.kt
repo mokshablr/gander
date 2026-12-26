@@ -1,7 +1,5 @@
 package com.arjun.gander
 
-import android.content.ContentProvider
-import android.content.ContentValues
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
@@ -21,7 +19,7 @@ import org.robolectric.Robolectric
  * of a tree, and what the viewer asks of a file opened from one: its name,
  * its bytes, and where it sits in the folder that was added.
  */
-internal class FakeDocumentsProvider : ContentProvider() {
+internal class FakeDocumentsProvider : FakeProvider() {
 
     companion object {
         const val AUTHORITY = "test.documents"
@@ -72,8 +70,6 @@ internal class FakeDocumentsProvider : ContentProvider() {
 
     private fun parentOf(docId: String): String? =
         folders.entries.firstOrNull { (_, children) -> children.any { it.docId == docId } }?.key
-
-    override fun onCreate() = true
 
     override fun query(
         uri: Uri,
@@ -147,12 +143,4 @@ internal class FakeDocumentsProvider : ContentProvider() {
         if (path.first() != top) throw FileNotFoundException("$uri is not inside $top")
         return Bundle().apply { putParcelable("result", DocumentsContract.Path(null, path)) }
     }
-    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
-    override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
-    override fun update(
-        uri: Uri,
-        values: ContentValues?,
-        selection: String?,
-        args: Array<out String>?
-    ) = 0
 }

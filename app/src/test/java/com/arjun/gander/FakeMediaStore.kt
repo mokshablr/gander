@@ -2,7 +2,6 @@ package com.arjun.gander
 
 import android.app.PendingIntent
 import android.content.ClipData
-import android.content.ContentProvider
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Intent
@@ -19,7 +18,7 @@ import org.robolectric.Robolectric
  * that entry's media type, and createTrashRequest and createDeleteRequest, which hand back the
  * prompt to open.
  */
-internal class FakeMediaStore : ContentProvider() {
+internal class FakeMediaStore : FakeProvider() {
 
     companion object {
         /** The phone's own storage, as the store names it. */
@@ -81,14 +80,5 @@ internal class FakeMediaStore : ContentProvider() {
         return MatrixCursor(arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE)).apply { addRow(arrayOf<Any>(type)) }
     }
 
-    override fun onCreate() = true
     override fun getType(uri: Uri): String? = null
-    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
-    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
-    override fun update(
-        uri: Uri,
-        values: ContentValues?,
-        selection: String?,
-        selectionArgs: Array<out String>?
-    ) = 0
 }

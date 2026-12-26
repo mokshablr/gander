@@ -1,7 +1,5 @@
 package com.arjun.gander
 
-import android.content.ContentProvider
-import android.content.ContentValues
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
@@ -19,7 +17,7 @@ import org.robolectric.Robolectric
  * for. So "w" empties a file as Android's storage does, which is what Save a copy must not do to
  * one already there.
  */
-internal class DiskDocumentsProvider : ContentProvider() {
+internal class DiskDocumentsProvider : FakeProvider() {
 
     companion object {
         const val AUTHORITY = "test.disk"
@@ -53,8 +51,6 @@ internal class DiskDocumentsProvider : ContentProvider() {
     fun bytes(id: String): ByteArray? = File(dir, id).takeIf { it.exists() }?.readBytes()
 
     private fun fileFor(uri: Uri): File = File(dir, DocumentsContract.getDocumentId(uri))
-
-    override fun onCreate() = true
 
     override fun query(
         uri: Uri,
@@ -96,12 +92,4 @@ internal class DiskDocumentsProvider : ContentProvider() {
     }
 
     override fun getType(uri: Uri): String? = null
-    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
-    override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
-    override fun update(
-        uri: Uri,
-        values: ContentValues?,
-        selection: String?,
-        args: Array<out String>?
-    ) = 0
 }

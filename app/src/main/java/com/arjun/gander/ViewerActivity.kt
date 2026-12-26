@@ -1333,6 +1333,10 @@ open class ViewerActivity : AppCompatActivity() {
         search.close()
         // Kept before it is forgotten, so Reload comes back to this page rather than the top.
         readout.save()
+        val goneBar = findViewById<MaterialToolbar>(R.id.toolbar)
+        // Delete goes, whose photos were in the page that has gone, with the picking of several.
+        // Ahead of the readout, since ending the picking says again which photo is on screen.
+        photos.pageGone(goneBar.menu)
         // Night mode goes with the search item: the channel both of them speak over is
         // closed below, so leaving either on screen offers a control that does nothing, and
         // night mode would go on rewriting the stored preference at a port nothing hears.
@@ -1340,12 +1344,9 @@ open class ViewerActivity : AppCompatActivity() {
         // and Text size would change the stored size with nothing on screen to show for it.
         // And Print has no document to print until Reload brings it back.
         takeDocumentControls()
-        val goneBar = findViewById<MaterialToolbar>(R.id.toolbar)
         // The line under an unknown file's name says how the page was shown, and the page is
         // gone. Reload reads the file's first bytes again and writes it back. Issue #51.
         goneBar.subtitle = null
-        // And Delete, whose photos were in the page that has gone, with the picking of several
-        photos.pageGone(goneBar.menu)
         readout.listedContents = emptyList()
         // The page can no longer answer Back either
         coverBackCallback.isEnabled = false

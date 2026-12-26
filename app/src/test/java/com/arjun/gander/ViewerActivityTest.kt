@@ -1818,9 +1818,8 @@ class ViewerActivityTest {
         assertThat(viewFromGander(picked, "image/jpeg").deleteItem().isVisible).isFalse()
     }
 
-    /** The folder's photos were in the page a moving one plays in, and Delete goes with that page. */
-    @Test
-    fun deleteGoesWithARendererThatHasGone() {
+    /** A folder on the phone's storage, holding a photo that moves, which its page plays, and a still one. */
+    private fun clipsFolder(): Uri {
         FakeDocumentsProvider.install(EXTERNAL_STORAGE_AUTHORITY)
             .folder(
                 "primary:Clips", "Clips",
@@ -1829,8 +1828,13 @@ class ViewerActivityTest {
             )
             .contents("primary:Clips/m.webp", Fixtures.bytes("moving.webp"))
             .contents("primary:Clips/s.jpg", Fixtures.bytes("exif-1.jpg"))
-        val tree = FakeDocumentsProvider.treeUri("primary:Clips", EXTERNAL_STORAGE_AUTHORITY)
-        val viewer = openedFrom(tree, "primary:Clips/m.webp")
+        return FakeDocumentsProvider.treeUri("primary:Clips", EXTERNAL_STORAGE_AUTHORITY)
+    }
+
+    /** The folder's photos were in the page a moving one plays in, and Delete goes with that page. */
+    @Test
+    fun deleteGoesWithARendererThatHasGone() {
+        val viewer = openedFrom(clipsFolder(), "primary:Clips/m.webp")
         assertThat(viewer.deleteItem().isVisible).isTrue()
 
         val web = viewer.webViews().single()
@@ -1838,6 +1842,22 @@ class ViewerActivityTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         assertThat(viewer.deleteItem().isVisible).isFalse()
+    }
+
+    /** Ending the picking names the photo on screen again, and its count came back over the card. */
+    @Test
+    fun theCountGoesWithARendererThatHasGoneWhilePhotosWerePicked() {
+        val viewer = openedFrom(clipsFolder(), "primary:Clips/m.webp")
+        val count = viewer.get().findViewById<TextView>(R.id.pageIndicator)
+        viewer.tap(R.id.action_select)
+        assertThat(viewer.title()).isEqualTo(context.getString(R.string.select_photos))
+
+        val web = viewer.webViews().single()
+        web.webViewClient.onRenderProcessGone(web, rendererReclaimed())
+
+        assertThat(viewer.get().findViewById<TextView>(R.id.renderGoneTitle)).isNotNull()
+        assertThat(viewer.title()).isEqualTo("m.webp")
+        assertThat(count.visibility).isEqualTo(android.view.View.GONE)
     }
 
     /**

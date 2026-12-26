@@ -198,7 +198,8 @@ MEASURED_PAGES = """() => {
     lines: [...s.querySelectorAll(':scope > article')].map(a => a.innerText).join('\\n')
       .split('\\n').map(l => l.trim()).filter(Boolean),
     footer: [...s.querySelectorAll(':scope > footer')].map(f => f.innerText.trim()).join(' | '),
-    over: s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).minHeight)
+    over: s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).minHeight),
+    past: s.getBoundingClientRect().height - parseFloat(getComputedStyle(s).minHeight)
   }));
 }"""
 
@@ -411,20 +412,11 @@ SECTIONS = "word-measured-sections.docx"
 TAILS = "word-measured-tails.docx"
 TABLES = "word-measured-tables.docx"
 
-PAGES_PAST = """() => {
-  document.querySelector('.docx-wrapper').style.setProperty('--vw-page-zoom', '1');
-  return [...document.querySelectorAll('.docx-wrapper > section.docx')].map(s => ({
-    lines: [...s.querySelectorAll(':scope > article')].map(a => a.innerText).join('\\n')
-      .split('\\n').map(l => l.trim()).filter(Boolean),
-    past: s.getBoundingClientRect().height - parseFloat(getComputedStyle(s).minHeight)
-  }));
-}"""
-
 
 def fitted(viewer, page, fixture):
     open_word(viewer, page, fixture)
     assert page.evaluate("vwPages.measure") is True
-    return page.evaluate(PAGES_PAST)
+    return page.evaluate(MEASURED_PAGES)
 
 
 @pytest.mark.parametrize("fixture", [FIT, NOTES, TAILS])

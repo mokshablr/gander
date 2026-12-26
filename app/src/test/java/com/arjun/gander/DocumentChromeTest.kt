@@ -419,8 +419,6 @@ class DocumentChromeTest {
             .build()
     }
 
-    private fun View.padding() = listOf(paddingLeft, paddingTop, paddingRight, paddingBottom)
-
     private fun View.margins() = (layoutParams as ViewGroup.MarginLayoutParams).let { listOf(it.bottomMargin, it.marginEnd) }
 
     @Test

@@ -62,31 +62,11 @@ class NightChromeTest {
         return closing.build(ViewerActivity::class.java, intent).setup().get()
     }
 
-    /** The app's colours as a phone set to dark has them. */
-    private val night: Context by lazy {
-        val conf = Configuration(context.resources.configuration)
-        conf.uiMode = (conf.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
-            Configuration.UI_MODE_NIGHT_YES
-        context.createConfigurationContext(conf)
-    }
+    private val night: Context by lazy { context.atNight() }
 
     private fun Context.color(id: Int) = ContextCompat.getColor(this, id)
 
-    /**
-     * Text as a phone set to dark draws it. Not gander_on_surface: Material's night theme names
-     * its own grey for android:textColorPrimary rather than pointing it at the role, so that is
-     * what the toolbar's title and the search box already show on a dark phone.
-     */
-    private val nightText: Int by lazy { textColour(ContextThemeWrapper(night, R.style.Theme_Gander)) }
-
-    private fun textColour(themed: Context): Int {
-        val values = themed.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
-        try {
-            return values.getColorStateList(0)!!.defaultColor
-        } finally {
-            values.recycle()
-        }
-    }
+    private val nightText: Int by lazy { context.nightText() }
 
     /** Each part NightChrome paints, as the colour a reader sees it in. */
     private data class Parts(

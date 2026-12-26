@@ -3,7 +3,6 @@ package com.arjun.gander
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
@@ -17,13 +16,9 @@ import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.webkit.WebView
 import android.widget.FrameLayout
-import android.widget.TextView
-import androidx.appcompat.view.ContextThemeWrapper
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
 import androidx.media3.ui.PlayerView
 import androidx.test.core.app.ApplicationProvider
@@ -108,46 +103,6 @@ class OverChromeTest {
     private val ViewerActivity.player
         get() = container.children.filterIsInstance<PlayerView>().single()
 
-    private val statusBar = Insets.of(0, 63, 0, 0)
-    private val navigationBar = Insets.of(0, 0, 0, 126)
-
-    /** The phone's bars, shown, with three buttons at the bottom: they take taps, as the status bar does. */
-    private fun bars(): WindowInsetsCompat {
-        val tappable = Insets.add(statusBar, navigationBar)
-        return WindowInsetsCompat.Builder()
-            .setInsets(WindowInsetsCompat.Type.statusBars(), statusBar)
-            .setInsets(WindowInsetsCompat.Type.navigationBars(), navigationBar)
-            .setInsets(WindowInsetsCompat.Type.tappableElement(), tappable)
-            .setInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars(), statusBar)
-            .setInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars(), navigationBar)
-            .setInsetsIgnoringVisibility(WindowInsetsCompat.Type.tappableElement(), tappable)
-            .setVisible(WindowInsetsCompat.Type.systemBars(), true)
-            .build()
-    }
-
-    private fun View.padding() = listOf(paddingLeft, paddingTop, paddingRight, paddingBottom)
-
-    /** The app's colours as a phone set to dark has them. */
-    private val night: Context by lazy {
-        val conf = Configuration(context.resources.configuration)
-        conf.uiMode = (conf.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
-            Configuration.UI_MODE_NIGHT_YES
-        context.createConfigurationContext(conf)
-    }
-
-    private fun nightText(): Int {
-        val values = ContextThemeWrapper(night, R.style.Theme_Gander)
-            .obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
-        try {
-            return values.getColorStateList(0)!!.defaultColor
-        } finally {
-            values.recycle()
-        }
-    }
-
-    private fun MaterialToolbar.titleColour(): Int =
-        children.filterIsInstance<TextView>().first { it.text == title }.currentTextColor
-
     private fun ViewerActivity.barsAreUp(): Boolean {
         val up = top.visibility == View.VISIBLE && top.alpha == 1f
         val gone = top.visibility == View.INVISIBLE && top.alpha == 0f
@@ -166,12 +121,12 @@ class OverChromeTest {
 
         assertThat(viewer.top.parent).isSameInstanceAs(viewer.stage)
         assertThat((viewer.top.background as MaterialShapeDrawable).fillColor?.defaultColor).isEqualTo(Color.BLACK)
-        assertThat(viewer.toolbar.titleColour()).isEqualTo(nightText())
+        assertThat(viewer.toolbar.titleColour()).isEqualTo(context.nightText())
         assertThat(WindowCompat.getInsetsController(viewer.window, viewer.window.decorView)
             .isAppearanceLightStatusBars).isFalse()
 
         // The photo fills the screen, and the bar's strip reaches up behind the clock
-        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars())
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, phoneBars(buttons = true))
         assertThat(viewer.root.padding()).isEqualTo(listOf(0, 0, 0, 0))
         assertThat(viewer.top.padding()).isEqualTo(listOf(0, 63, 0, 0))
     }
@@ -215,7 +170,7 @@ class OverChromeTest {
         val lift = (card.readout.indicator.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
         val viewer = folderPhoto()
 
-        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars())
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, phoneBars(buttons = true))
 
         assertThat((viewer.readout.indicator.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin)
             .isEqualTo(lift + navigationBar.bottom)
@@ -276,10 +231,10 @@ class OverChromeTest {
         assertThat(viewer.top.parent).isSameInstanceAs(viewer.stage)
         assertThat((viewer.top.background as ColorDrawable).color)
             .isEqualTo(ContextCompat.getColor(context, R.color.audio_backdrop))
-        assertThat(viewer.toolbar.titleColour()).isEqualTo(nightText())
+        assertThat(viewer.toolbar.titleColour()).isEqualTo(context.nightText())
 
         // Its controls keep clear of what takes a tap, as a video's do
-        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars())
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, phoneBars(buttons = true))
         assertThat(viewer.root.padding()).isEqualTo(listOf(0, 0, 0, 0))
         assertThat(viewer.player.findViewById<View>(androidx.media3.ui.R.id.exo_controller).padding())
             .isEqualTo(listOf(0, 63, 0, 126))

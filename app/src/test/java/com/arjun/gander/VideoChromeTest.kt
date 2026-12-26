@@ -3,7 +3,6 @@ package com.arjun.gander
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
-import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Looper
@@ -14,12 +13,8 @@ import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import android.webkit.WebView
 import android.widget.FrameLayout
-import android.widget.TextView
-import androidx.appcompat.view.ContextThemeWrapper
-import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
 import androidx.media3.common.VideoSize
 import androidx.media3.ui.PlayerView
@@ -104,29 +99,6 @@ class VideoChromeTest {
     /** The card for a file Gander can't open, with its title bar above it: where a video that will not play ends up. */
     private fun card(): ViewerActivity = open(FixtureProvider.uriNamed("opaque.xyz", "slides.key")).get()
 
-    private val statusBar = Insets.of(0, 63, 0, 0)
-    private val navigationBar = Insets.of(0, 0, 0, 126)
-
-    /**
-     * The phone's bars, shown or hidden: where they can be stays the same either way. What takes a
-     * tap is the status bar, and the navigation bar only when it has [buttons]: the handle of
-     * gesture navigation takes swipes, and taps under it reach the app.
-     */
-    private fun bars(shown: Boolean, buttons: Boolean = false): WindowInsetsCompat {
-        val tappable = if (buttons) Insets.add(statusBar, navigationBar) else statusBar
-        return WindowInsetsCompat.Builder()
-            .setInsets(WindowInsetsCompat.Type.statusBars(), if (shown) statusBar else Insets.NONE)
-            .setInsets(WindowInsetsCompat.Type.navigationBars(), if (shown) navigationBar else Insets.NONE)
-            .setInsets(WindowInsetsCompat.Type.tappableElement(), if (shown) tappable else Insets.NONE)
-            .setInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars(), statusBar)
-            .setInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars(), navigationBar)
-            .setInsetsIgnoringVisibility(WindowInsetsCompat.Type.tappableElement(), tappable)
-            .setVisible(WindowInsetsCompat.Type.systemBars(), shown)
-            .build()
-    }
-
-    private fun View.padding() = listOf(paddingLeft, paddingTop, paddingRight, paddingBottom)
-
     private fun ViewerActivity.paddings(): List<List<Int>> = listOf(
         root.padding(),
         top.padding(),
@@ -137,9 +109,9 @@ class VideoChromeTest {
     fun thePictureFillsTheScreenAndNothingMovesWhenTheBarsGo() {
         val viewer = video().get()
 
-        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars(shown = true))
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, phoneBars())
         val shown = viewer.paddings()
-        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars(shown = false))
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, phoneBars(shown = false))
 
         assertThat(shown).isEqualTo(listOf(
             listOf(0, 0, 0, 0),
@@ -156,9 +128,9 @@ class VideoChromeTest {
     fun withThreeButtonNavigationTheControlsStayAboveTheButtons() {
         val viewer = video().get()
 
-        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars(shown = true, buttons = true))
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, phoneBars(buttons = true))
         val shown = viewer.paddings()
-        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars(shown = false, buttons = true))
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, phoneBars(shown = false, buttons = true))
 
         assertThat(shown.last()).isEqualTo(listOf(0, 63, 0, 126))
         assertThat(viewer.paddings()).isEqualTo(shown)
@@ -168,32 +140,12 @@ class VideoChromeTest {
     // Its colours
     // ---------------------------------------------------------------
 
-    /** The app's colours as a phone set to dark has them. */
-    private val night: Context by lazy {
-        val conf = Configuration(context.resources.configuration)
-        conf.uiMode = (conf.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
-            Configuration.UI_MODE_NIGHT_YES
-        context.createConfigurationContext(conf)
-    }
-
-    private fun textColour(themed: Context): Int {
-        val values = themed.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
-        try {
-            return values.getColorStateList(0)!!.defaultColor
-        } finally {
-            values.recycle()
-        }
-    }
-
-    private fun MaterialToolbar.titleColour(): Int =
-        children.filterIsInstance<TextView>().first { it.text == title }.currentTextColor
-
     private fun View.surface(): Int? = (background as? MaterialShapeDrawable)?.fillColor?.defaultColor
 
     /** A film is dark whatever the phone is set to, and the bar over it is black, with pale icons. */
     @Test
     fun onAPhoneSetToLightTheBarOverAVideoTakesTheNightColours() {
-        val nightText = textColour(ContextThemeWrapper(night, R.style.Theme_Gander))
+        val nightText = context.nightText()
         val viewer = video().get()
 
         assertThat(viewer.top.surface()).isEqualTo(Color.BLACK)
@@ -436,7 +388,7 @@ class VideoChromeTest {
         assertThat(viewer.toolbar.elevation).isEqualTo(card.toolbar.elevation)
         assertThat(viewer.requestedOrientation).isEqualTo(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
         // And it keeps clear of the bars again
-        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars(shown = true))
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, phoneBars())
         assertThat(viewer.root.padding()).isEqualTo(listOf(0, 63, 0, 126))
     }
 

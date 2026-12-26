@@ -134,6 +134,10 @@ class ViewerActivityTest {
         return closing.build(ViewerActivity::class.java, intent).setup()
     }
 
+    /** [start] for a file one of Gander's own lists opens, by the viewer's internal name and with no type. */
+    private fun startInGander(uri: Uri): ActivityController<ViewerActivity> =
+        start(Intent().setComponent(ComponentName(context, ViewerActivity.INTERNAL_VIEWER)).setData(uri))
+
     private fun ActivityController<ViewerActivity>.container(): FrameLayout =
         get().findViewById(R.id.container)
 
@@ -391,10 +395,8 @@ class ViewerActivityTest {
     fun aPdfInsideAZipOnALockedWebViewKeepsTheCard() {
         lockedWebView()
         for (stored in listOf(true, false)) {
-            val intent = Intent()
-                .setComponent(ComponentName(context, ViewerActivity.INTERNAL_VIEWER))
-                .setData(pdfInAZip(stored))
-            val viewer = handingOver(true) { start(intent) }
+            val pdf = pdfInAZip(stored)
+            val viewer = handingOver(true) { startInGander(pdf) }
             assertThat("stored $stored: ${viewer.pageName()}").isEqualTo("stored $stored: pdf.html")
             assertThat(viewer.loadedUrl()).contains("&locked=1")
         }
@@ -469,10 +471,8 @@ class ViewerActivityTest {
     fun theCardHasNoSimpleViewForAPdfInsideAZip() {
         oldWebView()
         for (stored in listOf(true, false)) {
-            val intent = Intent()
-                .setComponent(ComponentName(context, ViewerActivity.INTERNAL_VIEWER))
-                .setData(pdfInAZip(stored))
-            val viewer = handingOver(true) { start(intent) }
+            val pdf = pdfInAZip(stored)
+            val viewer = handingOver(true) { startInGander(pdf) }
             assertThat(viewer.loadedUrl()).contains("&webview=114&needs=125")
             assertThat("stored $stored: ${viewer.loadedUrl()}").doesNotContain("&simple=")
         }
@@ -1116,11 +1116,8 @@ class ViewerActivityTest {
             .create(ArchiveProvider.authority(context))
             .get().writers = Executor { it.run() }
         val entries = zipEntries(file)
-        fun opened(name: String) = start(
-            Intent()
-                .setComponent(ComponentName(context, ViewerActivity.INTERNAL_VIEWER))
-                .setData(ArchiveProvider.uriFor(context, archive, entries.single { it.path == name }))
-        )
+        fun opened(name: String) =
+            startInGander(ArchiveProvider.uriFor(context, archive, entries.single { it.path == name }))
 
         for (name in listOf("stored.xyz", "packed.xyz")) {
             val controller = opened(name)
@@ -3223,18 +3220,20 @@ class ViewerActivityTest {
             .containsExactly(context.getString(R.string.archive_too_large))
     }
 
+    /** Gander's URI for plain.txt in archive.zip. */
+    private fun plainTextInAZip(): Uri = ArchiveProvider.uriFor(
+        context,
+        FixtureProvider.uriFor("archive.zip"),
+        ArchiveEntry("plain.txt", false, 0, EntryLocation(0, 8, 1, 1, 0)),
+    )
+
     /**
      * ArchiveProvider reads whatever archive its URI names, with Gander's access, so one of its
      * URIs arriving from another app is turned away rather than shown.
      */
     @Test
     fun aFileInsideAZipIsRefusedFromAnywhereButGandersOwnList() {
-        val entry = ArchiveProvider.uriFor(
-            context,
-            FixtureProvider.uriFor("archive.zip"),
-            ArchiveEntry("plain.txt", false, 0, EntryLocation(0, 8, 1, 1, 0)),
-        )
-        val controller = view(entry, "text/plain")
+        val controller = view(plainTextInAZip(), "text/plain")
         assertThat(controller.get().isFinishing).isTrue()
     }
 
@@ -3245,11 +3244,7 @@ class ViewerActivityTest {
      */
     @Test
     fun aFileInsideAZipIsRefusedHoweverItsAuthorityIsSpelled() {
-        val entry = ArchiveProvider.uriFor(
-            context,
-            FixtureProvider.uriFor("archive.zip"),
-            ArchiveEntry("plain.txt", false, 0, EntryLocation(0, 8, 1, 1, 0)),
-        )
+        val entry = plainTextInAZip()
         val spelled = entry.buildUpon().encodedAuthority("0@" + entry.encodedAuthority).build()
         assertThat(spelled.authority).isNotEqualTo(ArchiveProvider.authority(context))
         val controller = view(spelled, "text/plain")
@@ -3264,11 +3259,7 @@ class ViewerActivityTest {
      */
     @Test
     fun aFileInsideAZipIsRefusedWithItsAtSignEncodedToo() {
-        val entry = ArchiveProvider.uriFor(
-            context,
-            FixtureProvider.uriFor("archive.zip"),
-            ArchiveEntry("plain.txt", false, 0, EntryLocation(0, 8, 1, 1, 0)),
-        )
+        val entry = plainTextInAZip()
         val spelled = entry.buildUpon().encodedAuthority("0%40" + entry.encodedAuthority).build()
         assertThat(spelled.host).isNotEqualTo(ArchiveProvider.authority(context))
         assertThat(spelled.authority).isEqualTo("0@" + ArchiveProvider.authority(context))
@@ -3282,15 +3273,7 @@ class ViewerActivityTest {
      */
     @Test
     fun shareLeavesGanderOutOfTheList() {
-        val entry = ArchiveProvider.uriFor(
-            context,
-            FixtureProvider.uriFor("archive.zip"),
-            ArchiveEntry("plain.txt", false, 0, EntryLocation(0, 8, 1, 1, 0)),
-        )
-        val intent = Intent()
-            .setComponent(ComponentName(context, ViewerActivity.INTERNAL_VIEWER))
-            .setData(entry)
-        val activity = start(intent).get()
+        val activity = startInGander(plainTextInAZip()).get()
         activity.findViewById<MaterialToolbar>(R.id.toolbar).menu
             .performIdentifierAction(R.id.action_share, 0)
         val chooser = shadowOf(activity).nextStartedActivity
@@ -3320,10 +3303,7 @@ class ViewerActivityTest {
         Robolectric.buildContentProvider(ArchiveProvider::class.java)
             .create(ArchiveProvider.authority(context))
         val entry = zipEntries(file).single { it.path == "big.pdf" }
-        val intent = Intent()
-            .setComponent(ComponentName(context, ViewerActivity.INTERNAL_VIEWER))
-            .setData(ArchiveProvider.uriFor(context, archive, entry))
-        val controller = start(intent)
+        val controller = startInGander(ArchiveProvider.uriFor(context, archive, entry))
 
         assertThat(controller.loadedUrl()).contains("ranged=1")
         val response = controller.serve("/doc/file.pdf", "bytes=100-199")!!
@@ -3344,10 +3324,7 @@ class ViewerActivityTest {
         val length = context.contentResolver.openAssetFileDescriptor(uri, "r")!!.use { it.length }
         Positions.save(context, Positions.keyFor(context.contentResolver, uri, length)!!, 4, 6)
 
-        val intent = Intent()
-            .setComponent(ComponentName(context, ViewerActivity.INTERNAL_VIEWER))
-            .setData(uri)
-        val controller = start(intent)
+        val controller = startInGander(uri)
         assertThat(controller.loadedUrl()).contains("viewer/pdf.html")
         assertThat(controller.loadedUrl()).doesNotContain("resume=")
     }
@@ -3392,11 +3369,8 @@ class ViewerActivityTest {
             .create(ArchiveProvider.authority(context))
             .get().writers = java.util.concurrent.Executor { held += it }
         val entries = zipEntries(file)
-        fun urlOf(name: String): String = start(
-            Intent()
-                .setComponent(ComponentName(context, ViewerActivity.INTERNAL_VIEWER))
-                .setData(ArchiveProvider.uriFor(context, archive, entries.single { it.path == name }))
-        ).loadedUrl()
+        fun urlOf(name: String): String =
+            startInGander(ArchiveProvider.uriFor(context, archive, entries.single { it.path == name })).loadedUrl()
 
         assertThat(urlOf("stored.stl")).contains("viewer/model.html")
         assertThat(urlOf("stored.stl")).contains("&length=${stl.size}&")
@@ -3509,15 +3483,7 @@ class ViewerActivityTest {
 
     @Test
     fun theEntryAliasIsLetThrough() {
-        val entry = ArchiveProvider.uriFor(
-            context,
-            FixtureProvider.uriFor("archive.zip"),
-            ArchiveEntry("plain.txt", false, 0, EntryLocation(0, 8, 1, 1, 0)),
-        )
-        val intent = Intent()
-            .setComponent(ComponentName(context, ViewerActivity.INTERNAL_VIEWER))
-            .setData(entry)
-        val controller = start(intent)
+        val controller = startInGander(plainTextInAZip())
         assertThat(controller.get().isFinishing).isFalse()
         assertThat(controller.loadedUrl()).contains("viewer/text.html")
     }

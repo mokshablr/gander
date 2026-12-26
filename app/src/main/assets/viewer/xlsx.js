@@ -761,7 +761,8 @@ Sheet.prototype.fontOf = function (lookOf) {
  * text set to the left, to the left of text set to the right, both ways from centred text, and is
  * cut off at the first cell that holds something. Text that wraps, turns, fills or sits in a
  * merged range stays in its cell. A number does not run on, as in Excel, but by a hair: see
- * NUMBER_RUN_ON. Nor is it ever cut or broken, wherever it sits, since what is left reads as another. Each cell whose text is too wide for it and runs on nowhere is clipped.
+ * NUMBER_RUN_ON. Nor is it ever cut or broken, wherever it sits, since what is left reads as
+ * another. Each cell whose text is too wide for it and runs on nowhere is clipped.
  */
 Sheet.prototype.spill = function (cells, boundary) {
   for (var i = 0; i < cells.length; i++) {

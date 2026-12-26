@@ -24,6 +24,31 @@
 - Numbers in a sheet that end in a half are rounded as Excel rounds them: 2.675 shown to two places
   is 2.68, where it was 2.67, and -2.5 shown to none is -3.
 - 12 pt text in a `.doc` is drawn at 12 pt, where it took the size of the document's Normal style.
+- Each section of a `.doc` is drawn on its own paper, with its own margins, header and footer.
+  Every page took the first section's, and a landscape page was drawn upright.
+- Text in a `.doc` runs on after a continuous section break, as before columns, where it started a
+  new page.
+- Links in a `.doc` or `.rtf` work: a tap on a website, an email address or a phone number offers
+  to open it. It did nothing.
+- Lists in a `.doc` count as Word counts them: one restarted at 1 starts again, one given another
+  format shows it, and legal numbering reads 1.1, where it read I.1.
+- A footnote in a `.doc` marked with a star or a dagger keeps its words, which were missing.
+- Hebrew and Arabic paragraphs in a `.doc` are aligned and indented on the side they should be,
+  where many were on the opposite one.
+- A character style in a `.doc` changes only what it sets. A bold one could change the font, and
+  one at 10 pt did nothing.
+- Text after an index entry inside a `.doc` field is shown, where the rest of the field was hidden.
+- Word 95 files no longer show field codes such as `PAGE` in their text, and keep their line breaks.
+- Tables in a `.doc` or `.rtf`: a row that starts further right is drawn there. In a `.doc`, a page
+  break inside a row no longer splits its cells over two pages, and shading set on some of a row's
+  cells is drawn.
+- 12 pt footnotes in an `.rtf` are drawn at 12 pt, where they were 10, and Monotype Corsiva no
+  longer falls back to a typewriter face.
+- In an `.odt`, a superscript that was taken off sits on the line, and a picture set to the outside
+  keeps its gap from the text.
+- A `.ppt` outline shows slide numbers and leaves out custom dates, both of which were a star, and
+  keeps the bullet of a paragraph that only recolours it.
+- A damaged Word file whose page numbers in letters start in the billions opens, where it failed.
 - A note with a leader line in a `.dxf` is drawn level. The size of its arrowhead was taken as an
   angle, so it could stand at a slant or upside down.
 

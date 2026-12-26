@@ -4029,53 +4029,8 @@ def doc() -> None:
     word[0x800:0xA00] = chp_page
     word[0xA00:0xC00] = pap_page
 
-    # The compound file around them
-    END, FREE, FATSECT, NOSTREAM = 0xFFFFFFFE, 0xFFFFFFFF, 0xFFFFFFFD, 0xFFFFFFFF
-    header = bytearray(512)
-    header[0:8] = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
-    header[0x18:0x1A] = u16(0x3E)                            # minor version
-    header[0x1A:0x1C] = u16(3)
-    header[0x1C:0x1E] = u16(0xFFFE)                          # byte order
-    header[0x1E:0x20] = u16(9)                               # 512-byte sectors
-    header[0x20:0x22] = u16(6)                               # 64-byte mini sectors
-    header[0x2C:0x30] = u32(1)                               # one FAT sector
-    header[0x30:0x34] = u32(1)                               # directory at sector 1
-    header[0x38:0x3C] = u32(4096)
-    header[0x3C:0x40] = u32(END)
-    header[0x44:0x48] = u32(END)
-    header[0x4C:0x50] = u32(0)                               # the FAT is sector 0
-    for i in range(1, 109):
-        header[0x4C + i * 4:0x50 + i * 4] = u32(FREE)
-
-    fat = [FREE] * 128
-    fat[0] = FATSECT
-    fat[1] = END
-    for s in range(2, 9): fat[s] = s + 1
-    fat[9] = END
-    for s in range(10, 17): fat[s] = s + 1
-    fat[17] = END
-
-    def entry(name: str, kind: int, left, right, child, start, size):
-        e = bytearray(128)
-        raw = name.encode("utf-16-le") + b"\0\0"
-        e[0:len(raw)] = raw
-        e[64:66] = u16(len(raw))
-        e[66] = kind
-        e[67] = 1                                            # black
-        e[68:72] = u32(left)
-        e[72:76] = u32(right)
-        e[76:80] = u32(child)
-        e[116:120] = u32(start)
-        e[120:124] = u32(size)
-        return bytes(e)
-
-    directory = (
-        entry("Root Entry", 5, NOSTREAM, NOSTREAM, 1, END, 0) +
-        entry("WordDocument", 2, NOSTREAM, 2, NOSTREAM, 2, 4096) +
-        entry("1Table", 2, NOSTREAM, NOSTREAM, NOSTREAM, 10, 4096) +
-        bytes(128)
-    )
-    out = bytes(header) + b"".join(u32(v) for v in fat) + directory + bytes(word) + bytes(table)
+    # WordDocument first, as this file has always had them, though the format sorts 1Table before it
+    out = compound_file([("WordDocument", bytes(word)), ("1Table", bytes(table))])
     assert len(out) == 512 * 19
     (OUT / "legacy.doc").write_bytes(out)
     written(OUT / "legacy.doc")
@@ -4313,17 +4268,17 @@ def compound_file(streams) -> bytes:
     END, FREE, FATSECT, NOSTREAM = 0xFFFFFFFE, 0xFFFFFFFF, 0xFFFFFFFD, 0xFFFFFFFF
     header = bytearray(512)
     header[0:8] = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
-    header[0x18:0x1A] = u16(0x3E)
+    header[0x18:0x1A] = u16(0x3E)                            # minor version
     header[0x1A:0x1C] = u16(3)
-    header[0x1C:0x1E] = u16(0xFFFE)
-    header[0x1E:0x20] = u16(9)
-    header[0x20:0x22] = u16(6)
-    header[0x2C:0x30] = u32(1)
-    header[0x30:0x34] = u32(1)
+    header[0x1C:0x1E] = u16(0xFFFE)                          # byte order
+    header[0x1E:0x20] = u16(9)                               # 512-byte sectors
+    header[0x20:0x22] = u16(6)                               # 64-byte mini sectors
+    header[0x2C:0x30] = u32(1)                               # one FAT sector
+    header[0x30:0x34] = u32(1)                               # directory at sector 1
     header[0x38:0x3C] = u32(4096)
     header[0x3C:0x40] = u32(END)
     header[0x44:0x48] = u32(END)
-    header[0x4C:0x50] = u32(0)
+    header[0x4C:0x50] = u32(0)                               # the FAT is sector 0
     for i in range(1, 109):
         header[0x4C + i * 4:0x50 + i * 4] = u32(FREE)
 
@@ -4342,7 +4297,7 @@ def compound_file(streams) -> bytes:
         e[0:len(raw)] = raw
         e[64:66] = u16(len(raw))
         e[66] = kind
-        e[67] = 1
+        e[67] = 1                                            # black
         e[68:80] = u32(NOSTREAM) + u32(after) + u32(child)
         e[116:124] = u32(start) + u32(length)
         return bytes(e)

@@ -509,49 +509,9 @@ def raised_runs() -> None:
     fix_core_properties(doc)
     target = OUT / "raised-runs.docx"
     doc.save(str(target))
-    with_footnote(target, "MARKER", "Sampling began on the first dry day.")
+    with_footnotes(target, [("MARKER", 1, "Sampling began on the first dry day.")], raised=False)
     normalize_zip(target)
     written(target)
-
-
-def with_footnote(path: Path, marker: str, text: str) -> None:
-    """Turns the run reading [marker] into a reference to a footnote reading [text].
-
-    python-docx writes no footnotes, so the part, its relationship and its type
-    are added to the package by hand, as Word lays them out.
-    """
-    w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
-    with zipfile.ZipFile(path) as z:
-        items = {i.filename: z.read(i.filename) for i in z.infolist()}
-    assert "word/footnotes.xml" not in items, "the template has footnotes of its own"
-    body = items["word/document.xml"].decode()
-    assert body.count(f"<w:t>{marker}</w:t>") == 1
-    items["word/document.xml"] = body.replace(
-        f"<w:t>{marker}</w:t>", '<w:footnoteReference w:id="1"/>'
-    ).encode()
-    items["word/footnotes.xml"] = (
-        f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:footnotes {w}>'
-        '<w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>'
-        '<w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r>'
-        '<w:continuationSeparator/></w:r></w:p></w:footnote>'
-        f'<w:footnote w:id="1"><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:footnote>'
-        "</w:footnotes>"
-    ).encode()
-    rels = items["word/_rels/document.xml.rels"].decode()
-    items["word/_rels/document.xml.rels"] = rels.replace(
-        "</Relationships>",
-        '<Relationship Id="rIdFootnotes" Target="footnotes.xml" Type="http://schemas.'
-        'openxmlformats.org/officeDocument/2006/relationships/footnotes"/></Relationships>',
-    ).encode()
-    types = items["[Content_Types].xml"].decode()
-    items["[Content_Types].xml"] = types.replace(
-        "</Types>",
-        '<Override PartName="/word/footnotes.xml" ContentType="application/vnd.'
-        'openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>',
-    ).encode()
-    with zipfile.ZipFile(path, "w") as z:
-        for name, data in items.items():
-            z.writestr(name, data)
 
 
 # Stands where Word wrote w:lastRenderedPageBreak, its record of where a page began.
@@ -621,7 +581,7 @@ def word_pages() -> None:
     fix_core_properties(doc)
     target = OUT / "word-pages.docx"
     doc.save(str(target))
-    with_footnote(target, "MARKER", "Counted on the page that cites it.")
+    with_footnotes(target, [("MARKER", 1, "Counted on the page that cites it.")], raised=False)
 
     def edit(name, xml):
         xml = re.sub(r'<w:t( xml:space="preserve")?>' + re.escape(LRPB),
@@ -985,21 +945,26 @@ def word_measured_notes() -> None:
     written(target)
 
 
-def with_footnotes(target: Path, notes) -> None:
+def with_footnotes(target: Path, notes, raised=True) -> None:
     """
     Gives the saved file at [target] a footnotes part. [notes] holds (marker, id, text): the run
     that says only marker becomes a superscript reference to footnote id, as Word writes one, and
-    that note says text.
+    that note says text. Without [raised] the reference keeps the run's own properties.
+
+    python-docx writes no footnotes, so the part, its relationship and its type are added to the
+    package by hand, as Word lays them out.
     """
     w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
     with zipfile.ZipFile(target) as z:
         items = {i.filename: z.read(i.filename) for i in z.infolist()}
+    assert "word/footnotes.xml" not in items, "the template has footnotes of its own"
+    superscript = '<w:rPr><w:vertAlign w:val="superscript"/></w:rPr>' if raised else ""
     body, written_notes = items["word/document.xml"].decode(), ""
     for marker, k, text in notes:
         assert body.count(f"<w:t>{marker}</w:t>") == 1
         body = body.replace(
             f"<w:t>{marker}</w:t>",
-            f'<w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="{k}"/>',
+            f'{superscript}<w:footnoteReference w:id="{k}"/>',
         )
         written_notes += f'<w:footnote w:id="{k}"><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:footnote>'
     items["word/document.xml"] = body.encode()

@@ -5103,6 +5103,18 @@ EPUB_CONTAINER = (
     '</container>\n'
 )
 
+# One file a book names as encrypted, by its algorithm
+EPUB_ENCRYPTION = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" '
+    'xmlns:enc="http://www.w3.org/2001/04/xmlenc#">\n'
+    ' <enc:EncryptedData>\n'
+    '  <enc:EncryptionMethod Algorithm="{algorithm}"/>\n'
+    '  <enc:CipherData><enc:CipherReference URI="{path}"/></enc:CipherData>\n'
+    ' </enc:EncryptedData>\n'
+    '</encryption>\n'
+)
+
 
 def xhtml5(title: str, body: str, *, head: str = "", attrs: str = "") -> bytes:
     return (
@@ -5234,16 +5246,8 @@ def epub3() -> None:
         '.note { font-style: italic; }\n'
         '.byline { background-image: url("../images/mark.png"); background-repeat: no-repeat; padding-left: 56px; }\n'
     )
-    encryption = (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" '
-        'xmlns:enc="http://www.w3.org/2001/04/xmlenc#">\n'
-        ' <enc:EncryptedData>\n'
-        '  <enc:EncryptionMethod Algorithm="http://www.idpf.org/2008/embedding"/>\n'
-        '  <enc:CipherData><enc:CipherReference URI="OEBPS/fonts/hand.otf"/></enc:CipherData>\n'
-        ' </enc:EncryptedData>\n'
-        '</encryption>\n'
-    )
+    encryption = EPUB_ENCRYPTION.format(
+        algorithm="http://www.idpf.org/2008/embedding", path="OEBPS/fonts/hand.otf")
     members = [
         Member(b"mimetype", b"application/epub+zip", method=STORED),
         Member(b"META-INF/container.xml", EPUB_CONTAINER.format(path="OEBPS/package.opf").encode()),
@@ -5340,16 +5344,8 @@ def epub_locked() -> None:
         ' <spine><itemref idref="c"/></spine>\n'
         '</package>\n'
     )
-    encryption = (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" '
-        'xmlns:enc="http://www.w3.org/2001/04/xmlenc#">\n'
-        ' <enc:EncryptedData>\n'
-        '  <enc:EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#aes256-cbc"/>\n'
-        '  <enc:CipherData><enc:CipherReference URI="OEBPS/chapter.xhtml"/></enc:CipherData>\n'
-        ' </enc:EncryptedData>\n'
-        '</encryption>\n'
-    )
+    encryption = EPUB_ENCRYPTION.format(
+        algorithm="http://www.w3.org/2001/04/xmlenc#aes256-cbc", path="OEBPS/chapter.xhtml")
     members = [
         Member(b"mimetype", b"application/epub+zip", method=STORED),
         Member(b"META-INF/container.xml", EPUB_CONTAINER.format(path="OEBPS/package.opf").encode()),

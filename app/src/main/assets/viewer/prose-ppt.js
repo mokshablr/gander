@@ -18,6 +18,11 @@ var PPT_TITLE = { 0: 1, 6: 1 };
 var PPT_BULLETED = { 1: 1, 7: 1, 8: 1 };
 var PPT_NOTES = 2;
 
+/* The atoms that say what a "*" in a text stands for ([MS-PPT] 2.13.24): the slide's
+   number, then the three kinds of date, the header and the footer */
+var PPT_SLIDE_NUMBER = 0x0FD8;
+var PPT_FIELDS = { 0x0FD8: 1, 0x0FF7: 1, 0x0FF8: 1, 0x1015: 1, 0x0FF9: 1, 0x0FFA: 1 };
+
 function pptRecord(b, at, end) {
   if (at + 8 > end) return null;
   var head = docU16(b, at);
@@ -103,7 +108,7 @@ function pptParagraphs(t, slideNumber) {
   for (var f = 0; f < t.fields.length; f++) {
     var at = t.fields[f].at;
     if (chars[at] !== "*") continue;
-    chars[at] = t.fields[f].type === 0x0FF8 ? String(slideNumber) : "";
+    chars[at] = t.fields[f].type === PPT_SLIDE_NUMBER ? String(slideNumber) : "";
   }
   var styles = t.styles;
   var out = [];
@@ -146,7 +151,7 @@ function pptTexts(b, records) {
       cur.text = s;
     } else if (cur && r.type === 0x0FA1) {
       cur.styleRecord = r;
-    } else if (cur && (r.type === 0x0FF8 || r.type === 0x0FF7 || r.type === 0x0FF9 || r.type === 0x0FFA || r.type === 0x0FFB)) {
+    } else if (cur && PPT_FIELDS[r.type]) {
       cur.fields.push({ type: r.type, at: docU32(b, r.at) });
     }
   }

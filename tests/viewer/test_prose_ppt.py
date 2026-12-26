@@ -12,6 +12,7 @@ over 400 of them when it was written.
 import pytest
 
 from test_cards import contrast
+from test_prose_doc import compound, record, u16, u32
 
 TITLE = "Riverside Footbridge Survey"
 SECOND_TITLE = "Timeline: Brücke Süd"
@@ -176,3 +177,30 @@ def test_the_streams_choose_the_reader_whatever_the_name(viewer, page, fixture, 
         "(t) => document.querySelector('#container').textContent.includes(t)", arg=expect, timeout=20000)
     shown = page.query_selector(".vw-outline-note") is not None
     assert shown == (fixture == "outline.ppt")
+
+
+def deck(*texts):
+    """
+    A presentation of one slide, its texts in the slide list, each a list of records after its
+    type: a TextHeaderAtom starts a text, and what says how it is set follows its characters.
+    """
+    listed = record(0, 0, 0x03F3, bytes(12) + u32(256) + bytes(4))
+    for kind, words, *more in texts:
+        listed += record(0, 0, 0x0F9F, u32(kind)) + record(0, 0, 0x0FA0, words.encode("utf-16-le")) + b"".join(more)
+    return compound({"PowerPoint Document": record(15, 0, 0x03E8, record(15, 0, 0x0FF0, listed))})
+
+
+def test_a_slides_number_is_shown_and_its_dates_header_and_footer_are_not(viewer, page, made):
+    """
+    Each is a star in the text, and the record after it says which. The number's was taken for a
+    date's of the reader's own choosing, so a slide showed the star, and its number for its date,
+    and a date in a format of its own was a star too.
+    """
+    texts = [(4, f"{name} * here", record(0, 0, kind, u32(len(name) + 1) + bytes(more)))
+             for name, kind, more in [("Number", 0x0FD8, 0), ("Date", 0x0FF7, 4), ("Generic", 0x0FF8, 0),
+                                      ("Custom", 0x1015, 128), ("Header", 0x0FF9, 0), ("Footer", 0x0FFA, 0)]]
+    viewer("prose.html", made("fields.ppt", deck(*texts, (4, "A real * star"))))
+    page.wait_for_function("() => document.querySelector('.vw-paper > section')")
+    lines = page.eval_on_selector_all(".vw-body > p", "ps => ps.map(p => p.textContent)")
+    assert lines == ["Number 1 here", "Date  here", "Generic  here", "Custom  here", "Header  here", "Footer  here",
+                     "A real * star"]

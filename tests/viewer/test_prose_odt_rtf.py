@@ -715,3 +715,10 @@ def test_a_font_by_monotype_is_not_a_typewriters(viewer, page, made):
              r"\pard {\f1 invited}{\f2 listed}\par}")
     fonts = page.eval_on_selector_all(".vw-body span", "ss => ss.map(s => getComputedStyle(s).fontFamily)")
     assert fonts == ['"Monotype Corsiva", cursive', '"Andale Mono", monospace']
+
+
+def test_a_rich_text_footnote_at_twelve_points_is_drawn_at_twelve(viewer, page, made):
+    """The notes are set in 10 pt, and text at 12, the size of a sheet's, was left to take the size around it."""
+    open_rtf(viewer, page, made, RTF_HEAD + r"\pard Body{\super\chftn}{\footnote\pard\fs24 twelve {\fs22 eleven}\par}\par}")
+    assert font_size(page, "twelve ") == 16
+    assert round(font_size(page, "eleven"), 1) == 14.7

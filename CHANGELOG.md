@@ -23,6 +23,27 @@
   themselves, where most came out as a bullet.
 - Numbers in a sheet that end in a half are rounded as Excel rounds them: 2.675 shown to two places
   is 2.68, where it was 2.67, and -2.5 shown to none is -3.
+- A number too wide for a merged cell, or for one that wraps or fills, shows as ###. It was cut or
+  broken across lines, so 1,234,567.89 could read 1,234. Long text set to fill its cell no longer
+  runs over the next one.
+- A CSV opens in the encoding it was saved in, so euro signs, curly quotes and Cyrillic from Windows
+  come out right. One with decimal commas is split at its semicolons, and one whose first heading is
+  TABLE_NAME no longer opens empty.
+- Tapping a CSV's cell shows what the file has. Under 1,5 it also said 15, and under 3/4 a date.
+  Numbers in other sheets show Excel's 15 digits.
+- A number format with a condition, such as `[Red][<50]0;[Blue]0`, takes the right colour.
+- Conditional formatting is right for times of day, workbooks that count dates from 1904, weekend
+  rules with WEEKDAY, rules over several ranges and comparisons with an error.
+- A sheet with a data bar in a colour Gander can't work out opens. It said it could not be opened.
+- Find counts a word once where text runs on past frozen columns. It was counted twice.
+- Rows and columns frozen while a sheet was scrolled are the ones held. The first ones were held
+  instead.
+- Pictures and charts stay on their rows when wrapped text above makes rows taller.
+- A sheet set to hide its zeros hides them.
+- Black text stays black in a workbook whose own text is coloured, and an `.xls` whose own text is
+  coloured shows it.
+- A negative time in a workbook that counts from 1904 is shown. Its cell was empty.
+- A chart with no title is no longer named after its axis.
 - 12 pt text in a `.doc` is drawn at 12 pt, where it took the size of the document's Normal style.
 - Each section of a `.doc` is drawn on its own paper, with its own margins, header and footer.
   Every page took the first section's, and a landscape page was drawn upright.

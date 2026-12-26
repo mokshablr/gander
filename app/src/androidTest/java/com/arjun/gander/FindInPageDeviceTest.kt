@@ -1,6 +1,5 @@
 package com.arjun.gander
 
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.typeText
@@ -43,7 +42,7 @@ class FindInPageDeviceTest {
      */
     @Test
     fun aMatchOnASheetThatIsNotDrawnIsCountedInTheBar() {
-        ActivityScenario.launch<ViewerActivity>(DeviceFixtures.viewIntent("budget.xlsx")).use {
+        openFixture("budget.xlsx").use {
             onWebView()
                 .withElement(findElement(Locator.CSS_SELECTOR, "#sheet"))
                 .check(webMatches(getText(), containsString("Surveying")))

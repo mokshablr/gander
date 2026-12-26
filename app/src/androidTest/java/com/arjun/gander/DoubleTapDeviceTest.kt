@@ -44,9 +44,6 @@ class DoubleTapDeviceTest {
         DeviceFixtures.clear()
     }
 
-    private fun open(fixture: String): ActivityScenario<ViewerActivity> =
-        ActivityScenario.launch(DeviceFixtures.viewIntent(fixture))
-
     @Test
     fun aPdfPageZoomsInAboutThePlaceTappedAndBack() =
         zoomsInAboutThePlaceTappedAndBack("six-pages.pdf", PDF_DRAWN)
@@ -75,7 +72,7 @@ class DoubleTapDeviceTest {
      */
     @Test
     fun aPdfPinchedSmallerThanTheScreenComesBackOnADoubleTapWithoutTheWebViewZooming() {
-        open("six-pages.pdf").use { scenario ->
+        openFixture("six-pages.pdf").use { scenario ->
             WebViewProbe.await(scenario, PDF_DRAWN, "six-pages.pdf to be drawn")
             assertThat(WebViewProbe.eval(scenario, ZOOM)).isEqualTo("100")
 
@@ -98,7 +95,7 @@ class DoubleTapDeviceTest {
      */
     @Test
     fun aSheetZoomsItselfInAboutThePlaceTappedAndBack() {
-        open("budget.xlsx").use { scenario ->
+        openFixture("budget.xlsx").use { scenario ->
             WebViewProbe.await(scenario, STATUS_DONE, "budget.xlsx to be drawn")
             val opened = WebViewProbe.text(scenario, "String(vwSheetZoom())").toDouble()
             val before = sheetPlace(scenario)
@@ -163,7 +160,7 @@ class DoubleTapDeviceTest {
                 .apply { eraseColor(Color.GRAY) }
                 .compress(Bitmap.CompressFormat.JPEG, 80, out)
         }
-        return open("camera.jpg")
+        return openFixture("camera.jpg")
     }
 
     private fun photoZoomsAndComesBack(scenario: ActivityScenario<ViewerActivity>) {
@@ -175,7 +172,7 @@ class DoubleTapDeviceTest {
     }
 
     private fun zoomsInAboutThePlaceTappedAndBack(fixture: String, drawn: String) {
-        open(fixture).use { scenario ->
+        openFixture(fixture).use { scenario ->
             WebViewProbe.await(scenario, drawn, "$fixture to be drawn")
             assertThat(WebViewProbe.eval(scenario, ZOOM)).isEqualTo("100")
             val before = place(scenario)

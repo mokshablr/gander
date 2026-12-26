@@ -60,9 +60,6 @@ class BookDeviceTest {
         target.getSharedPreferences("viewer", Context.MODE_PRIVATE).edit().commit()
     }
 
-    private fun open(fixture: String) =
-        ActivityScenario.launch<ViewerActivity>(DeviceFixtures.viewIntent(fixture))
-
     private val opened = "!document.getElementById('epub-bar').hidden"
 
     /** The height of the letter epub.js watches, which grows and shrinks with the text zoom alone. */
@@ -129,7 +126,7 @@ class BookDeviceTest {
 
     @Test
     fun theSizeChosenFromTheMenuSizesTheTypeAndKeepsTheLineOnTop() {
-        open("harbour.epub").use { scenario ->
+        openFixture("harbour.epub").use { scenario ->
             WebViewProbe.await(scenario, opened, "the book to open")
             goTo(scenario, 2)
             // To the second line of a paragraph well down the chapter, which then is the place
@@ -195,7 +192,7 @@ class BookDeviceTest {
     @Test
     fun aPageOfAFixedSizeIsNotSized() {
         Settings.setTextSize(target, 150)
-        open("gazetteer.epub").use { scenario ->
+        openFixture("gazetteer.epub").use { scenario ->
             WebViewProbe.await(scenario, opened, "the book to open")
             val reflowing = number(scenario, gauge)
             goTo(scenario, 2)
@@ -210,7 +207,7 @@ class BookDeviceTest {
     /** The book's list is the app's, full screen, and Back puts it away and stays in the book. */
     @Test
     fun backClosesTheContentsAndStaysInTheBook() {
-        open("harbour.epub").use { scenario ->
+        openFixture("harbour.epub").use { scenario ->
             WebViewProbe.await(scenario, opened, "the book to open")
             chooseFromMenu(scenario, R.id.action_contents)
             onView(withId(R.id.contents_list)).inRoot(isDialog()).check(matches(isDisplayed()))

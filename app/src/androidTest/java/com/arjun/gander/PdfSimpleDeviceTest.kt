@@ -91,7 +91,7 @@ class PdfSimpleDeviceTest {
     @Test
     fun theCardOpensTheSimpleViewOnAWebViewAnUpdateWouldRaise() {
         whereTheCardOffersTheSimpleView()
-        ActivityScenario.launch<ViewerActivity>(DeviceFixtures.viewIntent("six-pages.pdf")).use { scenario ->
+        openFixture("six-pages.pdf").use { scenario ->
             WebViewProbe.await(scenario, "document.querySelector('.vw-simple-btn')", "the card's button")
             WebViewProbe.eval(scenario, "(function () { document.querySelector('.vw-simple-btn').click(); return 1; })()")
 

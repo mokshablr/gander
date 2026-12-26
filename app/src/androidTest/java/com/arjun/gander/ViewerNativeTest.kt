@@ -37,9 +37,6 @@ class ViewerNativeTest {
         DeviceFixtures.clear()
     }
 
-    private fun open(fixture: String) =
-        ActivityScenario.launch<ViewerActivity>(DeviceFixtures.viewIntent(fixture))
-
     private fun children(scenario: ActivityScenario<ViewerActivity>): List<View> {
         var found: List<View> = emptyList()
         scenario.onActivity { activity ->
@@ -55,7 +52,7 @@ class ViewerNativeTest {
      */
     @Test
     fun aPhotoOpensInTheTilingView() {
-        open("exif-1.jpg").use { scenario ->
+        openFixture("exif-1.jpg").use { scenario ->
             Thread.sleep(1500)
             val views = children(scenario)
             assertThat(views.filterIsInstance<SubsamplingScaleImageView>()).hasSize(1)
@@ -68,7 +65,7 @@ class ViewerNativeTest {
      */
     @Test
     fun aRotatedPhotoIsTurnedTheRightWayUp() {
-        open("exif-6.jpg").use { scenario ->
+        openFixture("exif-6.jpg").use { scenario ->
             Thread.sleep(1500)
             var orientation = -1
             scenario.onActivity { activity ->
@@ -84,7 +81,7 @@ class ViewerNativeTest {
      */
     @Test
     fun anAudioFileOpensTheAudioScreenRatherThanAVideoSurface() {
-        open("tone.wav").use { scenario ->
+        openFixture("tone.wav").use { scenario ->
             Thread.sleep(2000)
             var hasCover = false
             scenario.onActivity { activity ->
@@ -99,7 +96,7 @@ class ViewerNativeTest {
      * tiling view decoded, or "web" and the size the page decoded its picture at, when
      * Android's region decoder gave up and the viewer fell back to the page GIFs get.
      */
-    private fun drawnBy(fixture: String): String = open(fixture).use { scenario ->
+    private fun drawnBy(fixture: String): String = openFixture(fixture).use { scenario ->
         val deadline = SystemClock.uptimeMillis() + 10_000
         var drawn = ""
         while (drawn.isEmpty() && SystemClock.uptimeMillis() < deadline) {
@@ -155,7 +152,7 @@ class ViewerNativeTest {
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun assertPlays(name: String, mime: String, container: Int) {
         MadeVideo.write(DeviceFixtures.made(name), mime, container)
-        open(name).use { scenario ->
+        openFixture(name).use { scenario ->
             val deadline = SystemClock.uptimeMillis() + 15_000
             var size = ""
             var rendered = 0

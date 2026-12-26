@@ -88,9 +88,7 @@ class AccessibilityTest {
      */
     @Test
     fun theViewerToolbarPassesTheAccessibilityChecks() {
-        ActivityScenario.launch<ViewerActivity>(
-            DeviceFixtures.viewIntent("six-pages.pdf")
-        ).use {
+        openFixture("six-pages.pdf").use {
             checkFrom(onView(withId(R.id.toolbar)))
         }
     }
@@ -98,9 +96,7 @@ class AccessibilityTest {
     /** The screen with the find bar open, which is a row of controls of its own. */
     @Test
     fun theSearchBarPassesTheAccessibilityChecks() {
-        ActivityScenario.launch<ViewerActivity>(
-            DeviceFixtures.viewIntent("plain.txt")
-        ).use {
+        openFixture("plain.txt").use {
             Thread.sleep(1500)
             onView(withId(R.id.action_search)).perform(click())
             checkFrom(onView(withId(R.id.searchInput)))
@@ -150,9 +146,7 @@ class AccessibilityTest {
      */
     @Test
     fun theZipListPassesTheAccessibilityChecks() {
-        ActivityScenario.launch<ViewerActivity>(
-            DeviceFixtures.viewIntent("archive.zip")
-        ).use { scenario ->
+        openFixture("archive.zip").use { scenario ->
             awaitRows(scenario)
             // Checked once at the top, as the tap runs, and again inside a folder
             // whose files are the ones that say why they will not open
@@ -164,9 +158,7 @@ class AccessibilityTest {
     /** The box that asks for the password of a file in a zip, a dialog of Gander's own. */
     @Test
     fun theZipPasswordBoxPassesTheAccessibilityChecks() {
-        ActivityScenario.launch<ViewerActivity>(
-            DeviceFixtures.viewIntent("locked.zip")
-        ).use { scenario ->
+        openFixture("locked.zip").use { scenario ->
             awaitRows(scenario)
             onView(allOf(withId(R.id.title), withText("zipcrypto.txt"))).perform(click())
             checkFrom(onView(withText(R.string.password_title)).inRoot(isDialog()))
@@ -176,9 +168,7 @@ class AccessibilityTest {
     /** And the list of code pages a zip's names can be read in, which is long enough to scroll. */
     @Test
     fun theNameEncodingListPassesTheAccessibilityChecks() {
-        ActivityScenario.launch<ViewerActivity>(
-            DeviceFixtures.viewIntent("names-gbk.zip")
-        ).use { scenario ->
+        openFixture("names-gbk.zip").use { scenario ->
             awaitRows(scenario)
             scenario.onActivity { activity ->
                 activity.findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar)

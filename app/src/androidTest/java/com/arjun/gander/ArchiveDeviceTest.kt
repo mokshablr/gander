@@ -115,7 +115,7 @@ class ArchiveDeviceTest {
 
     @Test
     fun aZipOpensAsAListOfWhatIsInIt() {
-        ActivityScenario.launch<ViewerActivity>(DeviceFixtures.viewIntent("archive.zip")).use {
+        openFixture("archive.zip").use {
             assertThat(rows(it))
                 .containsExactly("nested", "photos", "private", "reports", "plain.txt").inOrder()
         }
@@ -124,7 +124,7 @@ class ArchiveDeviceTest {
     /** Tapped through the list, to a file that is compressed, so it arrives through the pipe. */
     @Test
     fun aCompressedFileOpensFromTheList() {
-        ActivityScenario.launch<ViewerActivity>(DeviceFixtures.viewIntent("archive.zip")).use {
+        openFixture("archive.zip").use {
             rows(it)
             onView(allOf(withId(R.id.title), withText("reports"))).perform(click())
             onView(allOf(withId(R.id.title), withText("notes.md"))).perform(click())
@@ -227,7 +227,7 @@ class ArchiveDeviceTest {
             "names-korean.zip" to listOf("문서", "사진"),
             "names-mac.zip" to listOf("Отчёт"),
         ).forEach { (fixture, folders) ->
-            ActivityScenario.launch<ViewerActivity>(DeviceFixtures.viewIntent(fixture)).use {
+            openFixture(fixture).use {
                 assertThat(rows(it)).containsExactlyElementsIn(folders).inOrder()
             }
         }
@@ -281,7 +281,7 @@ class ArchiveDeviceTest {
      */
     @Test
     fun aFileUnderAPasswordOpensOnceItIsTyped() {
-        ActivityScenario.launch<ViewerActivity>(DeviceFixtures.viewIntent("locked.zip")).use {
+        openFixture("locked.zip").use {
             rows(it)
             onView(allOf(withId(R.id.title), withText("zipcrypto.txt"))).perform(click())
             unlockWith("gander")
@@ -295,7 +295,7 @@ class ArchiveDeviceTest {
     /** A wrong one leaves the box up, saying so, and opens nothing. */
     @Test
     fun aWrongPasswordIsSaidToBeWrong() {
-        ActivityScenario.launch<ViewerActivity>(DeviceFixtures.viewIntent("locked.zip")).use { scenario ->
+        openFixture("locked.zip").use { scenario ->
             rows(scenario)
             onView(allOf(withId(R.id.title), withText("aes128.txt"))).perform(click())
             unlockWith("goose")
@@ -352,7 +352,7 @@ class ArchiveDeviceTest {
     /** A stored photo's picture comes through a window onto the archive. */
     @Test
     fun aPhotoInAZipShowsItsPicture() {
-        ActivityScenario.launch<ViewerActivity>(DeviceFixtures.viewIntent("archive.zip")).use {
+        openFixture("archive.zip").use {
             rows(it)
             onView(allOf(withId(R.id.title), withText("photos"))).perform(click())
             assertThat(showsAPicture(it, "tiny.png")).isTrue()
@@ -366,7 +366,7 @@ class ArchiveDeviceTest {
     @Test
     fun anEncryptedPhotoShowsItsPictureOnceUnlocked() {
         ArchivePasswords.remember(DeviceFixtures.uriFor("locked.zip"), "gander")
-        ActivityScenario.launch<ViewerActivity>(DeviceFixtures.viewIntent("locked.zip")).use {
+        openFixture("locked.zip").use {
             rows(it)
             assertThat(showsAPicture(it, "aes256.png")).isTrue()
             assertThat(showsAPicture(it, "zipcrypto.png")).isTrue()
@@ -383,7 +383,7 @@ class ArchiveDeviceTest {
      */
     @Test
     fun choosingACodePageRereadsTheNames() {
-        ActivityScenario.launch<ViewerActivity>(DeviceFixtures.viewIntent("names-gbk.zip")).use { scenario ->
+        openFixture("names-gbk.zip").use { scenario ->
             assertThat(rows(scenario)).containsExactly("季度报告", "照片").inOrder()
             fun choose(label: String) {
                 scenario.onActivity { activity ->

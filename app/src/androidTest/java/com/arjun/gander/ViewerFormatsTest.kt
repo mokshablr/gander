@@ -1,6 +1,5 @@
 package com.arjun.gander
 
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
@@ -40,11 +39,8 @@ class ViewerFormatsTest {
         DeviceFixtures.clear()
     }
 
-    private fun open(fixture: String) =
-        ActivityScenario.launch<ViewerActivity>(DeviceFixtures.viewIntent(fixture))
-
     private fun expect(fixture: String, selector: String, text: String) {
-        open(fixture).use {
+        openFixture(fixture).use {
             onWebView()
                 .withElement(findElement(Locator.CSS_SELECTOR, selector))
                 .check(webMatches(getText(), containsString(text)))
@@ -92,7 +88,7 @@ class ViewerFormatsTest {
      */
     @Test
     fun markdownIsSanitisedOnTheDevice() {
-        open("notes.md").use {
+        openFixture("notes.md").use {
             onWebView()
                 .withElement(findElement(Locator.CSS_SELECTOR, "#content"))
                 .check(webMatches(getText(), not(containsString("window.__xss"))))
@@ -102,7 +98,7 @@ class ViewerFormatsTest {
     /** A file of no known format whose bytes are not text gets the card, and its offer. */
     @Test
     fun anUnknownFormatThatIsNotTextOffersToShowItAsText() {
-        open("opaque.xyz").use {
+        openFixture("opaque.xyz").use {
             onWebView()
                 .withElement(findElement(Locator.ID, "asText"))
                 .check(webMatches(getText(), containsString("View as text")))
@@ -112,7 +108,7 @@ class ViewerFormatsTest {
     /** One that reads as text opens as text with no card to tap through, and says so under its name. Issue #51. */
     @Test
     fun anUnknownFormatThatReadsAsTextOpensAsText() {
-        open("unknown.xyz").use {
+        openFixture("unknown.xyz").use {
             onWebView()
                 .withElement(findElement(Locator.CSS_SELECTOR, "#content"))
                 .check(webMatches(getText(), containsString("0123456789")))
@@ -154,7 +150,7 @@ class ViewerFormatsTest {
      */
     @Test
     fun aThreeDModelIsDrawn() {
-        open("bracket.stl").use { scenario ->
+        openFixture("bracket.stl").use { scenario ->
             WebViewProbe.await(
                 scenario,
                 "document.getElementById('model').getAttribute('data-state') === 'drawn'",

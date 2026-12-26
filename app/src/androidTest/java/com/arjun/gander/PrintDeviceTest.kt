@@ -45,7 +45,7 @@ class PrintDeviceTest {
 
     @Test
     fun aPdfGoesToThePrintScreen() {
-        open("six-pages.pdf").use { scenario ->
+        openFixture("six-pages.pdf").use { scenario ->
             WebViewProbe.await(scenario, "document.querySelector('#pages .pg canvas')", "the first page")
             tapPrint()
             assertThat(awaitTop { it == PRINT_SCREEN }).isEqualTo(PRINT_SCREEN)
@@ -67,7 +67,7 @@ class PrintDeviceTest {
 
     @Test
     fun aWordFileGoesToThePrintScreen() {
-        open("report.docx").use { scenario ->
+        openFixture("report.docx").use { scenario ->
             WebViewProbe.await(scenario, "document.querySelector('section.docx')", "the document")
             tapPrint()
             assertThat(awaitTop { it == PRINT_SCREEN }).isEqualTo(PRINT_SCREEN)
@@ -77,16 +77,13 @@ class PrintDeviceTest {
     /** Android's printing can't open it, so the viewer says so and stays. */
     @Test
     fun aPdfWithAPasswordStaysInTheViewer() {
-        open("encrypted.pdf").use { scenario ->
+        openFixture("encrypted.pdf").use { scenario ->
             awaitPrintLocked(scenario)
             tapPrint()
             Thread.sleep(3_000)
             assertThat(topPackage()).isEqualTo(instrumentation.targetContext.packageName)
         }
     }
-
-    private fun open(fixture: String): ActivityScenario<ViewerActivity> =
-        ActivityScenario.launch(DeviceFixtures.viewIntent(fixture))
 
     private fun tapPrint() {
         onView(withContentDescription("More options")).perform(click())

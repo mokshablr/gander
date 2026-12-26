@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
+import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 
@@ -66,3 +67,7 @@ object DeviceFixtures {
         File(target.noBackupFilesDir, Positions.FILE_NAME).delete()
     }
 }
+
+/** The viewer, opened on the fixture [name] as the home screen opens a document. */
+fun openFixture(name: String): ActivityScenario<ViewerActivity> =
+    ActivityScenario.launch(DeviceFixtures.viewIntent(name))

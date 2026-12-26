@@ -1,6 +1,5 @@
 package com.arjun.gander
 
-import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import com.google.common.truth.Truth.assertThat
@@ -33,12 +32,9 @@ class ViewerPdfTest {
         DeviceFixtures.clear()
     }
 
-    private fun open(fixture: String): ActivityScenario<ViewerActivity> =
-        ActivityScenario.launch(DeviceFixtures.viewIntent(fixture))
-
     @Test
     fun aDocumentRendersOnTheDevicesOwnWebView() {
-        open("six-pages.pdf").use { scenario ->
+        openFixture("six-pages.pdf").use { scenario ->
             WebViewProbe.await(scenario, "$DRAWN >= 1", "the first page to be drawn")
             val slots = WebViewProbe.eval(
                 scenario, "document.querySelectorAll('#pages .pg').length"
@@ -49,7 +45,7 @@ class ViewerPdfTest {
 
     @Test
     fun theTextLayerCarriesTheWordsOnThePage() {
-        open("six-pages.pdf").use { scenario ->
+        openFixture("six-pages.pdf").use { scenario ->
             WebViewProbe.await(
                 scenario,
                 "document.querySelector('#pages .pg .textLayer span')",
@@ -66,7 +62,7 @@ class ViewerPdfTest {
      */
     @Test
     fun chineseTextRendersFromTheBundledCmapTables() {
-        open("cjk.pdf").use { scenario ->
+        openFixture("cjk.pdf").use { scenario ->
             WebViewProbe.await(
                 scenario,
                 "document.querySelector('#pages .pg .textLayer span')",
@@ -78,7 +74,7 @@ class ViewerPdfTest {
 
     @Test
     fun anEncryptedDocumentUnlocksThroughTheInPageForm() {
-        open("encrypted.pdf").use { scenario ->
+        openFixture("encrypted.pdf").use { scenario ->
             WebViewProbe.await(
                 scenario, "document.getElementById('vw-pw')", "the password form"
             )
@@ -100,7 +96,7 @@ class ViewerPdfTest {
 
     @Test
     fun aFileThatIsNotAPdfSaysSoRatherThanShowingNothing() {
-        open("not-a-pdf.pdf").use { scenario ->
+        openFixture("not-a-pdf.pdf").use { scenario ->
             WebViewProbe.await(
                 scenario,
                 "document.querySelector('.vw-error-title')",
@@ -120,7 +116,7 @@ class ViewerPdfTest {
      */
     @Test
     fun theDocumentReachesThePageThroughTheAssetHost() {
-        open("six-pages.pdf").use { scenario ->
+        openFixture("six-pages.pdf").use { scenario ->
             WebViewProbe.await(scenario, "$DRAWN >= 1", "the first page to be drawn")
             val origin = WebViewProbe.text(scenario, "location.origin")
             assertThat(origin).isEqualTo("https://appassets.androidplatform.net")

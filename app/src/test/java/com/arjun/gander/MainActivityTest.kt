@@ -245,18 +245,7 @@ class MainActivityTest {
     fun tappingARecentOpensItInTheViewer() {
         granted("six-pages.pdf", "Alder Court.pdf")
         val controller = home()
-        val rv = controller.list()
-        val adapter = rv.adapter!!
-
-        val position = (0 until adapter.itemCount).first { position ->
-            val holder = adapter.createViewHolder(rv, adapter.getItemViewType(position))
-            adapter.bindViewHolder(holder, position)
-            holder.itemView.findViewById<TextView>(R.id.title)?.text?.toString() ==
-                "Alder Court.pdf"
-        }
-        val holder = adapter.createViewHolder(rv, adapter.getItemViewType(position))
-        adapter.bindViewHolder(holder, position)
-        holder.itemView.performClick()
+        controller.clickRow("Alder Court.pdf")
 
         val started = shadowOf(controller.get()).nextStartedActivity
         assertThat(started.component!!.className).isEqualTo(ViewerActivity.INTERNAL_VIEWER)
@@ -388,16 +377,7 @@ class MainActivityTest {
 
     /** Clicks the first row whose title is [title]. */
     private fun ActivityController<MainActivity>.clickRow(title: String) {
-        val rv = list()
-        val adapter = rv.adapter!!
-        val position = (0 until adapter.itemCount).first { position ->
-            val holder = adapter.createViewHolder(rv, adapter.getItemViewType(position))
-            adapter.bindViewHolder(holder, position)
-            holder.itemView.findViewById<TextView>(R.id.title)?.text?.toString() == title
-        }
-        val holder = adapter.createViewHolder(rv, adapter.getItemViewType(position))
-        adapter.bindViewHolder(holder, position)
-        holder.itemView.performClick()
+        boundRow(title).performClick()
         shadowOf(context.mainLooper).idle()
     }
 
@@ -1027,7 +1007,6 @@ class MainActivityTest {
         assertThat(toolbar.menu.findItem(R.id.action_filter).isVisible).isFalse()
 
         controller.clickRow("Documents")
-        shadowOf(context.mainLooper).idle()
 
         assertThat(toolbar.menu.findItem(R.id.action_sort).isVisible).isTrue()
         assertThat(toolbar.menu.findItem(R.id.action_filter).isVisible).isTrue()
@@ -1049,7 +1028,6 @@ class MainActivityTest {
         grantedFolder()
         val controller = home()
         controller.clickRow("Documents")
-        shadowOf(context.mainLooper).idle()
 
         val toolbar = controller.get().findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar)
         toolbar.menu.performIdentifierAction(R.id.action_sort, 0)
@@ -1081,7 +1059,6 @@ class MainActivityTest {
         context.contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val controller = home()
         controller.clickRow("Documents")
-        shadowOf(context.mainLooper).idle()
 
         assertThat(controller.rowTitles()).containsAtLeast("doc1.pdf", "notes.txt", "sheet.xlsx")
 
@@ -1116,7 +1093,6 @@ class MainActivityTest {
 
         // Re-entering folder has filter cleared
         controller.clickRow("Documents")
-        shadowOf(context.mainLooper).idle()
         assertThat(toolbar.subtitle).isNull()
         assertThat(controller.rowTitles()).containsAtLeast("doc1.pdf", "notes.txt", "sheet.xlsx")
 
@@ -1613,30 +1589,19 @@ class MainActivityTest {
         assertThat(shadowOf(plainBin.icon).createdFromResId).isEqualTo(R.drawable.ic_delete)
     }
 
-    /** The row [title] is drawn as, bound as the list binds it. */
-    private fun ActivityController<MainActivity>.rowView(title: String): View {
-        val rv = list()
-        val adapter = rv.adapter!!
-        return (0 until adapter.itemCount).firstNotNullOf { position ->
-            val holder = adapter.createViewHolder(rv, adapter.getItemViewType(position))
-            adapter.bindViewHolder(holder, position)
-            holder.itemView.takeIf { it.findViewById<TextView>(R.id.title)?.text?.toString() == title }
-        }
-    }
-
     /** A folder's badge is a folder, not the letters "DIR", and TalkBack says "folder" after its name. */
     @Test
     fun aFolderRowShowsAndSaysFolder() {
         grantedPhotos()
         val controller = home()
         controller.clickRow("DCIM")
-        val trip = controller.rowView("Trip")
+        val trip = controller.boundRow("Trip")
         val badge = trip.findViewById<TextView>(R.id.badge)
         assertThat(badge.text.toString()).isEmpty()
         assertThat(shadowOf(badge.foreground).createdFromResId).isEqualTo(R.drawable.ic_badge_folder)
         assertThat(trip.contentDescription.toString()).isEqualTo("Trip, folder")
         // A file's badge is still its letters, and recycled rows lose the folder
-        val notes = controller.rowView("notes.pdf")
+        val notes = controller.boundRow("notes.pdf")
         assertThat(notes.findViewById<TextView>(R.id.badge).foreground).isNull()
         assertThat(notes.contentDescription.toString()).startsWith("notes.pdf, PDF")
     }

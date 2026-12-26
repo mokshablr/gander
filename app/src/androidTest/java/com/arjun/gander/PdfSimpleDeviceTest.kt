@@ -131,17 +131,6 @@ class PdfSimpleDeviceTest {
         }
     }
 
-    private fun awaitPrintLocked(scenario: ActivityScenario<ViewerActivity>) {
-        val deadline = System.currentTimeMillis() + 15_000
-        while (System.currentTimeMillis() < deadline) {
-            var locked = false
-            scenario.onActivity { locked = it.printLocked }
-            if (locked) return
-            Thread.sleep(250)
-        }
-        throw AssertionError("The viewer never heard the PDF needs a password, so Print would send it")
-    }
-
     private data class Running(val uid: Int, val name: String)
 
     /**

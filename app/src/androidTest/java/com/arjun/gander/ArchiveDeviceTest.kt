@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Binder
 import android.os.Process
-import android.os.SystemClock
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.lifecycle.Lifecycle
@@ -88,15 +87,6 @@ class ArchiveDeviceTest {
                 .setComponent(ComponentName(target, ViewerActivity.INTERNAL_VIEWER))
                 .setData(entryUri(archive, path))
         )
-
-    private fun <T : Any> waitFor(what: String, probe: () -> T?): T {
-        val deadline = SystemClock.uptimeMillis() + 15_000
-        while (true) {
-            probe()?.let { return it }
-            check(SystemClock.uptimeMillis() < deadline) { "timed out waiting for $what" }
-            Thread.sleep(50)
-        }
-    }
 
     /** The list's rows, as their titles or their message, once there are any. */
     private fun rows(scenario: ActivityScenario<ViewerActivity>): List<String> = waitFor("rows") {

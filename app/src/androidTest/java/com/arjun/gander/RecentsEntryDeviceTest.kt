@@ -5,7 +5,6 @@ import android.app.ActivityManager
 import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
-import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -114,15 +113,6 @@ class RecentsEntryDeviceTest {
                 null
             }
         }
-
-    private fun <T : Any> waitFor(what: String, probe: () -> T?): T {
-        val deadline = SystemClock.uptimeMillis() + 15_000
-        while (true) {
-            probe()?.let { return it }
-            check(SystemClock.uptimeMillis() < deadline) { "timed out waiting for $what" }
-            Thread.sleep(50)
-        }
-    }
 
     /** [name] saved to Downloads, so its URI is on MediaStore's provider rather than Gander's. */
     private fun downloadOf(name: String): Uri {

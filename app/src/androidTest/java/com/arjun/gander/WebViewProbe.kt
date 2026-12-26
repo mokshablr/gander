@@ -1,5 +1,6 @@
 package com.arjun.gander
 
+import android.os.SystemClock
 import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.test.core.app.ActivityScenario
@@ -77,4 +78,26 @@ object WebViewProbe {
         }
         throw AssertionError("Timed out waiting for $what. Last answer: $last")
     }
+}
+
+/** What [probe] answers once it has something to, asked again until then. */
+fun <T : Any> waitFor(what: String, probe: () -> T?): T {
+    val deadline = SystemClock.uptimeMillis() + 15_000
+    while (true) {
+        probe()?.let { return it }
+        check(SystemClock.uptimeMillis() < deadline) { "timed out waiting for $what" }
+        Thread.sleep(50)
+    }
+}
+
+/** Waits for the page to say the PDF needs a password, which keeps Print from sending it. */
+fun awaitPrintLocked(scenario: ActivityScenario<ViewerActivity>) {
+    val deadline = System.currentTimeMillis() + 30_000
+    while (System.currentTimeMillis() < deadline) {
+        var locked = false
+        scenario.onActivity { locked = it.printLocked }
+        if (locked) return
+        Thread.sleep(250)
+    }
+    throw AssertionError("The viewer never heard the PDF needs a password, so Print would send it")
 }

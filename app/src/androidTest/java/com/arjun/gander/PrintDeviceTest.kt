@@ -78,7 +78,7 @@ class PrintDeviceTest {
     @Test
     fun aPdfWithAPasswordStaysInTheViewer() {
         open("encrypted.pdf").use { scenario ->
-            awaitLocked(scenario)
+            awaitPrintLocked(scenario)
             tapPrint()
             Thread.sleep(3_000)
             assertThat(topPackage()).isEqualTo(instrumentation.targetContext.packageName)
@@ -91,17 +91,6 @@ class PrintDeviceTest {
     private fun tapPrint() {
         onView(withContentDescription("More options")).perform(click())
         onView(withText(R.string.print)).perform(click())
-    }
-
-    private fun awaitLocked(scenario: ActivityScenario<ViewerActivity>) {
-        val deadline = System.currentTimeMillis() + 30_000
-        while (System.currentTimeMillis() < deadline) {
-            var locked = false
-            scenario.onActivity { locked = it.printLocked }
-            if (locked) return
-            Thread.sleep(250)
-        }
-        throw AssertionError("The page never said the PDF asked for a password")
     }
 
     /**

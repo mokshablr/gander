@@ -85,11 +85,7 @@ def build():
         run(cmd + ["-r", str(FPS), "-c:v", "libx264", "-crf", "14", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-an",
                    os.path.join(SEG, name + ".mp4")])
     # 2. crossfade chain -> screen.mp4; remember where each segment starts on the final timeline
-    starts, t = {}, 0.0
-    for i, s in enumerate(SEGS):
-        starts[s[0]] = t
-        t += seg_duration(s) - (s[5] if i < len(SEGS) - 1 else 0)
-    total = t
+    starts, total = timeline()
     inputs, fc, prev = [], [], "[0:v]"
     for i, s in enumerate(SEGS):
         inputs += ["-i", os.path.join(SEG, s[0] + ".mp4")]

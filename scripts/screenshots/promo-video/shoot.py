@@ -18,7 +18,7 @@ import ui
 ui.PKG = "com.arjun.gander"
 HERE = os.path.dirname(os.path.abspath(__file__))
 RAW = os.path.join(HERE, "raw")
-ADB = ui.ADB
+ADB, adb, swipe = ui.ADB, ui.sh, ui.swipe
 FILES = {"pdf": "Tenancy Agreement", "docx": "Field Survey", "xlsx": "Q3 Operating",
          "pptx": "Willowmere Kickoff", "jpg": "IMG_20260214", "md": "Willowmere site notes"}
 
@@ -28,18 +28,9 @@ def backend():
     return open(p).read().strip() if os.path.exists(p) else os.environ.get("GANDER_REC", "emu")
 
 
-def adb(*a):
-    return subprocess.run([ADB] + list(a), capture_output=True, text=True)
-
-
 def tap(x, y, wait=0.0):
-    adb("shell", f"input tap {x} {y}")
-    if wait: time.sleep(wait)
-
-
-def swipe(x1, y1, x2, y2, ms, wait=0.0):
-    adb("shell", f"input swipe {x1} {y1} {x2} {y2} {ms}")
-    if wait: time.sleep(wait)
+    """ui.tap, which settles for over a second unless told not to."""
+    ui.tap(x, y, wait)
 
 
 def locate(text, exact=False, min_y=None, cls=None, tries=3):

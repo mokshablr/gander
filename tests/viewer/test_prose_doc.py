@@ -810,3 +810,46 @@ def test_a_word_95_file_shows_what_its_fields_show_and_keeps_its_line_breaks(vie
     wait_for_text(page, "Last")
     lines = page.eval_on_selector_all(".vw-body > p", "ps => ps.map(p => p.innerText)")
     assert lines[:4] == ["Page 7 of it", "One\nTwo", "", "Last"]
+
+
+# ---------------------------------------------------------------------------
+# Styles
+# ---------------------------------------------------------------------------
+
+def style(name, chpx, base=0xFFF, paragraph=False):
+    """An STD of a character style, or of a paragraph style, that sets character sprms, after its length."""
+    raw = name.encode("utf-16-le")
+    upx = (u16(2) + u16(0) if paragraph else b"") + u16(len(chpx)) + chpx + bytes(len(chpx) % 2)
+    std = (u16(0xFFE) + u16((1 if paragraph else 2) | base << 4) + u16(2 if paragraph else 1) + u16(0) + u16(0) +
+           u16(len(name)) + raw + bytes(2) + upx)
+    return u16(len(std)) + std
+
+
+def font(name):
+    raw = name.encode("utf-16-le") + b"\0\0"
+    return bytes([40 + len(raw) - 1, 0x02]) + u16(400) + bytes(36) + raw
+
+
+def test_a_character_style_changes_what_it_says_and_nothing_else(viewer, page, made):
+    """
+    What a character style sets was told by comparing it with the format's defaults, so a bold one
+    took the text to the document's default font, and one that set 10 pt, the default, did nothing.
+    """
+    doc = Word97()
+    styles = [style("Normal", sprm(0x4A43, u16(24)) + sprm(0x4A4F, u16(2)), paragraph=True), style("Strong", BOLD),
+              style("Small", sprm(0x4A43, u16(20))), style("Small strong", BOLD, base=2)]
+    # Of the three fonts the second is the document's default, and Normal is set in the third
+    doc.table[1] = u16(18) + u16(len(styles)) + u16(10) + u16(0) * 4 + u16(1) + u16(0) * 2 + b"".join(styles)
+    doc.table[15] = u16(3) + u16(0) + font("Georgia") + font("Arial") + font("Courier New")
+    doc.add("plain ", ("strong ", sprm(0x4A30, u16(1))), ("small ", sprm(0x4A30, u16(2))),
+            ("both", sprm(0x4A30, u16(3))), ".\r")
+    viewer("prose.html", made("styles.doc", doc.build()))
+    wait_for_text(page, "both.")
+    drawn = page.evaluate(
+        "() => { const all = {}; const w = document.createTreeWalker(document.querySelector('.vw-paper p'), 4);"
+        " while (w.nextNode()) { const s = getComputedStyle(w.currentNode.parentNode);"
+        "   all[w.currentNode.data.trim()] = [s.fontWeight, Math.round(parseFloat(s.fontSize) * 0.75), s.fontFamily]; }"
+        " return all; }")
+    courier = '"Courier New", monospace'
+    assert drawn == {"plain": ["400", 12, courier], "strong": ["700", 12, courier], "small": ["400", 10, courier],
+                     "both": ["700", 10, courier], ".": ["400", 12, courier]}

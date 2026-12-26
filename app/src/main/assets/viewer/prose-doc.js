@@ -913,6 +913,26 @@ function docStyle(doc, istd) {
   return out;
 }
 
+/*
+ * Applies what a character style says to chp, after what the styles it is based on say. Its
+ * settled formatting would not do, since that holds the document's defaults too, and a style
+ * that only makes text bold is to leave the font and the size the text has.
+ */
+function docCharStyle(doc, istd, chp) {
+  var list = doc.styles.list;
+  var chain = [];
+  // Styles based on each other in a ring end where they come round, and no real chain is this long
+  for (var s = list[istd]; s && chain.length < 64 && chain.indexOf(s) < 0; s = s.base != null ? list[s.base] : null) {
+    chain.push(s);
+  }
+  while (chain.length) {
+    var chpx = chain.pop().chpx;
+    if (chpx) docSprms(doc.table, chpx.at, chpx.end, function (code, at, len, b) {
+      docApplyChp(chp, chp, code, at, len, b);
+    });
+  }
+}
+
 /* The font table: name, kind and character set for each font number. */
 function docFonts(doc) {
   var b = doc.table;
@@ -1428,11 +1448,7 @@ function docChp(doc, style, run, prc) {
   // A character style first, then the run's own sprms over the pair
   var i;
   for (i = 0; i < sprms.length; i++) {
-    if (sprms[i][0] === 0x4A30) {
-      var cs = docStyle(doc, docU16(sprms[i][3], sprms[i][1]));
-      var over = docCopy(cs.chp);
-      for (var k in over) if (k !== "istd" && over[k] !== docNewChp()[k]) chp[k] = over[k];
-    }
+    if (sprms[i][0] === 0x4A30) docCharStyle(doc, docU16(sprms[i][3], sprms[i][1]), chp);
   }
   var base = docCopy(chp);
   for (i = 0; i < sprms.length; i++) {

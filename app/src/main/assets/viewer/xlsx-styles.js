@@ -940,7 +940,8 @@ function vwXlsxArt(sheetPath, part) {
         } else if (chart) {
           item.kind = "chart";
           var chartPart = drawn[chart[1]];
-          var title = chartPart ? vwXmlFirst(vwXmlText(part(chartPart.path)), "title") : null;
+          // Its own title comes before its plot area, and the titles of its axes inside that
+          var title = chartPart ? vwXmlFirst(vwXmlText(part(chartPart.path)).split(/<(?:[\w.-]+:)?plotArea[\s>]/)[0], "title") : null;
           item.title = title ? vwDrawnText(title[1]) : "";
         } else if (vwXmlFirst(body, "sp")) {
           var text = vwXmlFirst(body, "txBody");

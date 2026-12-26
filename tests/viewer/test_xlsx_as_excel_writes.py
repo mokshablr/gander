@@ -255,6 +255,15 @@ def test_an_xls_whose_own_text_is_coloured_draws_it_so(viewer, page, made, fixtu
     assert page.evaluate(LOOK, "A1")["ink"] == "rgb(255, 0, 0)"
 
 
+def test_a_chart_with_no_title_of_its_own_is_not_named_after_an_axis(viewer, page, made):
+    def untitled(x):
+        title = x[x.index("<title>"):x.index("</title>") + len("</title>")]
+        return once(x, title, "").replace("<valAx>", "<valAx>" + title)
+    opened(viewer, page, excel_wrote(made, {"xl/charts/chart1.xml": untitled}))
+    tab(page, "Art")
+    assert page.evaluate("() => document.querySelector('#grid .vw-art-missing b').textContent") == "Chart"
+
+
 # A sheet right to left: its columns run from the right, and what is placed on them with them
 
 def right_to_left(x):

@@ -696,7 +696,7 @@ Sheet.prototype.describe = function (r, spec, rowInfo, nextBelow) {
   var holdsText = !merge || (r === merge.top && c === merge.left);
   // A merge's value is in its first cell, which may be in a hidden row or column
   var cell = holdsText ? (merge ? this.cell(merge.s.r, merge.s.c) : this.cell(r, c)) : undefined;
-  var text = this.text(cell);
+  var text = !style.zeros && cell && (cell.t === "n" || cell.t === "d") && vwRuleValue(cell, this) === 0 ? "" : this.text(cell);
   var width = this.width[c], height = this.height[r];
   if (spec[1] > 1) {
     width = 0;

@@ -636,6 +636,7 @@ function vwColumnOf(letters) {
  *                    custom where its height was set by hand, so that its text does not grow it
  *   width, height    a column's width and a row's height where the sheet gives none, in px
  *   frozen           how many rows and columns stay on screen while the rest scroll
+ *   zeros            whether it shows the cells that are nought
  *   grid, heads      whether it shows gridlines, and its row numbers and column letters
  *   rtl              whether it runs right to left, column A at the right
  *   tab              its tab's colour, or null
@@ -652,6 +653,7 @@ function VwSheet(normal) {
   this.width = vwBaseColumnPx(8, normal.digit);
   this.height = normal.row;
   this.frozen = { rows: 0, columns: 0 };
+  this.zeros = true;
   this.grid = true;
   this.heads = true;
   this.rtl = false;
@@ -719,6 +721,7 @@ function vwXlsxSheet(xml, lookOf, lastColumn, normal, theme, palette, dxfs) {
 
   var view = vwXmlFirst(head, "sheetView");
   if (view) {
+    sheet.zeros = !vwXmlOff(view[0], "showZeros");
     sheet.grid = !vwXmlOff(view[0], "showGridLines");
     sheet.heads = !vwXmlOff(view[0], "showRowColHeaders");
     sheet.rtl = vwXmlOn(view[0], "rightToLeft");
@@ -1539,6 +1542,7 @@ function vwXlsSheet(b, start, u16, u32, xfLooks, lastColumn, normal, palette) {
       if (u16(d + 2)) sheet.height = vwRowPx(u16(d + 2) / 20);
     } else if (type === VW_XLS_WINDOW2) {
       var view = u16(d);
+      sheet.zeros = !!(view & 0x10);
       sheet.grid = !!(view & 0x02);
       sheet.heads = !!(view & 0x04);
       frozen = !!(view & 0x08);

@@ -369,6 +369,26 @@ def test_a_sheet_with_its_gridlines_off_draws_only_its_borders(viewer, page):
     assert cell("B2")["bottom"] == ["1px", "solid", "rgb(0, 0, 0)"]
 
 
+def test_a_sheet_that_hides_its_zeros_leaves_their_cells_empty(viewer, page, made):
+    """And the bar still says what such a cell holds, as Excel's does"""
+    rows = '<row r="1"><c r="A1"><v>0</v></c><c r="B1" s="1"><v>0</v></c><c r="C1"><v>5</v></c><c r="D1" t="str"><v>0</v></c></row>'
+    view = '<sheetViews><sheetView showZeros="0" workbookViewId="0"/></sheetViews>'
+    cell = opened(viewer, page, small(made, rows, '<xf numFmtId="20"/>', before=view))
+    assert [cell(a)["text"] for a in ("A1", "B1", "C1", "D1")] == ["", "", "5", "0"]
+    tap(page, "A1")
+    assert page.evaluate(BAR).split("\n")[:2] == ["A1", "0"]
+
+
+def test_an_xls_sheet_that_hides_its_zeros_does_too(viewer, page, made, fixture_path):
+    """budget.xls with C2 made nought, and its first sheet's WINDOW2 record set to hide such cells"""
+    data = bytearray(fixture_path("budget.xls").read_bytes())
+    number = data.index(b"\x7e\x02\x0a\x00\x01\x00\x02\x00") + 10
+    data[number:number + 4] = b"\x02\x00\x00\x00"
+    assert opened(viewer, page, made("nought.xls", bytes(data)))("C2")["text"].startswith("0")
+    data[data.index(b"\x3e\x02\x12\x00") + 4] &= ~0x10
+    assert opened(viewer, page, made("nought.xls", bytes(data)))("C2")["text"] == ""
+
+
 def test_a_sheet_with_its_headings_off_has_no_letters_or_numbers(viewer, page):
     opened(viewer, page)
     tab(page, "No headings")

@@ -182,6 +182,12 @@ internal class ArchiveBrowser(
     /** Where each folder was scrolled to, so coming back up lands where the reader went in. */
     private val scrolled = HashMap<String, Int>()
 
+    /**
+     * The folder whose rows are in the list. Not always [folder]: a new code page goes back to the
+     * top at once, and the rows stay until the names have been read again.
+     */
+    private var listed: String? = null
+
     /** The dialog on screen, if one is, so it goes with the screen rather than leaking it. */
     private var dialog: AlertDialog? = null
 
@@ -322,7 +328,8 @@ internal class ArchiveBrowser(
     private fun show(to: String) {
         val tree = tree ?: return
         if (to != folder) unlockWanted++
-        scrolled[folder] = (list.layoutManager as GridLayoutManager).findFirstVisibleItemPosition()
+        listed?.let { scrolled[it] = (list.layoutManager as GridLayoutManager).findFirstVisibleItemPosition() }
+        listed = to
         folder = to
         back.isEnabled = to.isNotEmpty()
         toolbar.title = if (to.isEmpty()) archiveName else to.substringAfterLast('/')

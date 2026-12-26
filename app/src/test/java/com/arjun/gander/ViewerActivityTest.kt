@@ -25,6 +25,7 @@ import android.widget.TextView
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.core.view.children
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -3003,6 +3004,41 @@ class ViewerActivityTest {
 
         val raw = "季度报告".toByteArray(charset("GBK"))
         assertThat(controller.titles()).contains(String(raw, charset("Big5")))
+    }
+
+    /**
+     * Chosen inside a folder, it goes back to the start of the zip's top level. The place the
+     * reader had scrolled the folder to was taken for the top level's.
+     */
+    @Test
+    fun choosingACodePageInsideAFolderOpensTheTopLevelAtItsStart() {
+        val zip = File.createTempFile("many", ".zip").apply { deleteOnExit() }
+        java.util.zip.ZipOutputStream(zip.outputStream(), charset("GBK")).use { out ->
+            for (i in 1..60) {
+                for (path in listOf("季度报告/照片%02d.txt", "照片%02d.txt")) {
+                    out.putNextEntry(java.util.zip.ZipEntry(path.format(i)))
+                    out.closeEntry()
+                }
+            }
+        }
+        val controller = zip(FixtureProvider.install().add("many.zip", zip))
+        val list = controller.container().children().filterIsInstance<RecyclerView>().single()
+        val top = { (list.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition() }
+        controller.tap("季度报告")
+        list.scrollToPosition(40)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertThat(top()).isGreaterThan(20)
+
+        controller.get().findViewById<MaterialToolbar>(R.id.toolbar).menu
+            .performIdentifierAction(controller.encodingItem().itemId, 0)
+        val box = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        val choices = box.listView.adapter
+        val big5 = (0 until choices.count).single { choices.getItem(it).toString() == context.getString(R.string.encoding_big5) }
+        box.listView.performItemClick(null, big5, big5.toLong())
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertThat(list.adapter!!.itemCount).isEqualTo(61)
+        assertThat(top()).isEqualTo(0)
     }
 
     /**

@@ -1104,22 +1104,10 @@ Sheet.prototype.artBlock = function () {
   layer.className = "vw-art";
   var self = this;
   this.drawn.forEach(function (item) {
-    var left, top, width, height;
-    if (item.at) {
-      left = self.headWidth + item.at.x;
-      top = (self.showHeads ? HEAD_HEIGHT : 0) + item.at.y;
-    } else {
-      left = self.xOf(item.from.c) + item.from.x;
-      top = self.yOf(item.from.r) + item.from.y;
-    }
-    if (item.to) {
-      width = self.xOf(item.to.c) + item.to.x - left;
-      height = self.yOf(item.to.r) + item.to.y - top;
-    } else {
-      width = item.size.w;
-      height = item.size.h;
-    }
-    if (!(width >= 2 && height >= 2)) return;
+    var left = item.at ? self.headWidth + item.at.x : self.xOf(item.from.c) + item.from.x;
+    var width = item.to ? self.xOf(item.to.c) + item.to.x - left : item.size.w;
+    var down = self.artDown(item, function (r) { return self.yOf(r); });
+    if (!(width >= 2 && down.height >= 2)) return;
     var el;
     if (item.kind === "picture") {
       el = document.createElement("img");
@@ -1136,12 +1124,19 @@ Sheet.prototype.artBlock = function () {
     }
     // Not inset-inline-start, which Chromium has only from 87, and the sheet has no floor
     el.style[self.style.rtl ? "right" : "left"] = left + "px";
-    el.style.top = top + "px";
+    el.style.top = down.top + "px";
     el.style.width = width + "px";
-    el.style.height = height + "px";
+    el.style.height = down.height + "px";
+    el.vwItem = item;
     layer.appendChild(el);
   });
   return (this.art = layer.childNodes.length ? layer : null);
+};
+
+/* How far down the grid a drawn item begins and how tall it is, [yOf] giving where each row begins */
+Sheet.prototype.artDown = function (item, yOf) {
+  var top = item.at ? (this.showHeads ? HEAD_HEIGHT : 0) + item.at.y : yOf(item.from.r) + item.from.y;
+  return { top: top, height: item.to ? yOf(item.to.r) + item.to.y - top : item.size.h };
 };
 
 /* A box where a chart or a picture the page cannot show would be, with its title */
@@ -1174,6 +1169,7 @@ function vwSheetMetafile(item) {
     if (!img.parentNode) return;
     var box = vwArtMissing({ kind: "unshown" });
     box.style.cssText = img.style.cssText;
+    box.vwItem = img.vwItem;
     img.parentNode.replaceChild(box, img);
   });
   return img;
@@ -1367,6 +1363,40 @@ vwFetchDoc("buffer", WORKBOOK_EXT.test(vwExt) ? null : function (label) { guesse
     }
 
     /*
+     * Where row [r] begins in the grid as it is drawn, in the sheet's own px, [unit] to one of the page's:
+     * text that wraps grows rows past the heights yOf() adds up. One not drawn yet is as far down the
+     * block standing for its piece as the file makes it.
+     */
+    function drawnY(r, unit) {
+      var sheet = current, i = firstAtLeast(sheet.rows, r);
+      if (i >= sheet.rows.length) return sheet.yOf(r) + (grid.getBoundingClientRect().height / unit - sheet.yOf(sheet.lastRow + 1));
+      r = sheet.rows[i];
+      var held = i < sheet.heads.length, k = 0;
+      if (!held) while (sheet.pieces[k].to < i - sheet.heads.length) k++;
+      var piece = held ? { rows: sheet.heads, block: sheet.head } : sheet.pieces[k];
+      var block = piece.block && piece.block.parentNode === grid ? piece.block : piece.stand;
+      // The frozen rows move as the page scrolls, but begin where the grid does
+      var top = held ? 0 : (block.getBoundingClientRect().top - grid.getBoundingClientRect().top) / unit;
+      var row = block === piece.block && block.querySelector('tr[data-r="' + r + '"]');
+      if (row) return top + (row.getBoundingClientRect().top - block.getBoundingClientRect().top) / unit;
+      return top + sheet.yOf(r) - sheet.yOf(piece.rows[0]);
+    }
+
+    /* The pictures and charts put back on the rows they are anchored to, once those have grown */
+    function settleArt() {
+      var unit = probe.getBoundingClientRect().height / 100;
+      if (!current.art || current.art.parentNode !== grid || !(unit > 0)) return;
+      var items = [].slice.call(current.art.children);
+      var downs = items.map(function (el) {
+        return current.artDown(el.vwItem, function (r) { return drawnY(r, unit); });
+      });
+      items.forEach(function (el, i) {
+        el.style.top = downs[i].top + "px";
+        el.style.height = downs[i].height + "px";
+      });
+    }
+
+    /*
      * A table that changes size, as one does when it is zoomed and its text wraps anew, has its rows
      * evened out in the next frame. Done in the observer's own call, the heights it sets would change
      * the size again before the frame is drawn, a loop Chromium cuts short and reports.
@@ -1384,6 +1414,7 @@ vwFetchDoc("buffer", WORKBOOK_EXT.test(vwExt) ? null : function (label) { guesse
         var blocks = uneven;
         uneven = [];
         for (var k = 0; k < blocks.length; k++) level(blocks[k]);
+        settleArt();
       });
     }) : null;
 
@@ -1395,7 +1426,8 @@ vwFetchDoc("buffer", WORKBOOK_EXT.test(vwExt) ? null : function (label) { guesse
     function watchLevel(block) {
       if (!block.vwGrows) return;
       level(block);
-      if (levelled && block.vwRight && block.vwLeft) levelled.observe(block.vwRight);
+      settleArt();
+      if (levelled && block.vwRight && (block.vwLeft || current.art)) levelled.observe(block.vwRight);
     }
 
     /* Piece [k] of the sheet on the page, put there in place of the block standing for it */
@@ -1457,6 +1489,7 @@ vwFetchDoc("buffer", WORKBOOK_EXT.test(vwExt) ? null : function (label) { guesse
       grid.className = sheet.style.grid ? "" : "vw-nogrid";
       grid.style.setProperty("--vw-rh", sheet.style.height + "px");
       root.dir = sheet.style.rtl ? "rtl" : "";
+      var art = sheet.artBlock();
       var head = sheet.headBlock();
       if (head) {
         grid.appendChild(head);
@@ -1480,8 +1513,8 @@ vwFetchDoc("buffer", WORKBOOK_EXT.test(vwExt) ? null : function (label) { guesse
         grid.appendChild(stand);
         watcher.observe(stand);
       });
-      var art = sheet.artBlock();
       if (art) grid.appendChild(art);
+      settleArt();
       if (fillAll && sheet.pieces.length > 1) fill(sheet, shows);
       var buttons = tabs.querySelectorAll("button");
       for (var i = 0; i < buttons.length; i++) {

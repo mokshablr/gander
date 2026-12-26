@@ -264,6 +264,43 @@ def test_a_chart_with_no_title_of_its_own_is_not_named_after_an_axis(viewer, pag
     assert page.evaluate("() => document.querySelector('#grid .vw-art-missing b').textContent") == "Chart"
 
 
+ART = """() => { const i = document.querySelector('#grid .vw-art img'), b = i.getBoundingClientRect();
+  return b.top - vwCellAt('B220').getBoundingClientRect().top; }"""
+
+
+@pytest.mark.parametrize("heads", [1, 0], ids=["with-headings", "without"])
+def test_a_picture_stays_on_its_row_when_wrapped_text_above_grows_the_rows(viewer, page, made, heads):
+    """
+    A file with no row heights, as many programs write, has its rows grown to their text here. A
+    picture was placed as if they had not grown, up over the rows before.
+    """
+    def words(n):
+        return "long words " * 40 if n in (2, 60, 210) else "word"
+
+    def long(x):
+        rows = "".join(f'<row r="{n}"><c r="B{n}" s="WRAP" t="str"><v>{words(n)}</v></c></row>' for n in range(1, 401))
+        x = re.sub(r"<sheetData>.*</sheetData>", "<sheetData>" + rows.replace("WRAP", str(wrap)) + "</sheetData>", x, flags=re.S)
+        x = re.sub(r"<dimension [^>]*/>", "", x)
+        return once(x, "<sheetView ", f'<sheetView showRowColHeaders="{heads}" ')
+
+    def anchored(x):
+        return x.replace("<row>1</row>", "<row>219</row>")
+
+    with zipfile.ZipFile(FIXTURES / "layout.xlsx") as z:
+        xfs = re.findall(r"<xf .*?(?:/>|</xf>)", z.read("xl/styles.xml").decode().split("<cellXfs")[1], flags=re.S)
+        wrap = next(k for k, xf in enumerate(xfs) if "wrapText" in xf)
+    opened(viewer, page, excel_wrote(made, {"xl/worksheets/sheet9.xml": long, "xl/drawings/drawing1.xml": anchored}))
+    tab(page, "Art")
+    page.wait_for_function("() => { const i = document.querySelector('#grid .vw-art img'); return i && i.complete && i.naturalWidth > 0; }")
+    for zoom in (1, 2, 0.5):
+        page.evaluate("(z) => vwSheetZoom(z)", zoom)
+        # Up to it down the sheet, as a reader comes to it, and to its row's own piece
+        for _ in range(3):
+            page.evaluate("() => document.querySelector('#grid .vw-art img').scrollIntoView({ block: 'center' })")
+            page.wait_for_timeout(150)
+        assert page.evaluate(ART) == pytest.approx(0, abs=1.5), zoom
+
+
 # A sheet right to left: its columns run from the right, and what is placed on them with them
 
 def right_to_left(x):

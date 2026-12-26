@@ -14,21 +14,9 @@ from pathlib import Path
 S = Path(sys.argv[1]) / "corpus"
 
 def listing(repo, path):
-    out = subprocess.run(["gh", "api", f"repos/{repo}/contents/{path}", "--paginate"],
+    out = subprocess.run(["gh", "api", f"repos/{repo}/contents/{path}"],
                          capture_output=True, text=True, check=True).stdout
-    # --paginate concatenates arrays
-    items = []
-    dec = json.JSONDecoder()
-    i = 0
-    while i < len(out):
-        while i < len(out) and out[i].isspace():
-            i += 1
-        if i >= len(out):
-            break
-        obj, j = dec.raw_decode(out, i)
-        items.extend(obj)
-        i = j
-    return items
+    return json.loads(out)
 
 def fetch(item, dest):
     dest.parent.mkdir(parents=True, exist_ok=True)

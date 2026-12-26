@@ -14,7 +14,9 @@ import io
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
-from helpers import highlight_count, wait_for_band, wait_for_page, wait_for_pdf, wait_for_text_layer
+from helpers import (
+    highlight_count, pan, set_page_scale, wait_for_band, wait_for_page, wait_for_pdf, wait_for_text_layer,
+)
 
 
 def open_and_attach(viewer, page, port, fixture="six-pages.pdf"):
@@ -261,6 +263,69 @@ def test_scrolling_on_with_a_search_open_stays_where_it_was_put(viewer, page, po
         page.wait_for_timeout(100)
         wait_for_band(page)
         assert abs(page.evaluate("scrollY") - y) < 2
+
+
+def pinched_on_the_first_of(viewer, page, port, made, hits, pages=8):
+    """A search for heron at its first hit, [hits] being page: its places, then pinched in to 3x."""
+    out = io.BytesIO()
+    c = canvas.Canvas(out, pagesize=A4)
+    for n in range(1, pages + 1):
+        c.drawString(72, 770, f"Page {n}")
+        for x, y in hits.get(n, ()):
+            c.drawString(x, y, "heron")
+        c.showPage()
+    c.save()
+    p = open_and_attach(viewer, page, port, made("birds.pdf", out.getvalue()))
+    assert set_page_scale(page, 3) > 2
+    p.query("heron")
+    p.wait_for_count(1, sum(map(len, hits.values())))
+    page.wait_for_function("() => CSS.highlights.has('vw-find-active')")
+    wait_for_band(page)
+    return p
+
+
+# How far inside the screen's edges the active hit is, the least of the four
+HIT_INSIDE = """() => { const v = visualViewport,
+  r = [...CSS.highlights.get('vw-find-active')][0].getBoundingClientRect();
+  return Math.min(r.top - v.offsetTop, v.offsetTop + v.height - r.bottom,
+    r.left - v.offsetLeft, v.offsetLeft + v.width - r.right); }"""
+SCREEN = "() => [visualViewport.pageLeft, visualViewport.pageTop]"
+
+
+def test_next_shows_the_hit_to_a_reader_who_is_pinched_in(viewer, page, port, made):
+    """At either side of the page, at the foot of the last one, and on a page not drawn before"""
+    places = {1: [(72, 600)], 2: [(500, 420)], 7: [(300, 420)], 8: [(20, 30)]}
+    p = pinched_on_the_first_of(viewer, page, port, made, places)
+    assert page.evaluate(HIT_INSIDE) >= 0
+    for n in (2, 3, 4, 1):
+        p.clear_inbox()
+        p.next()
+        p.wait_for_count(n, 4)
+        page.wait_for_function("() => CSS.highlights.has('vw-find-active')")
+        wait_for_band(page)
+        assert page.evaluate(HIT_INSIDE) >= 0, f"hit {n} is off the screen"
+
+
+def test_next_leaves_the_screen_alone_where_it_shows_the_hit_already(viewer, page, port, made):
+    p = pinched_on_the_first_of(viewer, page, port, made, {2: [(200, 500), (170, 460)]})
+    before = page.evaluate(SCREEN)
+    p.next()
+    p.wait_for_count(2, 2)
+    assert page.evaluate(HIT_INSIDE) >= 0
+    assert page.evaluate(SCREEN) == before
+
+
+def test_a_page_landing_leaves_a_reader_who_moved_while_pinched_in(viewer, page, port, made):
+    """Moving about inside the pinched screen scrolls no page, and is still moving on from the hit"""
+    p = pinched_on_the_first_of(viewer, page, port, made, {1: [(72, 700)]})
+    page.evaluate("() => { window.wasY = scrollY; }")
+    pan(page, 300, 400)
+    before = page.evaluate(SCREEN)
+    assert page.evaluate(HIT_INSIDE) < 0 and page.evaluate("scrollY === wasY")
+    p.night_mode(True)
+    page.wait_for_function("() => document.documentElement.classList.contains('vw-night')")
+    wait_for_band(page)
+    assert page.evaluate(SCREEN) == before
 
 
 # ---------------------------------------------------------------------------

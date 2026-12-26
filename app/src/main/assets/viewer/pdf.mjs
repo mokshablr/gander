@@ -189,9 +189,10 @@ var finding = {
   pages: null,
   matches: [],
   active: -1,
-  /* The page the last step went to, until it has been drawn, and where the step left the scroll */
+  /* The page the last step went to, until it has been drawn, and where the step left the screen */
   seeking: 0,
   top: 0,
+  left: 0,
   building: false
 };
 
@@ -2168,18 +2169,59 @@ function stepTo(i) {
   if (!n) { finding.active = -1; paint(); report(); return; }
   finding.active = ((i % n) + n) % n;
   var slot = slots[finding.matches[finding.active].page - 1];
-  slot.box.scrollIntoView({ block: "center" });
+  paint();
+  if (!hitInView()) slot.box.scrollIntoView({ block: "center" });
   finding.seeking = slot.state === "drawn" ? 0 : slot.n;
-  finding.top = window.scrollY;
+  leftHere();
   want(slot);
   pump();
-  paint();
   reveal();
   report();
 }
 
-/* Whether the page is scrolled to where the last step to a hit left it */
-function still() { return Math.abs(window.scrollY - finding.top) < 1; }
+/* Keeps where a step to a hit left the screen. By the visual viewport, since a reader who is
+   pinched in can move about the page without scrolling it. */
+function leftHere() {
+  finding.top = window.visualViewport.pageTop;
+  finding.left = window.visualViewport.pageLeft;
+}
+
+/* Whether the screen is where the last step to a hit left it */
+function still() {
+  var vv = window.visualViewport;
+  return Math.abs(vv.pageTop - finding.top) < 1 && Math.abs(vv.pageLeft - finding.left) < 1;
+}
+
+/* Whether a reader who is pinched in can see the whole of the active hit, clear of the bars over
+   the page: the screen is small beside the page then, and moving it for nothing loses their place */
+function hitInView() {
+  if (atFloor() || !activeRanges.length) return false;
+  var vv = window.visualViewport;
+  var r = activeRanges[0].getBoundingClientRect();
+  return r.left >= vv.offsetLeft && r.right <= vv.offsetLeft + vv.width &&
+    r.top >= vv.offsetTop + vwTopPx / vv.scale &&
+    r.bottom <= vv.offsetTop + vv.height - vwFootPx / vv.scale;
+}
+
+/*
+ * Brings [r], a rectangle on the page of [slot] in the screen's coordinates, into what the reader
+ * sees: up or down as [block] says, and sideways only as far as it takes.
+ *
+ * By an element put there for the moment, since scrollIntoView() is the one scroll that moves the
+ * visual viewport: scrollTo() moves the layout one, which while pinched in is larger than the
+ * screen, and has nowhere to go sideways.
+ */
+function bringToView(slot, r, block) {
+  var box = slot.box.getBoundingClientRect();
+  var room = window.visualViewport.width / 12;
+  var mark = document.createElement("div");
+  mark.style.cssText = "position:absolute;left:" + (r.left - box.left) + "px;top:" + (r.top - box.top) +
+    "px;width:" + r.width + "px;height:" + r.height + "px;scroll-margin:0 " + room + "px";
+  slot.box.appendChild(mark);
+  var wide = r.width + 2 * room > window.visualViewport.width;
+  mark.scrollIntoView({ block: block, inline: wide ? "start" : "nearest" });
+  mark.remove();
+}
 
 /* Centre the active hit, once there is one to centre. Scrolling to the page is done
    by the caller and is what happens when this cannot: a page whose text would not
@@ -2189,8 +2231,11 @@ function reveal() {
   if (!activeRanges.length) return;
   var r = activeRanges[0].getBoundingClientRect();
   if (!r.height && !r.width) return;
-  window.scrollBy(0, r.top - window.innerHeight / 2);
-  finding.top = window.scrollY;
+  /* By the hit's first line, since one that runs over several can be taller than the screen */
+  if (!hitInView()) {
+    bringToView(slots[finding.matches[finding.active].page - 1], new DOMRect(r.left, r.top, r.width, 1), "center");
+  }
+  leftHere();
 }
 
 /*
@@ -2493,11 +2538,11 @@ function goToPage(n, down) {
   var target = slots[n - 1];
   place(target).then(function () {
     /* A link's place partway down the page, [down] of its height, goes where the page's top
-       would, under the room the title bar is given */
+       would, across from wherever the reader is */
     if (down > 0) {
-      var room = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
       var r = target.box.getBoundingClientRect();
-      window.scrollTo(window.scrollX, window.scrollY + r.top + r.height * down - room);
+      var vv = window.visualViewport;
+      bringToView(target, new DOMRect(vv.offsetLeft + vv.width / 2, r.top + r.height * down, 1, 1), "start");
     }
     want(target);
     pump();

@@ -13,7 +13,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.pdfencrypt import StandardEncryption
 from reportlab.pdfgen import canvas
 
-from helpers import RECORD_OFFERS, offered, wait_for_pdf, wait_for_page
+from helpers import RECORD_OFFERS, offered, pan, set_page_scale, wait_for_pdf, wait_for_page
 
 A4_W, A4_H = 595, 842
 
@@ -104,6 +104,23 @@ def test_a_link_to_a_place_goes_to_it_partway_down_its_page(viewer, page):
     top = at(page, (0, 320), 2)[1]
     assert abs(top) <= 2, f"Notes' place is {top} px from the top of the screen"
     assert offered(page) == []
+
+
+def test_a_link_to_a_place_goes_to_the_top_of_a_pinched_screen(viewer, page):
+    """The screen shows a third of the page then, and need not show the part of it scrolled to"""
+    opened(viewer, page)
+    assert set_page_scale(page, 3) > 2
+    # Down and across the first page, where the screen is no longer at the page's top left
+    pan(page, 100, 300)
+    left = page.evaluate("() => visualViewport.pageLeft")
+    x, y = at(page, NOTES)
+    page.evaluate("([x, y]) => document.querySelector('.pg').dispatchEvent("
+                  "new MouseEvent('click', { bubbles: true, clientX: x, clientY: y }))", [x, y])
+    page.wait_for_function("() => scrollY > 1000", timeout=5000)
+    page.wait_for_timeout(200)
+    top = at(page, (0, 320), 2)[1] - page.evaluate("() => visualViewport.offsetTop")
+    assert abs(top) <= 2, f"Notes' place is {top} px from the top of the screen"
+    assert page.evaluate("() => visualViewport.pageLeft") == left
 
 
 def test_a_link_works_in_a_file_that_asked_for_its_password(viewer, page, made):

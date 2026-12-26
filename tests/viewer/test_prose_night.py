@@ -8,6 +8,7 @@ the colours are read off the elements.
 
 import pytest
 
+from helpers import wait_until_done
 from test_prose import wait_for_document
 
 HEADING, HEADING_OVER = "rgb(31, 56, 100)", "rgb(178, 203, 247)"
@@ -35,9 +36,7 @@ LOOK = """() => {
 def open_prose(viewer, page, fixture, night=True):
     viewer("prose.html", fixture, night="1" if night else "0")
     wait_for_document(page)
-    page.wait_for_function(
-        "() => getComputedStyle(document.getElementById('vw-status')).display === 'none'"
-    )
+    wait_until_done(page)
     return page.evaluate(LOOK)
 
 

@@ -7,9 +7,8 @@ driven directly in the page, with drawings written by each test, because what ma
 it is where it puts things, which is a number before it is a picture.
 """
 
-import io
-
-from PIL import Image
+from helpers import status_visible
+from test_model import picture
 
 DONE = (
     "() => ['drawn', 'failed'].includes("
@@ -28,18 +27,6 @@ def open_drawing(viewer, page, fixture, **params):
 
 def state(page):
     return page.get_attribute("#drawing", "data-state")
-
-
-def card(page):
-    return page.evaluate(
-        "() => { const e = document.getElementById('vw-status');"
-        "return e && e.style.display !== 'none' ? e.textContent : null; }"
-    )
-
-
-def picture(page):
-    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
-    return Image.open(io.BytesIO(page.screenshot())).convert("RGB")
 
 
 def ink(img, ground, foot=80):
@@ -113,7 +100,7 @@ def reader(viewer, page, fixture_path):
 def test_the_plate_opens_at_its_size_in_its_unit(viewer, page):
     open_drawing(viewer, page, "plate.dxf")
     assert state(page) == "drawn"
-    assert card(page) is None
+    assert not status_visible(page)
     # The line on a layer that is off runs from -500 to 500, and is not counted
     assert page.text_content("#size") == "120 \u00d7 80 mm"
 

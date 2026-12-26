@@ -18,6 +18,8 @@ import struct
 import pytest
 from PIL import Image, ImageChops
 
+from helpers import status_visible
+
 GROUND = (0x34, 0x30, 0x29)
 
 DONE = (
@@ -42,13 +44,6 @@ def state(page):
 
 def triangles(page):
     return int(page.get_attribute("#model", "data-triangles"))
-
-
-def card(page):
-    return page.evaluate(
-        "() => { const e = document.getElementById('vw-status');"
-        "return e && e.style.display !== 'none' ? e.textContent : null; }"
-    )
 
 
 def picture(page):
@@ -128,7 +123,7 @@ def test_a_binary_stl_is_drawn(viewer, page, fixture_path):
     covered, _ = model_in(picture(page))
     # Neither a blank screen nor one flooded with colour
     assert 1500 < covered < 40000
-    assert card(page) is None
+    assert not status_visible(page)
 
 
 def test_the_same_model_as_text_is_drawn_the_same(viewer, page):

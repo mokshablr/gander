@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import status_text
+from helpers import status_text, wait_until_done
 
 
 def wait_for_render(page, timeout=20000):
@@ -373,10 +373,6 @@ def test_the_card_is_all_that_shows_where_marked_parses_but_cannot_run(viewer, p
 # Formulas, issue #83
 # ---------------------------------------------------------------
 
-def wait_until_drawn(page):
-    page.wait_for_function("() => document.getElementById('vw-status').style.display === 'none'")
-
-
 FORMULAS = r'''# Notes
 
 $$p(x) = \frac{1}{\sqrt{2\pi}\,\sigma}\exp\!\left(-\frac{(x-\mu)^2}{2\sigma^2}\right)$$
@@ -399,7 +395,7 @@ Inline $E = mc^2$ and \(a^2 + b^2\) in a sentence, and $$\int_0^1 x\,dx$$ set ap
 
 def test_each_way_of_writing_a_formula_is_drawn(viewer, page, made):
     viewer("md.html", made("formulas.md", FORMULAS))
-    wait_until_drawn(page)
+    wait_until_done(page)
     drawn = page.locator("#content .vw-math").evaluate_all(
         "els => els.map(el => [!!el.querySelector('.katex'), !!el.querySelector('.katex-display')])"
     )
@@ -421,7 +417,7 @@ def test_prices_code_and_escaped_dollars_stay_text(viewer, page, made):
         "```sh\necho $HOME $x$\n```\n"
     )
     viewer("md.html", made("prices.md", text))
-    wait_until_drawn(page)
+    wait_until_done(page)
     assert page.locator("#content .vw-math").count() == 0
     said = page.inner_text("#content")
     assert "It costs $5 and $10, or $5-$10 on sale, and $x$ is escaped." in said
@@ -433,7 +429,7 @@ def test_a_formula_nested_past_katexs_stack_leaves_the_rest_of_the_file_drawn(vi
     """KaTeX throws a RangeError, which throwOnError: false lets through, for this much nesting."""
     deep = "{" * 6000 + "x" + "}" * 6000
     viewer("md.html", made("deep.md", "# Title\n\n$" + deep + "$\n\nThen $y^2$.\n"))
-    wait_until_drawn(page)
+    wait_until_done(page)
     assert page.inner_text("#content h1") == "Title"
     assert page.locator("#content .katex").count() == 1
     assert page.locator(".vw-error").count() == 0
@@ -441,7 +437,7 @@ def test_a_formula_nested_past_katexs_stack_leaves_the_rest_of_the_file_drawn(vi
 
 def test_a_file_without_formulas_never_loads_katex(viewer, page):
     viewer("md.html", "notes.md")
-    wait_until_drawn(page)
+    wait_until_done(page)
     assert page.evaluate("typeof katex") == "undefined"
     assert page.locator("script[src*=katex], link[href*=katex]").count() == 0
 
@@ -451,13 +447,13 @@ def test_the_pages_gander_ships_in_markdown_have_no_formulas(viewer, page, made,
     """The About dialog opens these in this viewer, so a $ in them must stay a $."""
     text = (Path(__file__).parents[2] / "app/src/main/assets" / name).read_text()
     viewer("md.html", made(name, text))
-    wait_until_drawn(page)
+    wait_until_done(page)
     assert page.locator("#content .vw-math").count() == 0
 
 
 def test_a_formula_katex_cannot_read_shows_its_tex_and_the_rest_still_draws(viewer, page, made):
     viewer("md.html", made("broken.md", "$$\\frac{1}{$$\n\nAfter it, $x^2$.\n"))
-    wait_until_drawn(page)
+    wait_until_done(page)
     assert page.locator("#content .katex-error").count() == 1
     assert "\\frac{1}{" in page.inner_text("#content .katex-error")
     assert page.locator("#content p .katex").count() == 1
@@ -466,21 +462,21 @@ def test_a_formula_katex_cannot_read_shows_its_tex_and_the_rest_still_draws(view
 def test_the_page_still_shows_when_katex_cannot_load(viewer, page, made):
     page.route("**/lib/katex/katex.min.js", lambda route: route.abort())
     viewer("md.html", made("offline.md", "# Title\n\n$$x^2$$\n"))
-    wait_until_drawn(page)
+    wait_until_done(page)
     assert page.inner_text("#content h1") == "Title"
     assert page.inner_text("#content .vw-math") == "x^2"
 
 
 def test_a_file_cannot_draw_a_formula_thousands_of_screens_wide(viewer, page, made):
     viewer("md.html", made("wide.md", "$$\\rule{100000em}{1em}\\hspace{100000em}$$\n"))
-    wait_until_drawn(page)
+    wait_until_done(page)
     width = page.locator("#content .katex").evaluate("el => el.scrollWidth")
     assert width < 2000
 
 
 def test_formulas_read_left_to_right_in_a_right_to_left_document(viewer, page, made):
     viewer("md.html", made("rtl-math.md", ARABIC_PROSE + "\nالمعادلة $x + y = z$ بالعربية.\n"))
-    wait_until_drawn(page)
+    wait_until_done(page)
     assert page.locator("#content").get_attribute("dir") == "rtl"
     assert page.locator("#content .vw-math").evaluate("el => getComputedStyle(el).direction") == "ltr"
 
@@ -488,7 +484,7 @@ def test_formulas_read_left_to_right_in_a_right_to_left_document(viewer, page, m
 def test_find_counts_a_word_in_a_formula_once(viewer, page, made, port):
     """KaTeX keeps a MathML copy of each formula for screen readers, which find leaves out."""
     viewer("md.html", made("find-math.md", "$$P(\\text{solved}) = 1$$\n\nIt was solved.\n"))
-    wait_until_drawn(page)
+    wait_until_done(page)
     channel = port()
     channel.query("solved")
     channel.wait_for_count(1, 2)
@@ -498,16 +494,14 @@ def test_find_counts_a_word_in_a_formula_once(viewer, page, made, port):
 def test_formula_openers_that_never_close_cannot_stall_the_page(viewer, page, made, opener):
     """Looked for to the end of the file each time, these took time growing with its square."""
     viewer("md.html", made("unclosed.md", opener * 40000))
-    page.wait_for_function(
-        "() => document.getElementById('vw-status').style.display === 'none'", timeout=5000
-    )
+    wait_until_done(page, timeout=5000)
 
 
 @pytest.mark.parametrize("formula", ["\\[\nE = mc^2\n\\]", "\\[E = mc^2\\]", "$$\nE = mc^2\n$$"])
 def test_a_formula_on_the_lines_just_under_a_text_line_is_drawn_on_its_own(viewer, page, made, formula):
     """With no blank line between, \\[ ... \\] showed as "[ E = mc^2 ]" in the text's paragraph."""
     viewer("md.html", made("under.md", "The energy is\n" + formula + "\nwhere c is the speed of light.\n"))
-    wait_until_drawn(page)
+    wait_until_done(page)
     assert page.locator("#content > .vw-math-display .katex-display").count() == 1
     assert page.locator("#content > p").evaluate_all("ps => ps.map(p => p.textContent)") == [
         "The energy is", "where c is the speed of light."]
@@ -517,7 +511,7 @@ def test_lines_that_only_look_like_a_formula_under_a_text_line_stay_in_its_parag
     """An opener whose closer has text after it, or a blank line before it, is no formula of its own."""
     text = "Costs\n$$5 or $$6 each\n\nChorus\n\\[x\n\n\\]\n"
     viewer("md.html", made("looks.md", text))
-    wait_until_drawn(page)
+    wait_until_done(page)
     assert page.locator("#content > :not(p)").count() == 0
     assert page.locator("#content > p").count() == 3
 
@@ -534,9 +528,7 @@ def test_formulas_under_text_lines_with_no_blank_line_anywhere_cannot_stall_the_
     page.route("**/lib/katex/katex.min.js", lambda route: route.abort())
     file = unit * (320000 // len(unit))
     viewer("md.html", made("unbroken.md", file))
-    page.wait_for_function(
-        "() => document.getElementById('vw-status').style.display === 'none'", timeout=5000
-    )
+    wait_until_done(page, timeout=5000)
     assert page.locator("#content > div.vw-math").count() == file.count("Text")
 
 
@@ -544,7 +536,7 @@ def test_a_formula_under_a_line_that_only_looks_like_one_is_still_drawn_on_its_o
     """The line above ends at its first closing mark, which the formula's opening mark comes after."""
     text = "Text\n$$x$$ and $$y$$\n$$z$$\nmore\n\nText\n\\[a\\] and \\[b\\]\n\\[c\\]\nmore\n"
     viewer("md.html", made("after.md", text))
-    wait_until_drawn(page)
+    wait_until_done(page)
     assert page.locator("#content > div.vw-math").count() == 2
     assert page.locator("#content > p").count() == 4
 
@@ -559,7 +551,7 @@ def test_short_paragraphs_with_no_blank_line_between_read_about_as_fast_as_with_
     slower. It is timed against the same text with blank lines, as a slower machine slows both.
     """
     viewer("md.html", made("short.md", "Text\n"))
-    wait_until_drawn(page)
+    wait_until_done(page)
     ratio = page.evaluate(
         """unit => {
           const file = unit.repeat(Math.floor(1000000 / unit.length));
@@ -588,7 +580,7 @@ def test_two_formulas_on_one_line_are_drawn_as_two(viewer, page, made, gap):
         "Brackets" + gap + "\\[a\\] and \\[b\\]" + gap + "are not formulas.\n"
     )
     viewer("md.html", made("two.md", text))
-    wait_until_drawn(page)
+    wait_until_done(page)
     assert page.locator("#content .vw-math .katex-display").count() == 2
     assert page.locator("#content .katex-error").count() == 0
     assert "[a] and [b]" in page.inner_text("#content")
@@ -598,7 +590,7 @@ def test_two_formulas_on_one_line_are_drawn_as_two(viewer, page, made, gap):
 def test_a_long_formula_with_text_after_its_closing_mark_is_no_formula_of_its_own(viewer, page, made, opener, closer):
     """The closing mark fell just where the look ahead for it stops, so the text after it went unseen."""
     viewer("md.html", made("cut.md", opener + "x" * 7996 + closer + " and more\n"))
-    wait_until_drawn(page)
+    wait_until_done(page)
     assert page.locator("#content > div.vw-math").count() == 0
     assert "and more" in page.inner_text("#content > p")
 

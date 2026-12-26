@@ -236,20 +236,21 @@ internal class PhotoPager(
 /**
  * The photos beside [photo] in the folder it was opened from, in the order the home screen lists
  * that folder in, and where [photo] is among them. Null when it wasn't opened from a folder added
- * in Gander, or the folder can't be read.
+ * in Gander, or the folder can't be read. [openedIn] is as for [foldersToTry].
  */
 internal fun photosAround(
     resolver: ContentResolver,
     photo: Uri,
     sortOrder: Settings.SortOrder,
+    openedIn: String? = null,
 ): Pair<List<ChildDoc>, Int>? {
     if (!DocumentsContract.isTreeUri(photo)) return null
-    val folder = runCatching { DocumentsContract.findDocumentPath(resolver, photo)?.path }
-        .getOrNull()?.dropLast(1)?.lastOrNull() ?: return null
-    val photos = photosIn(childrenOf(resolver, photo, folder) ?: return null, sortOrder)
     val docId = DocumentsContract.getDocumentId(photo)
-    val at = photos.indexOfFirst { it.docId == docId }
-    return if (at < 0) null else photos to at
+    return foldersOf(resolver, photo, openedIn).firstNotNullOfOrNull { folder ->
+        val photos = photosIn(childrenOf(resolver, photo, folder).orEmpty(), sortOrder)
+        val at = photos.indexOfFirst { it.docId == docId }
+        if (at < 0) null else photos to at
+    }
 }
 
 /** The pictures in a folder's listing, in the order the home screen shows them. */

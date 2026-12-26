@@ -14,13 +14,23 @@ import java.io.ByteArrayOutputStream
  * grant on the whole of that folder. Open with from another app grants the one file, so there the
  * page is answered with nothing, as before.
  */
-internal class PicturesBeside(private val resolver: ContentResolver, private val document: Uri) {
+internal class PicturesBeside(
+    private val resolver: ContentResolver,
+    private val document: Uri,
+    /** As for [foldersToTry]. */
+    private val openedIn: String?,
+) {
 
-    /** Folder ids from the added folder down to the one holding the document. */
+    /**
+     * Folder ids from the added folder down to the one holding the document. Where the provider
+     * can't say, only the one holding it, since the folders between are not known, so a picture
+     * beside the document or below it is found and one a folder up is not.
+     */
     private val trail: List<String>? by lazy {
         if (!DocumentsContract.isTreeUri(document)) return@lazy null
-        runCatching { DocumentsContract.findDocumentPath(resolver, document)?.path }
-            .getOrNull()?.dropLast(1)?.takeIf { it.isNotEmpty() }
+        val docId = DocumentsContract.getDocumentId(document)
+        trailTo(resolver, document) ?: foldersToTry(document, openedIn)
+            .firstOrNull { folder -> listing(folder).orEmpty().any { it.docId == docId } }?.let(::listOf)
     }
 
     private val listings = HashMap<String, List<ChildDoc>?>()

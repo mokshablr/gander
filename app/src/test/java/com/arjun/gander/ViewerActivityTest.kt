@@ -1285,9 +1285,9 @@ class ViewerActivityTest {
      * A folder, notes, holding drafts/README.md with a picture and a text file beside it, and a
      * picture a folder up. Answers the folder the reader added, [added], as a tree.
      */
-    private fun notesFolder(added: String = "notes"): Uri {
+    private fun notesFolder(added: String = "notes", findsPaths: Boolean = true): Uri {
         val png = Fixtures.bytes("tiny.png")
-        FakeDocumentsProvider.install()
+        FakeDocumentsProvider.install().apply { this.findsPaths = findsPaths }
             .folder(
                 "notes", "notes",
                 ChildDoc("notes/drafts", "drafts", MIME_DIR, 0, 0),
@@ -1307,10 +1307,11 @@ class ViewerActivityTest {
     }
 
     /** [docId] opened from the folder list, which is how Gander opens a file in [tree]. */
-    private fun openedFrom(tree: Uri, docId: String): ActivityController<ViewerActivity> = start(
+    private fun openedFrom(tree: Uri, docId: String, listedIn: String? = null): ActivityController<ViewerActivity> = start(
         Intent()
             .setComponent(ComponentName(context, ViewerActivity.INTERNAL_VIEWER))
             .setData(DocumentsContract.buildDocumentUriUsingTree(tree, docId))
+            .putExtra(ViewerActivity.EXTRA_FOLDER, listedIn)
     )
 
     private fun ActivityController<ViewerActivity>.picture(path: String): WebResourceResponse =
@@ -1337,6 +1338,23 @@ class ViewerActivityTest {
         val viewer = openedFrom(notesFolder(added = "notes/drafts"), "notes/drafts/README.md")
         assertThat(viewer.picture("preview.png").statusCode).isEqualTo(200)
         assertThat(viewer.picture("../cover.png").statusCode).isEqualTo(404)
+    }
+
+    /**
+     * A provider that never implemented findDocumentPath leaves the folder the file was listed in,
+     * whose pictures are served. What is above that folder can't be told.
+     */
+    @Test
+    fun aProviderThatCannotSayWhereAFileIsStillServesThePicturesBesideIt() {
+        val tree = notesFolder(findsPaths = false)
+        val viewer = openedFrom(tree, "notes/drafts/README.md", listedIn = "notes/drafts")
+        assertThat(viewer.picture("preview.png").statusCode).isEqualTo(200)
+        assertThat(viewer.picture("../cover.png").statusCode).isEqualTo(404)
+        // From Recents, which keeps no folder, a file below the added folder's top isn't found
+        assertThat(openedFrom(tree, "notes/drafts/README.md").picture("preview.png").statusCode).isEqualTo(404)
+        // And one at the top is
+        val atTheTop = openedFrom(notesFolder(added = "notes/drafts", findsPaths = false), "notes/drafts/README.md")
+        assertThat(atTheTop.picture("preview.png").statusCode).isEqualTo(200)
     }
 
     /** Open with from another app grants the one file, and pages other than Markdown never ask. */
@@ -1400,8 +1418,8 @@ class ViewerActivityTest {
     // ---------------------------------------------------------------
 
     /** A folder, pics, holding photos, one that moves, a text file and a folder, each a different age. */
-    private fun picsFolder(): Uri {
-        FakeDocumentsProvider.install()
+    private fun picsFolder(findsPaths: Boolean = true): Uri {
+        FakeDocumentsProvider.install().apply { this.findsPaths = findsPaths }
             .folder(
                 "pics", "pics",
                 ChildDoc("pics/b.jpg", "b.jpg", "image/jpeg", 30, 3_000),
@@ -1452,6 +1470,18 @@ class ViewerActivityTest {
         assertThat(readout.text.toString()).isEqualTo("3/4")
         assertThat(readout.contentDescription.toString()).isEqualTo("Photo 3 of 4")
         assertThat(readout.isClickable).isFalse()
+    }
+
+    /** From the folder the photo was listed in, or the added folder's top for one opened from Recents. */
+    @Test
+    fun aProviderThatCannotSayWhereAPhotoIsStillSwipesToTheOthers() {
+        val tree = picsFolder(findsPaths = false)
+        for (listedIn in listOf("pics", null)) {
+            val pager = openedFrom(tree, "pics/b.jpg", listedIn).get().photoPager!!
+            assertWithMessage("listed in $listedIn").that(pager.names)
+                .containsExactly("a.png", "b.jpg", "c.webp", "d.webp").inOrder()
+            assertThat(pager.view.currentItem).isEqualTo(1)
+        }
     }
 
     @Test

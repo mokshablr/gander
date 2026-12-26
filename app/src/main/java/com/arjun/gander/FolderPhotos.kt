@@ -373,6 +373,7 @@ internal class FolderPhotos(
         // The readout counts photos, and has no page to go to
         host.readout.indicator.isClickable = false
         container.addView(pager.view, MATCH)
+        val openedIn = activity.intent.getStringExtra(ViewerActivity.EXTRA_FOLDER)
         host.offMain({ found: Pair<List<ChildDoc>, Int>? ->
             photosListed = true
             found?.let { (photos, at) -> pager.fill(photos, at) }
@@ -384,7 +385,7 @@ internal class FolderPhotos(
                 pickedBefore?.let(::pickPhotos)
             }
             pickedBefore = null
-        }) { app -> photosAround(app.contentResolver, uri, Settings.sortOrder(app)) }
+        }) { app -> photosAround(app.contentResolver, uri, Settings.sortOrder(app), openedIn) }
     }
 
     private val photoHost = object : PhotoPager.Host {

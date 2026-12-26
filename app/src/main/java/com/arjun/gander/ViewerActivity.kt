@@ -60,7 +60,7 @@ open class ViewerActivity : AppCompatActivity() {
 
         const val EXTRA_PATH = "path"
 
-        /** The document id of the folder Gander listed the file in, for Next file where its provider can't say. */
+        /** The document id of the folder Gander listed the file in, for where its provider can't say. */
         const val EXTRA_FOLDER = "folder"
 
         /**
@@ -1091,6 +1091,7 @@ open class ViewerActivity : AppCompatActivity() {
                 .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
                 .build(),
             uri, kind, documentMime(ext),
+            openedIn = intent.getStringExtra(EXTRA_FOLDER),
             simplePdf = { simplePdf },
         )
 

@@ -48,10 +48,7 @@ internal fun neighboursIn(children: List<ChildDoc>, docId: String, sortOrder: Se
  * [neighboursIn] for the document at [file], read from its folder through the grant on the tree
  * it belongs to. Null when it wasn't opened from a folder added in Gander, or the folder can't be
  * read. Asked off the main thread, since a folder is listed by another app's provider.
- *
- * A provider that never implemented findDocumentPath throws for it, as DocumentsProvider does by
- * default, so then the folder is [openedIn], the one Gander listed it in, or else the added
- * folder's top: whichever of them holds the file.
+ * [openedIn] is as for [foldersToTry].
  */
 internal fun neighboursOf(
     resolver: ContentResolver,
@@ -61,8 +58,23 @@ internal fun neighboursOf(
 ): Neighbours? {
     if (!DocumentsContract.isTreeUri(file)) return null
     val docId = DocumentsContract.getDocumentId(file)
-    val found = runCatching { DocumentsContract.findDocumentPath(resolver, file)?.path }
-        .getOrNull()?.dropLast(1)?.lastOrNull()
-    val folders = if (found != null) listOf(found) else listOfNotNull(openedIn, DocumentsContract.getTreeDocumentId(file)).distinct()
-    return folders.firstNotNullOfOrNull { folder -> childrenOf(resolver, file, folder)?.let { neighboursIn(it, docId, sortOrder) } }
+    return foldersOf(resolver, file, openedIn)
+        .firstNotNullOfOrNull { folder -> childrenOf(resolver, file, folder)?.let { neighboursIn(it, docId, sortOrder) } }
 }
+
+/** The folder holding [file], or where its provider can't say, [foldersToTry]. */
+internal fun foldersOf(resolver: ContentResolver, file: Uri, openedIn: String?): List<String> =
+    trailTo(resolver, file)?.takeLast(1) ?: foldersToTry(file, openedIn)
+
+/** Folder ids from the added folder down to the one holding [file], or null where its provider can't say. */
+internal fun trailTo(resolver: ContentResolver, file: Uri): List<String>? =
+    runCatching { DocumentsContract.findDocumentPath(resolver, file)?.path }
+        .getOrNull()?.dropLast(1)?.takeIf { it.isNotEmpty() }
+
+/**
+ * Where [file] may be when its provider never implemented findDocumentPath, which then throws, as
+ * DocumentsProvider's own does: [openedIn], the folder Gander listed it in, or else the added
+ * folder's top. The one that lists the file is its folder.
+ */
+internal fun foldersToTry(file: Uri, openedIn: String?): List<String> =
+    listOfNotNull(openedIn, DocumentsContract.getTreeDocumentId(file)).distinct()

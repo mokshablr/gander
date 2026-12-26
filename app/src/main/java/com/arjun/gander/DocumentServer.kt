@@ -32,6 +32,7 @@ internal class DocumentServer(
     private val uri: Uri,
     private val kind: FileKind,
     private val mime: String,
+    openedIn: String?,
     private val simplePdf: () -> SimplePdf?,
 ) {
 
@@ -40,7 +41,7 @@ internal class DocumentServer(
     var total = -1L
 
     private val picturesBeside =
-        if (kind == FileKind.MD || kind == FileKind.HTML) PicturesBeside(resolver, uri) else null
+        if (kind == FileKind.MD || kind == FileKind.HTML) PicturesBeside(resolver, uri, openedIn) else null
 
     fun respond(request: WebResourceRequest): WebResourceResponse? {
         val url = request.url

@@ -9,7 +9,6 @@ document a little further every time it was opened.
 """
 
 import re
-import time
 
 import pytest
 
@@ -26,19 +25,9 @@ def told_places(port):
     return [m for m in port.messages() if re.fullmatch(r"at \d+ \d+", m)]
 
 
-def settled_place(page, port, timeout=8.0):
+def settled_place(port, timeout=8.0):
     """The last place the page said, once it has stopped changing."""
-    deadline = time.time() + timeout
-    previous, since = None, time.time()
-    while time.time() < deadline:
-        said = told_places(port)
-        current = said[-1] if said else None
-        if current != previous:
-            previous, since = current, time.time()
-        elif current is not None and time.time() - since > 0.8:
-            return current
-        page.wait_for_timeout(50)
-    return previous
+    return port.last_of(lambda: told_places(port), 0.8, timeout)
 
 
 def scroll_to_middle(page):
@@ -78,12 +67,12 @@ def test_a_place_said_is_the_place_reopened_at(viewer, page, port, made, documen
     html, path = document(made)
     p = opened(viewer, page, port, html, path)
     scroll_to_middle(page)
-    left = settled_place(page, p)
+    left = settled_place(p)
     assert left and left != "at 0 0", f"no place said for a screen half way down: {left}"
     part, past = left.split()[1:]
 
     p = opened(viewer, page, port, html, path, at=f"{part}.{past}")
-    assert settled_place(page, p) == left
+    assert settled_place(p) == left
     assert page.evaluate("() => window.scrollY") > 0
 
 
@@ -92,9 +81,9 @@ def test_a_document_read_to_its_foot_is_forgotten(viewer, page, port, made, docu
     html, path = document(made)
     p = opened(viewer, page, port, html, path)
     scroll_to_middle(page)
-    assert settled_place(page, p) != "at 0 0"
+    assert settled_place(p) != "at 0 0"
     page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)")
-    assert settled_place(page, p) == "at 0 0"
+    assert settled_place(p) == "at 0 0"
 
 
 @pytest.mark.parametrize("told, held", [("u", False), ("qzqzqz", False), (None, True)],
@@ -108,9 +97,9 @@ def test_moving_the_page_from_the_app_lets_go_of_a_place_reopened_at(viewer, pag
     html, path = md_doc(made)
     p = opened(viewer, page, port, html, path)
     scroll_to_middle(page)
-    part, past = settled_place(page, p).split()[1:]
+    part, past = settled_place(p).split()[1:]
     p = opened(viewer, page, port, html, path, at=f"{part}.{past}")
-    assert settled_place(page, p) == f"at {part} {past}"
+    assert settled_place(p) == f"at {part} {past}"
 
     if told:
         p.send(told)
@@ -135,7 +124,7 @@ def test_the_place_is_the_line_at_the_top_of_the_screen(viewer, page, port, made
     html, path = text_doc(made)
     at = len(numbered_lines(300))
     p = opened(viewer, page, port, html, path, at=f"0.{at}")
-    assert settled_place(page, p) == f"at 0 {at}"
+    assert settled_place(p) == f"at 0 {at}"
     shown = page.evaluate("""() => {
       const text = document.getElementById('content').firstChild;
       const range = document.createRange();
@@ -151,14 +140,14 @@ def test_a_text_file_draws_on_to_a_place_past_its_first_part(viewer, page, port,
     path = made("huge.txt", line * 60000)
     at = 100 * 55000
     p = opened(viewer, page, port, "text.html", path, at=f"0.{at}")
-    said = settled_place(page, p, timeout=20)
+    said = settled_place(p, timeout=20)
     assert said == f"at 0 {at}"
 
 
 def test_a_place_past_the_end_opens_at_the_top(viewer, page, port, made):
     html, path = text_doc(made)
     p = opened(viewer, page, port, html, path, at="0.99999999")
-    assert settled_place(page, p) == "at 0 0"
+    assert settled_place(p) == "at 0 0"
     assert page.evaluate("() => window.scrollY") == 0
 
 
@@ -178,12 +167,12 @@ def test_a_deck_reopens_at_its_slide(viewer, page, port):
     wait_for_slides(page)
     p = port()
     page.evaluate("() => document.querySelectorAll('#result .slide')[1].scrollIntoView()")
-    assert settled_place(page, p) == "at 1 0"
+    assert settled_place(p) == "at 1 0"
 
     viewer("pptx.html", "deck.pptx", at="1.0")
     wait_for_slides(page)
     p = port()
-    assert settled_place(page, p) == "at 1 0"
+    assert settled_place(p) == "at 1 0"
     top = page.evaluate("() => document.querySelectorAll('#result .slide')[1].getBoundingClientRect().top")
     assert abs(top) <= 2
 
@@ -203,7 +192,7 @@ def test_a_sheet_reopens_where_it_was_scrolled_to(viewer, page, port, made):
     wait_for_sheet(page)
     p = port()
     page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight * 0.4)")
-    left = settled_place(page, p)
+    left = settled_place(p)
     assert left, "no place said for a sheet scrolled down"
     part, down = (int(n) for n in left.split()[1:])
     assert part == 1 and down > 0
@@ -211,7 +200,7 @@ def test_a_sheet_reopens_where_it_was_scrolled_to(viewer, page, port, made):
     viewer("xlsx.html", sheet, at=f"{part}.{down}")
     wait_for_sheet(page)
     p = port()
-    again = settled_place(page, p)
+    again = settled_place(p)
     assert again, "no place said on reopening"
     assert again.split()[1] == "1"
     assert abs(int(again.split()[2]) - down) <= 2
@@ -230,7 +219,7 @@ def test_a_workbook_reopens_on_the_sheet_it_was_left_on(viewer, page, port):
     tabs = page.evaluate("() => [...document.querySelectorAll('#tabs button')].map(b => b.textContent)")
     p = port()
     page.click("#tabs button >> nth=1")
-    assert settled_place(page, p) == "at 2 0"
+    assert settled_place(p) == "at 2 0"
 
     viewer("xlsx.html", "budget.xlsx", at="2.0")
     wait_for_sheet(page)

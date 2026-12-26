@@ -6,8 +6,6 @@ The page readout is what Kotlin saves, so a page put on screen and then read bac
 does not just say the wrong number: the document opens a page further on every time.
 """
 
-import time
-
 import pytest
 
 from helpers import wait_for_pdf
@@ -31,19 +29,9 @@ def turned_pdf(tmp_path_factory):
     return target
 
 
-def settled_page(page, port, timeout=5.0):
+def settled_page(port):
     """The last page the readout was told, once it has stopped changing."""
-    deadline = time.time() + timeout
-    previous, since = None, time.time()
-    while time.time() < deadline:
-        pages = port.pages()
-        current = pages[-1] if pages else None
-        if current != previous:
-            previous, since = current, time.time()
-        elif current is not None and time.time() - since > 0.5:
-            return current
-        page.wait_for_timeout(50)
-    return previous
+    return port.last_of(port.pages, 0.5, timeout=5.0)
 
 
 def nudge(page):
@@ -57,7 +45,7 @@ def test_a_reopened_document_reads_as_the_page_it_was_left_at(viewer, page, port
     p = port()
     p.wait_for(r"page 5 12")
     nudge(page)
-    assert settled_page(page, p) == "page 5 12"
+    assert settled_page(p) == "page 5 12"
 
 
 def test_a_landscape_page_after_a_portrait_one_is_reopened_where_it_can_be_read_as_itself(
@@ -88,7 +76,7 @@ def test_go_to_page_on_a_landscape_page_after_a_portrait_one_stays_on_it(viewer,
     # Drawn by now, and so at its own shape
     page.wait_for_timeout(1500)
     nudge(page)
-    assert settled_page(page, p) == "page 5 12"
+    assert settled_page(p) == "page 5 12"
 
 
 def test_a_page_past_the_end_is_not_reopened_at(viewer, page, port, turned_pdf):

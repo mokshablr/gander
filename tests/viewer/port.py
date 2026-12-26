@@ -89,16 +89,20 @@ class Port:
     def wait_for_count(self, at, total, done=True, timeout=15.0):
         return self.wait_for(rf"{at} {total} {1 if done else 0}", timeout)
 
-    def last_count(self, timeout=15.0):
-        """The final search counter, once it has stopped changing."""
+    def last_of(self, said, quiet, timeout):
+        """The last of the messages [said] answers, once none has come for [quiet] seconds."""
         deadline = time.time() + timeout
         previous, stable_since = None, time.time()
         while time.time() < deadline:
-            counts = self.counts()
-            current = counts[-1] if counts else None
+            messages = said()
+            current = messages[-1] if messages else None
             if current != previous:
                 previous, stable_since = current, time.time()
-            elif current is not None and time.time() - stable_since > 0.35:
+            elif current is not None and time.time() - stable_since > quiet:
                 return current
             self.page.wait_for_timeout(50)
         return previous
+
+    def last_count(self, timeout=15.0):
+        """The final search counter, once it has stopped changing."""
+        return self.last_of(self.counts, 0.35, timeout)

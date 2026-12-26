@@ -766,3 +766,20 @@ def test_a_field_hides_its_own_code_and_nothing_around_it(viewer, page, made, te
     viewer("prose.html", made("fields.doc", doc.build()))
     wait_for_text(page, "After the fields.")
     assert page.text_content(".vw-body > p") == shown + "."
+
+
+def test_a_word_95_file_shows_what_its_fields_show_and_keeps_its_line_breaks(viewer, page, made):
+    """
+    Its text is in one byte a character, straight after a FIB laid out otherwise, and is all that is
+    read of it. The codes of its fields were read out with it, and a line break ran two words together.
+    """
+    text = b"Page \x13 PAGE \x147\x15 of it\rOne\x0bTwo\r\rLast\r"
+    word = bytearray(0x300)
+    word[0x00:0x04] = u16(0xA5DC) + u16(0x68)            # wIdent, and Word 95's nFib
+    word[0x06:0x08] = u16(0x0409)
+    word[0x18:0x20] = u32(0x300) + u32(0x300 + len(text))
+    word[0x34:0x38] = u32(len(text))
+    viewer("prose.html", made("old.doc", compound({"WordDocument": bytes(word) + text})))
+    wait_for_text(page, "Last")
+    lines = page.eval_on_selector_all(".vw-body > p", "ps => ps.map(p => p.innerText)")
+    assert lines[:4] == ["Page 7 of it", "One\nTwo", "", "Last"]

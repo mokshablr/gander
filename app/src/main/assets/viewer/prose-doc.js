@@ -1923,7 +1923,7 @@ function vwReadDoc(buffer, container) {
 }
 
 /*
- * A Word 6 or Word 95 file: its text with its paragraphs, and nothing else. Those
+ * A Word 6 or Word 95 file: its text with its paragraphs, and what its fields show, and nothing else. Those
  * files format their text with a different, one-byte set of codes, and a phone that
  * meets one every few years is better served by its words than by a second reader.
  */
@@ -1931,16 +1931,31 @@ function docDrawOld(state, container) {
   var doc = state.doc;
   var text = doc.text.slice(0, doc.ccp.text);
   var into = state.prose.body;
-  var start = 0;
+  var el = null;
+  var line = "";
+  var fields = [];
+
+  function put() {
+    if (!el) {
+      el = document.createElement("p");
+      el.style.marginBottom = "6pt";
+    }
+    if (line) el.appendChild(document.createTextNode(line));
+    line = "";
+  }
+
   for (var i = 0; i <= text.length; i++) {
     var ch = i < text.length ? text.charCodeAt(i) : 13;
-    if (ch !== 13 && ch !== 12 && ch !== 7 && ch !== 14) continue;
-    var el = document.createElement("p");
-    var line = text.slice(start, i).replace(/[\u0000-\u0008\u000B\u000E-\u001F]/g, "");
-    el.textContent = line;
-    el.style.marginBottom = "6pt";
-    into.appendChild(el);
-    if (ch === 12 && i < text.length - 1) into = vwProseSheet(state.prose);
-    start = i + 1;
+    if (ch === 13 || ch === 12 || ch === 7 || ch === 14) {
+      put();
+      into.appendChild(el);
+      el = null;
+      if (ch === 12 && i < text.length - 1) into = vwProseSheet(state.prose);
+    } else if (ch >= 0x13 && ch <= 0x15) {
+      docFieldMark(fields, ch);
+    } else if (!fields.length || !fields[fields.length - 1].hidden) {
+      if (ch === 0x0B) { put(); el.appendChild(document.createElement("br")); }
+      else if (ch >= 0x20 || ch === 9 || ch === 10) line += text.charAt(i);
+    }
   }
 }

@@ -274,6 +274,44 @@ def test_a_bulge_draws_the_arc_between_two_corners(viewer, page, fixture_path):
     assert abs(s["min"][0]) < 1e-9 and abs(s["max"][0] - 10) < 1e-9
 
 
+def shapes(page, text):
+    """A drawing's thin lines, bands and fills as lists of corners, a band with its width before them."""
+    return page.evaluate("""(text) => {
+      const s = vwDxfRead(text, 1e7), pairs = (xy) => xy.reduce((a, v, i) => (i % 2 ? a[a.length - 1].push(v) : a.push([v]), a), []);
+      const runs = (groups) => Object.values(groups).flatMap(g => { let at = 0;
+        return g.runs.map(n => pairs(g.xy.slice(2 * at, 2 * (at += n)))); });
+      return { thin: runs(s.strokes), wide: s.wide.map(b => [b.width, ...pairs(b.xy)]), fills: runs(s.fills) };
+    }""", text)
+
+
+def test_a_polyline_s_width_is_each_stretch_s_own(viewer, page, fixture_path):
+    """A line and its arrowhead are often one polyline: thin, then narrowing from 10 to nothing"""
+    reader(viewer, page, fixture_path)
+    light = [(0, "LWPOLYLINE"), (8, "0"), (90, 4), (70, 0), (10, 0), (20, 0), (10, 50), (20, 0),
+             (10, 100), (20, 0), (40, 10), (41, 0), (10, 120), (20, 0), (40, 7), (41, 7)]
+    old = [(0, "POLYLINE"), (8, "0"), (70, 0)]
+    for corner in ([(10, 0)], [(10, 50)], [(10, 100), (40, 10), (41, 0)], [(10, 120), (40, 7), (41, 7)]):
+        old += [(0, "VERTEX"), (8, "0"), (20, 0)] + corner
+    old += [(0, "SEQEND")]
+    for arrow in (light, old):
+        got = shapes(page, dxf(arrow))
+        # The two thin stretches are one line, the last corner's width belongs to no stretch, and
+        # the arrowhead has a thin line down its middle to keep its tip in sight
+        assert got["thin"] == [[[0, 0], [50, 0], [100, 0]], [[100, 0], [120, 0]]]
+        assert got["wide"] == []
+        assert got["fills"] == [[[100, 5], [120, 0], [120, 0], [100, -5], [100, 5]]]
+
+
+def test_a_polyline_of_one_width_is_one_band_all_along(viewer, page, fixture_path):
+    reader(viewer, page, fixture_path)
+    corners = [(10, 0), (20, 0), (10, 50), (20, 0), (10, 50), (20, 30)]
+    band = [[2, [0, 0], [50, 0], [50, 30]]]
+    assert shapes(page, dxf([(0, "LWPOLYLINE"), (8, "0"), (43, 2)] + corners))["wide"] == band
+    vertices = [p for x, y in ((0, 0), (50, 0), (50, 30)) for p in ((0, "VERTEX"), (10, x), (20, y))]
+    old = [(0, "POLYLINE"), (8, "0"), (70, 0), (40, 2), (41, 2)] + vertices + [(0, "SEQEND")]
+    assert shapes(page, dxf(old))["wide"] == band
+
+
 def test_a_circle_in_a_mirrored_plane_is_drawn_on_the_other_side(viewer, page, fixture_path):
     reader(viewer, page, fixture_path)
     # CAM programs write many arcs with the plane facing down: X runs the other way

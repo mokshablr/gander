@@ -1298,18 +1298,20 @@ function vwDxfDraw(d, sk, ctx, ent) {
     }
     case "LWPOLYLINE": {
       look.dashes = vwDxfDashes(d, ent, layer, ctx, plane);
-      var corners = [], bulges = [];
+      var corners = [], bulges = [], widths = [];
       var width = num(43, 0);
       for (var ci = 0; ci < ent.codes.length; ci++) {
         var code = ent.codes[ci], val = parseFloat(ent.values[ci]) || 0;
         if (code === 10) {
           corners.push(val);
           bulges.push(0);
+          widths.push(width, width);
         } else if (code === 20) corners.push(val);
         else if (code === 42 && bulges.length) bulges[bulges.length - 1] = val;
-        else if (code === 40 || code === 41) width = Math.max(width, val);
+        else if (code === 40 && widths.length) widths[widths.length - 2] = val;
+        else if (code === 41 && widths.length) widths[widths.length - 1] = val;
       }
-      vwDxfPolyline(sk, ctx, plane, corners, bulges, (vwDxfInt(ent, 70, 0) & 1) !== 0, look, width);
+      vwDxfPolyline(sk, ctx, plane, corners, bulges, (vwDxfInt(ent, 70, 0) & 1) !== 0, look, widths);
       sk.count++;
       return;
     }
@@ -1455,35 +1457,72 @@ function vwDxfSkip(sk, type) {
 }
 
 /*
- * A polyline's corners, [x, y, ...], with the bulge of the stretch after each. One drawn with a
- * width is a band, which drawing.js strokes that wide.
+ * A polyline's corners, [x, y, ...], with the bulge of the stretch after each and the widths,
+ * [from, to, ...], that stretch starts and ends at. Stretches of one width running together are
+ * one line, so that their corners join and a pattern runs on through them.
  */
-function vwDxfPolyline(sk, ctx, m, corners, bulges, closed, look, width) {
+function vwDxfPolyline(sk, ctx, m, corners, bulges, closed, look, widths) {
   var n = corners.length / 2;
   if (n < 1) return;
-  var pts = [corners[0], corners[1]];
   var last = closed ? n : n - 1;
-  for (var i = 0; i < last; i++) {
-    var j = (i + 1) % n;
-    vwDxfBulge(ctx, m, corners[2 * i], corners[2 * i + 1], corners[2 * j], corners[2 * j + 1],
-      bulges[i], pts);
-  }
-  if (n === 1) pts.push(corners[0], corners[1]);
-  if (width > 0) {
-    var xy = [];
-    for (var k = 0; k < pts.length; k += 2) {
-      var x = m[0] * pts[k] + m[2] * pts[k + 1] + m[4];
-      var y = m[1] * pts[k] + m[3] * pts[k + 1] + m[5];
-      if (!(Math.abs(x) < 1e15 && Math.abs(y) < 1e15)) return;
-      xy.push(x, y);
-      vwDxfGrow(sk, x, y);
+  var i = 0;
+  do {
+    var from = widths[2 * i], to = widths[2 * i + 1];
+    var pts = [corners[2 * i], corners[2 * i + 1]];
+    while (i < last) {
+      var j = (i + 1) % n;
+      vwDxfBulge(ctx, m, corners[2 * i], corners[2 * i + 1], corners[2 * j], corners[2 * j + 1],
+        bulges[i], pts);
+      i++;
+      if (from !== to || widths[2 * i] !== from || widths[2 * i + 1] !== from) break;
     }
-    sk.wide.push({ colour: look.colour, width: width * vwDxfScaleOf(m), xy: xy });
-    sk.vertices += xy.length / 2;
-    if (sk.vertices + sk.held > sk.most) throw vwDxfTooLarge();
-    return;
+    if (n === 1) pts.push(corners[0], corners[1]);
+    if (from !== to) vwDxfTaper(sk, m, pts, from, to, look);
+    else if (from > 0) vwDxfBand(sk, m, pts, from, look);
+    else vwDxfRun(sk, m, pts, false, look);
+  } while (i < last);
+}
+
+/* A line of one width, which drawing.js strokes that wide. */
+function vwDxfBand(sk, m, pts, width, look) {
+  var xy = [];
+  for (var k = 0; k < pts.length; k += 2) {
+    var x = m[0] * pts[k] + m[2] * pts[k + 1] + m[4];
+    var y = m[1] * pts[k] + m[3] * pts[k + 1] + m[5];
+    if (!(Math.abs(x) < 1e15 && Math.abs(y) < 1e15)) return;
+    xy.push(x, y);
+    vwDxfGrow(sk, x, y);
   }
-  vwDxfRun(sk, m, pts, false, look);
+  sk.wide.push({ colour: look.colour, width: width * vwDxfScaleOf(m), xy: xy });
+  sk.vertices += xy.length / 2;
+  if (sk.vertices + sk.held > sk.most) throw vwDxfTooLarge();
+}
+
+/*
+ * A stretch that starts [from] wide and ends [to] wide, as an arrowhead does: its outline
+ * filled, up one side and back down the other, with a thin line along its middle that keeps the
+ * narrow end in sight at any zoom.
+ */
+function vwDxfTaper(sk, m, pts, from, to, look) {
+  var n = pts.length / 2;
+  var along = [0];
+  for (var i = 1; i < n; i++) {
+    var ex = pts[2 * i] - pts[2 * i - 2], ey = pts[2 * i + 1] - pts[2 * i - 1];
+    along.push(along[i - 1] + Math.sqrt(ex * ex + ey * ey));
+  }
+  var len = along[n - 1];
+  if (!(len > 0)) return;
+  var up = [], down = [];
+  for (var k = 0; k < n; k++) {
+    // Square to the line from the point before to the point after
+    var a = Math.max(0, k - 1), b = Math.min(n - 1, k + 1);
+    var dx = pts[2 * b] - pts[2 * a], dy = pts[2 * b + 1] - pts[2 * a + 1];
+    var half = (from + (to - from) * along[k] / len) / 2 / (Math.sqrt(dx * dx + dy * dy) || 1);
+    up.push(pts[2 * k] - dy * half, pts[2 * k + 1] + dx * half);
+    down.unshift(pts[2 * k] + dy * half, pts[2 * k + 1] - dx * half);
+  }
+  vwDxfRun(sk, m, up.concat(down), true, look, true);
+  vwDxfRun(sk, m, pts, false, { colour: look.colour, dashes: null });
 }
 
 /* A POLYLINE with its VERTEX children: a 2D or 3D polyline, a mesh, or a polyface. */
@@ -1530,17 +1569,17 @@ function vwDxfOldPolyline(d, sk, ctx, ent, layer, look) {
     }
     return;
   }
-  var corners = [], bulges = [];
-  var width = Math.max(vwDxfNum(ent, 40, 0), vwDxfNum(ent, 41, 0));
+  var corners = [], bulges = [], widths = [];
+  var from = is3d ? 0 : vwDxfNum(ent, 40, 0), to = is3d ? 0 : vwDxfNum(ent, 41, 0);
   for (var j = 0; j < verts.length; j++) {
     var vv = verts[j];
     // A spline's frame: the polyline before it was smoothed, whose smoothed corners follow
     if (vwDxfInt(vv, 70, 0) & 16) continue;
     corners.push(vwDxfNum(vv, 10, 0), vwDxfNum(vv, 20, 0));
     bulges.push(is3d ? 0 : vwDxfNum(vv, 42, 0));
-    width = Math.max(width, vwDxfNum(vv, 40, 0), vwDxfNum(vv, 41, 0));
+    widths.push(is3d ? 0 : vwDxfNum(vv, 40, from), is3d ? 0 : vwDxfNum(vv, 41, to));
   }
-  vwDxfPolyline(sk, ctx, m, corners, bulges, (flags & 1) !== 0, look, is3d ? 0 : width);
+  vwDxfPolyline(sk, ctx, m, corners, bulges, (flags & 1) !== 0, look, widths);
 }
 
 /*

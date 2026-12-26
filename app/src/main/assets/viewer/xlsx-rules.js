@@ -10,14 +10,25 @@
  * dates relative to today are not drawn either.
  */
 
-/* Excel's day nought, for a date compared with a number */
+/* Excel's day nought, for a date compared with a number, and that of a workbook that counts from 1904 */
 var VW_EPOCH = Date.UTC(1899, 11, 30);
+var VW_EPOCH_1904 = Date.UTC(1904, 0, 1);
+
+/*
+ * The number Excel holds for a date SheetJS made of one. Excel counts a 29 February 1900 there never
+ * was, and SheetJS makes up for it by giving anything before it, a time of day above all, a day later.
+ */
+function vwSerial(date, from1904) {
+  if (from1904) return (date.getTime() - VW_EPOCH_1904) / 86400000;
+  var days = (date.getTime() - VW_EPOCH) / 86400000;
+  return days < 61 ? days - 1 : days;
+}
 
 /* A cell's value as a rule compares it: null for blank, a number for a date, an error as an object.
    The empty text a formula gives, as =IF(B2="","",B2*C2) does, is text, as Excel has it, not blank. */
-function vwRuleValue(cell) {
+function vwRuleValue(cell, sheet) {
   if (!cell || cell.t === "z" || cell.v === undefined || cell.v === null || (cell.v === "" && !cell.f)) return null;
-  if (cell.t === "d" && cell.v instanceof Date) return (cell.v.getTime() - VW_EPOCH) / 86400000;
+  if (cell.t === "d" && cell.v instanceof Date) return vwSerial(cell.v, sheet.from1904);
   if (cell.t === "e") return { error: cell.w || "#N/A" };
   return cell.v;
 }
@@ -217,7 +228,7 @@ function vwEvaluate(node, sheet, r, c, origin) {
     case "ref": {
       var row = node.absR ? node.r : node.r + r - origin.r, col = node.absC ? node.c : node.c + c - origin.c;
       if (row < 0 || col < 0) throw new Error("off the sheet");
-      return vwRuleValue(sheet.cell(row, col));
+      return vwRuleValue(sheet.cell(row, col), sheet);
     }
     case "op": {
       var a = value(node.a), b = value(node.b);
@@ -239,14 +250,14 @@ function vwEvaluate(node, sheet, r, c, origin) {
       }
       throw new VwUnknown("operator");
     }
-    case "fn": return vwFunction(node, value, r, c, origin);
+    case "fn": return vwFunction(node, value, r, c, origin, sheet);
   }
   throw new VwUnknown("node");
 }
 
 /* The functions rules are written with */
-function vwFunction(node, value, r, c, origin) {
-  var args = node.args, n = args.length;
+function vwFunction(node, value, r, c, origin, sheet) {
+  var args = node.args, n = args.length, epoch = sheet.from1904 ? VW_EPOCH_1904 : VW_EPOCH;
   // An error an argument gives is the function's value, as in Excel, but for the IS functions, which ask
   function arg(k) { var v = value(args[k]); if (vwIsError(v)) throw new VwCarried(v); return v; }
   function asked(k) {
@@ -259,7 +270,7 @@ function vwFunction(node, value, r, c, origin) {
   }
   function text(k) { return vwRuleText(arg(k)); }
   function num(k) { return vwRuleNumber(arg(k)); }
-  var today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000 - VW_EPOCH) / 86400000);
+  var today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000 - epoch) / 86400000);
   try {
     switch (node.name) {
       // Every argument worked out, as Excel does, so that an error in any is the answer
@@ -295,12 +306,12 @@ function vwFunction(node, value, r, c, origin) {
         return where < 0 ? { error: "#VALUE!" } : where + 1;
       }
       case "TODAY": return today;
-      case "NOW": return (Date.now() - new Date().getTimezoneOffset() * 60000 - VW_EPOCH) / 86400000;
-      case "DATE": return (Date.UTC(num(0), num(1) - 1, num(2)) - VW_EPOCH) / 86400000;
-      case "YEAR": return new Date(VW_EPOCH + num(0) * 86400000).getUTCFullYear();
-      case "MONTH": return new Date(VW_EPOCH + num(0) * 86400000).getUTCMonth() + 1;
-      case "DAY": return new Date(VW_EPOCH + num(0) * 86400000).getUTCDate();
-      case "WEEKDAY": return new Date(VW_EPOCH + num(0) * 86400000).getUTCDay() + 1;
+      case "NOW": return (Date.now() - new Date().getTimezoneOffset() * 60000 - epoch) / 86400000;
+      case "DATE": return (Date.UTC(num(0), num(1) - 1, num(2)) - epoch) / 86400000;
+      case "YEAR": return new Date(epoch + num(0) * 86400000).getUTCFullYear();
+      case "MONTH": return new Date(epoch + num(0) * 86400000).getUTCMonth() + 1;
+      case "DAY": return new Date(epoch + num(0) * 86400000).getUTCDate();
+      case "WEEKDAY": return new Date(epoch + num(0) * 86400000).getUTCDay() + 1;
     }
   } catch (err) {
     if (err instanceof VwCarried) return err.error;
@@ -394,7 +405,7 @@ function vwRuleTestOf(rule, sheet) {
   function numbers() {
     var out = [];
     vwEachCell(rule.ranges, sheet, function (r, c) {
-      var v = vwRuleValue(sheet.cell(r, c));
+      var v = vwRuleValue(sheet.cell(r, c), sheet);
       if (typeof v === "number") out.push(v);
     });
     return out.sort(function (x, y) { return x - y; });
@@ -404,7 +415,7 @@ function vwRuleTestOf(rule, sheet) {
     var trees = rule.formulas.map(vwParseFormula);
     if (!trees.length || trees.some(function (t) { return !t; })) return null;
     var compared = function (r, c) {
-      var v = vwRuleValue(sheet.cell(r, c));
+      var v = vwRuleValue(sheet.cell(r, c), sheet);
       if (typeof v === "object" && v !== null) return false;
       var a = vwEvaluate(trees[0], sheet, r, c, origin), b = trees[1] ? vwEvaluate(trees[1], sheet, r, c, origin) : null;
       switch (rule.operator) {
@@ -438,13 +449,13 @@ function vwRuleTestOf(rule, sheet) {
     if (type === "colorScale") {
       if (rule.colours.length !== stops.length) return null;
       return function (r, c) {
-        var v = vwRuleValue(sheet.cell(r, c));
+        var v = vwRuleValue(sheet.cell(r, c), sheet);
         return typeof v === "number" ? { fill: vwScaleColour(v, stops, rule.colours) } : false;
       };
     }
     var low = stops[0], high = stops[stops.length - 1], lengths = rule.lengths || [10, 90];
     return function (r, c) {
-      var v = vwRuleValue(sheet.cell(r, c));
+      var v = vwRuleValue(sheet.cell(r, c), sheet);
       if (typeof v !== "number") return false;
       var f = high > low ? Math.min(1, Math.max(0, (v - low) / (high - low))) : 1;
       // Excel 2007's bars run from a tenth of the cell to nine tenths; newer ones say, often all of it
@@ -457,7 +468,7 @@ function vwRuleTestOf(rule, sheet) {
     var count = rule.percent ? Math.max(1, Math.floor(sorted.length * rule.rank / 100)) : Math.min(rule.rank, sorted.length);
     var edge = rule.bottom ? sorted[count - 1] : sorted[sorted.length - count];
     return function (r, c) {
-      var v = vwRuleValue(sheet.cell(r, c));
+      var v = vwRuleValue(sheet.cell(r, c), sheet);
       return typeof v === "number" && (rule.bottom ? v <= edge : v >= edge);
     };
   }
@@ -468,7 +479,7 @@ function vwRuleTestOf(rule, sheet) {
     var sd = Math.sqrt(all.reduce(function (s, v) { return s + (v - mean) * (v - mean); }, 0) / Math.max(1, all.length - 1));
     var limit = mean + (rule.above ? 1 : -1) * rule.deviations * sd;
     return function (r, c) {
-      var v = vwRuleValue(sheet.cell(r, c));
+      var v = vwRuleValue(sheet.cell(r, c), sheet);
       if (typeof v !== "number") return false;
       return rule.above ? (rule.equal ? v >= limit : v > limit) : (rule.equal ? v <= limit : v < limit);
     };
@@ -476,21 +487,21 @@ function vwRuleTestOf(rule, sheet) {
   if (type === "duplicateValues" || type === "uniqueValues") {
     var seen = {};
     vwEachCell(rule.ranges, sheet, function (r, c) {
-      var v = vwRuleValue(sheet.cell(r, c));
+      var v = vwRuleValue(sheet.cell(r, c), sheet);
       // A formula's empty text is not counted, as blanks are not
       if (v === null || v === "") return;
       var key = vwRuleKey(v);
       seen[key] = (seen[key] || 0) + 1;
     });
     return function (r, c) {
-      var v = vwRuleValue(sheet.cell(r, c));
+      var v = vwRuleValue(sheet.cell(r, c), sheet);
       if (v === null || v === "") return false;
       return type === "duplicateValues" ? seen[vwRuleKey(v)] > 1 : seen[vwRuleKey(v)] === 1;
     };
   }
   if (type === "containsText" || type === "notContainsText" || type === "beginsWith" || type === "endsWith") {
     return function (r, c) {
-      var v = vwRuleText(vwRuleValue(sheet.cell(r, c))).toLowerCase();
+      var v = vwRuleText(vwRuleValue(sheet.cell(r, c), sheet)).toLowerCase();
       if (type === "containsText") return v.indexOf(text) >= 0;
       if (type === "notContainsText") return v.indexOf(text) < 0;
       if (type === "beginsWith") return v.slice(0, text.length) === text;
@@ -499,14 +510,14 @@ function vwRuleTestOf(rule, sheet) {
   }
   if (type === "containsBlanks" || type === "notContainsBlanks") {
     return function (r, c) {
-      var v = vwRuleValue(sheet.cell(r, c));
+      var v = vwRuleValue(sheet.cell(r, c), sheet);
       var blank = v === null || (typeof v === "string" && !v.trim());
       return type === "containsBlanks" ? blank : !blank;
     };
   }
   if (type === "containsErrors" || type === "notContainsErrors") {
     return function (r, c) {
-      var v = vwRuleValue(sheet.cell(r, c));
+      var v = vwRuleValue(sheet.cell(r, c), sheet);
       var error = typeof v === "object" && v !== null;
       return type === "containsErrors" ? error : !error;
     };

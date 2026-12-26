@@ -372,6 +372,7 @@ function Sheet(wb, index, styles) {
   this.drawn = styles.art(index);
   // A CSV, or any format whose cells are what was written: only a workbook's reader sets wb.Workbook
   this.written = !wb.Workbook;
+  this.from1904 = !!(wb.Workbook && wb.Workbook.WBProps && wb.Workbook.WBProps.date1904);
   this.laid = false;
 }
 

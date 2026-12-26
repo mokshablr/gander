@@ -288,16 +288,17 @@ def test_a_number_too_wide_for_its_column_shows_as_excel_shows_it(viewer, page):
     assert set(cell("C5")["text"]) == {"#"}
 
 
-def small(made, rows, xfs="", cols="", numfmts="", **parts):
+def small(made, rows, xfs="", cols=(), numfmts=(), fonts="", dxfs="", before="", **parts):
     """
     A one-sheet workbook of [rows] as XML, whose styles 1 and on are [xfs], formats 200 and on
-    [numfmts], a list of codes, and columns [cols], a list of widths in characters.
+    [numfmts], a list of codes, columns [cols], a list of widths in characters, and whose style
+    sheet begins with [fonts] and ends with [dxfs].
     """
     formats = "".join(f'<numFmt numFmtId="{200 + k}" formatCode={quoteattr(code)}/>' for k, code in enumerate(numfmts))
     widths = "".join(f'<col min="{k + 1}" max="{k + 1}" width="{w}" customWidth="1"/>' for k, w in enumerate(cols))
     return made("small.xlsx", small_xlsx(
-        rows, styles=parts.pop("fonts", "") + f'<numFmts>{formats}</numFmts><cellXfs><xf/>{xfs}</cellXfs>',
-        before_data=parts.pop("before", "") + (f"<cols>{widths}</cols>" if widths else ""), **parts))
+        rows, styles=f"<numFmts>{formats}</numFmts>{fonts}<cellXfs><xf/>{xfs}</cellXfs>{dxfs}",
+        before_data=before + (f"<cols>{widths}</cols>" if widths else ""), **parts))
 
 
 @pytest.mark.parametrize("row", ["", ' ht="15" customHeight="1"'], ids=["row-grows", "row-set-by-hand"])
@@ -389,6 +390,31 @@ def test_a_value_over_a_limit_is_highlighted_as_its_rule_says(viewer, page):
     look = rules(viewer, page)
     assert look("B3")["fill"] == "rgb(255, 199, 206)" and look("B3")["ink"] == "rgb(156, 0, 6)"
     assert look("B2")["fill"] == NONE
+
+
+RED = '<dxfs><dxf><fill><patternFill><bgColor rgb="FFFF0000"/></patternFill></fill></dxf></dxfs>'
+
+
+def lit(viewer, page, made, rows, ref, rule, count, **parts):
+    """Which of A1 down to A[count] a rule over [ref] fills red; styles 1 and 2 are a time and a date"""
+    rule = f'<conditionalFormatting sqref="{ref}"><cfRule dxfId="0" priority="1" {rule}</cfRule></conditionalFormatting>'
+    opened(viewer, page, small(made, rows, '<xf numFmtId="20"/><xf numFmtId="14"/>', [12], after_data=rule, dxfs=RED, **parts))
+    return [n for n in range(1, count + 1) if page.evaluate(LOOK, f"A{n}")["fill"] == "rgb(255, 0, 0)"]
+
+
+def test_a_rule_on_times_of_day_counts_them_as_shares_of_a_day(viewer, page, made):
+    """6:00 was a day and a quarter to a rule for times after 9:00, as SheetJS dates one"""
+    rows = "".join(f'<row r="{n}"><c r="A{n}" s="1"><v>{v}</v></c></row>' for n, v in enumerate((0.25, 0.5, 59.5), 1))
+    assert lit(viewer, page, made, rows, "A1:A3", 'type="cellIs" operator="between"><formula>0.375</formula><formula>59.6</formula>', 3) == [2, 3]
+
+
+@pytest.mark.parametrize("rule", ['type="cellIs" operator="greaterThan"><formula>44000</formula>',
+                                  'type="expression"><formula>A1&gt;DATE(2024,6,19)</formula>',
+                                  'type="expression"><formula>AND(YEAR(A1)=2024,MONTH(A1)=7)</formula>'])
+def test_a_rule_on_dates_counts_from_1904_where_the_workbook_does(viewer, page, made, rule):
+    """44000 is 19 June 2024 there; its dates were counted from 1900, so every one was past it"""
+    rows = "".join(f'<row r="{n}"><c r="A{n}" s="2"><v>{v}</v></c></row>' for n, v in enumerate((43990, 44020), 1))
+    assert lit(viewer, page, made, rows, "A1:A2", rule, 2, book='<workbookPr date1904="1"/>') == [2]
 
 
 def test_a_rule_given_as_a_formula_is_worked_out_for_each_cell(viewer, page):

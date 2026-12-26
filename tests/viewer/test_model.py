@@ -18,7 +18,7 @@ import struct
 import pytest
 from PIL import Image, ImageChops
 
-from helpers import status_visible
+from helpers import hold_the_document, release, status_visible
 
 GROUND = (0x34, 0x30, 0x29)
 
@@ -788,8 +788,7 @@ def test_reduced_motion_turns_the_flick_off(viewer, page):
 def test_turning_before_the_model_arrives_does_nothing(viewer, page):
     """Until the model is there, there is no screen size or lens to measure a move against,
     and a pinch on the empty page would leave the model to open somewhere off to one side."""
-    held = []
-    page.route("**/doc/**", lambda route: held.append(route))
+    held = hold_the_document(page)
     viewer("model.html", "bracket.stl")
     page.wait_for_function("() => typeof vwModelView === 'object'")
     page.mouse.move(490, 800)
@@ -797,12 +796,7 @@ def test_turning_before_the_model_arrives_does_nothing(viewer, page):
     page.mouse.down()
     page.mouse.move(600, 820, steps=5)
     page.mouse.up()
-    for _ in range(100):
-        if held:
-            break
-        page.wait_for_timeout(50)
-    for route in held:
-        route.continue_()
+    release(page, held)
     page.wait_for_function(DONE, timeout=20000)
     assert page.evaluate(
         "() => JSON.stringify(vwModelView) === JSON.stringify(vwModelStartView())"

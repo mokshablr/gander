@@ -12,7 +12,7 @@ import re
 
 import pytest
 
-from helpers import big_sheet, bring_row, highlight_count
+from helpers import big_sheet, bring_row, highlight_count, hold_the_document, release
 
 VW_TEXT_PAGE = 5 * 1024 * 1024
 
@@ -225,20 +225,14 @@ def test_the_rest_of_a_long_text_file_is_searched_once_it_is_shown(viewer, page,
 
 
 def test_a_query_asked_before_the_document_arrives_is_answered_once_it_has(viewer, page, port):
-    held = []
-    page.route("**/doc/**", lambda route: held.append(route))
+    held = hold_the_document(page)
     viewer("md.html", "notes.md")
     page.wait_for_function("() => typeof vwFind === 'object'", timeout=15000)
     p = port()
     p.query("willowmere")
     # Nothing drawn yet: a count of nothing, and not a settled one
     assert p.wait_for_count(0, 0, done=False)
-    for _ in range(200):
-        if held:
-            break
-        page.wait_for_timeout(50)
-    for route in held:
-        route.continue_()
+    release(page, held)
     page.wait_for_function(DRAWN, arg="#content", timeout=40000)
     assert p.wait_for_count(1, occurrences(page, "#content", "willowmere"), done=True)
 

@@ -9,7 +9,7 @@ been entered.
 
 import pytest
 
-from helpers import wait_for_pdf
+from helpers import hold_the_document, release, wait_for_pdf
 
 # Viewers whose markup opens with the card.
 OPENING = [
@@ -52,23 +52,6 @@ def stretch_the_wait(page):
             body=response.text() + "\n.vw-wait { animation-duration: 600s; }\n",
         )
     page.route("**/assets/viewer/app.css", serve)
-
-
-def hold_the_document(page):
-    """Leaves every request for the document unanswered until release() lets it go."""
-    held = []
-    page.route("**/doc/**", lambda route: held.append(route))
-    return held
-
-
-def release(page, held):
-    for _ in range(200):
-        if held:
-            break
-        page.wait_for_timeout(50)
-    assert held, "the page never asked for its document"
-    for route in held:
-        route.continue_()
 
 
 @pytest.mark.parametrize("html, fixture", OPENING)

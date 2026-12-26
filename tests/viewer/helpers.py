@@ -160,6 +160,23 @@ def wait_until_done(page, timeout=20000):
     return page
 
 
+def hold_the_document(page):
+    """Leaves every request for the document unanswered until release() lets it go."""
+    held = []
+    page.route("**/doc/**", lambda route: held.append(route))
+    return held
+
+
+def release(page, held):
+    for _ in range(200):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    assert held, "the page never asked for its document"
+    for route in held:
+        route.continue_()
+
+
 def text_layer(page):
     return page.evaluate(
         "() => [...document.querySelectorAll('#pages .pg .textLayer')]"

@@ -113,6 +113,18 @@ class ViewerActivityTest {
         return controller.setup().also { shadowOf(Looper.getMainLooper()).idle() }
     }
 
+    /**
+     * Runs the main thread until [done], or for ten seconds: the check after it says what was
+     * waited for.
+     */
+    private fun waitUntil(done: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!done() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(5)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+    }
+
     /** The viewer Android makes in this one's place, from the state it [saved], as after a turn of the phone. */
     private fun ActivityController<ViewerActivity>.madeAgain(
         saved: Bundle = Bundle().also { saveInstanceState(it) },
@@ -423,11 +435,7 @@ class ViewerActivityTest {
 
     /** The page a rebuilt viewer settles on, once it has asked the provider on a thread of its own. */
     private fun ActivityController<ViewerActivity>.pageOnceAsked(expected: String): String {
-        val deadline = System.currentTimeMillis() + 10_000
-        while (pageName() != expected && System.currentTimeMillis() < deadline) {
-            Thread.sleep(20)
-            shadowOf(Looper.getMainLooper()).idle()
-        }
+        waitUntil { pageName() == expected }
         return pageName()
     }
 
@@ -536,11 +544,7 @@ class ViewerActivityTest {
         val pool = Executors.newSingleThreadExecutor()
         try {
             val answer = pool.submit(Callable { client.shouldInterceptRequest(web, request) })
-            val deadline = System.currentTimeMillis() + 10_000
-            while (!answer.isDone && System.currentTimeMillis() < deadline) {
-                shadowOf(Looper.getMainLooper()).idle()
-                Thread.sleep(5)
-            }
+            waitUntil { answer.isDone }
             return answer.get(1, TimeUnit.SECONDS)
         } finally {
             pool.shutdownNow()
@@ -718,13 +722,7 @@ class ViewerActivityTest {
                 val answer = pool.submit(Callable { web.webViewClient.shouldInterceptRequest(web, request) })
                 // Queued, its thread waiting on it: asked too late to be queued, it would be refused
                 // at once and this would prove nothing
-                val deadline = System.currentTimeMillis() + 10_000
-                while (!(renderer.entered.count == 0L && asking.get()?.waitsOnItsJob() == true) &&
-                    System.currentTimeMillis() < deadline
-                ) {
-                    shadowOf(Looper.getMainLooper()).idle()
-                    Thread.sleep(5)
-                }
+                waitUntil { renderer.entered.count == 0L && asking.get()?.waitsOnItsJob() == true }
                 assertWithMessage("the request waiting behind the document")
                     .that(renderer.entered.count == 0L && asking.get()?.waitsOnItsJob() == true).isTrue()
 
@@ -2674,11 +2672,7 @@ class ViewerActivityTest {
 
     /** Waits out a copy [activity] is saving. */
     private fun waitForCopy(activity: ViewerActivity) {
-        val deadline = System.currentTimeMillis() + 10_000
-        while (activity.copier.saving && System.currentTimeMillis() < deadline) {
-            Thread.sleep(20)
-            shadowOf(Looper.getMainLooper()).idle()
-        }
+        waitUntil { !activity.copier.saving }
         assertThat(activity.copier.saving).isFalse()
     }
 
@@ -2738,11 +2732,7 @@ class ViewerActivityTest {
         try {
             activity.copier.copy(FixtureProvider.uriFor(FixtureProvider.SLOW), disk.put("slow.pdf"))
             activity.copier.copy(FixtureProvider.uriFor("six-pages.pdf"), disk.put("quick.pdf"))
-            val deadline = System.nanoTime() + 10_000_000_000
-            while (ShadowToast.shownToastCount() == 0 && System.nanoTime() < deadline) {
-                Thread.sleep(20)
-                shadowOf(Looper.getMainLooper()).idle()
-            }
+            waitUntil { ShadowToast.shownToastCount() > 0 }
             assertThat(disk.bytes("quick.pdf")).isEqualTo(Fixtures.bytes("six-pages.pdf"))
             assertThat(activity.copier.saving).isTrue()
             assertThat(bar.visibility).isEqualTo(android.view.View.VISIBLE)
@@ -3413,13 +3403,7 @@ class ViewerActivityTest {
 
             // And the page loads, at its page, once the provider answers
             FixtureProvider.gate.countDown()
-            val deadline = System.currentTimeMillis() + 10_000
-            while (shadowOf(controller.webView()!!).lastLoadedUrl == null &&
-                System.currentTimeMillis() < deadline
-            ) {
-                Thread.sleep(20)
-                shadowOf(Looper.getMainLooper()).idle()
-            }
+            waitUntil { shadowOf(controller.webView()!!).lastLoadedUrl != null }
             assertThat(controller.loadedUrl()).contains("&resume=3")
         } finally {
             FixtureProvider.gate.countDown()
@@ -3444,14 +3428,9 @@ class ViewerActivityTest {
 
             // And the photo is turned the right way up once the provider answers
             gate.countDown()
-            val deadline = System.currentTimeMillis() + 10_000
-            var photo: SubsamplingScaleImageView? = null
-            while (photo == null && System.currentTimeMillis() < deadline) {
-                Thread.sleep(20)
-                shadowOf(Looper.getMainLooper()).idle()
-                photo = controller.container().children.filterIsInstance<SubsamplingScaleImageView>().firstOrNull()
-            }
-            assertThat(photo?.orientation).isEqualTo(90)
+            fun photo() = controller.container().children.filterIsInstance<SubsamplingScaleImageView>().firstOrNull()
+            waitUntil { photo() != null }
+            assertThat(photo()?.orientation).isEqualTo(90)
         } finally {
             gate.countDown()
         }

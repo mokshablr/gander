@@ -589,6 +589,18 @@ def arrayed(entity, cols, rows):
                blocks=blocks)
 
 
+def test_a_hatch_of_dots_alone_is_measured_and_counted(viewer, page, fixture_path):
+    reader(viewer, page, fixture_path)
+    edges = [(72, 1), (10, 0), (20, 0), (11, 100), (21, 0), (72, 1), (10, 100), (20, 0), (11, 100), (21, 100),
+             (72, 1), (10, 100), (20, 100), (11, 0), (21, 100), (72, 1), (10, 0), (20, 100), (11, 0), (21, 0)]
+    dots = square_hatch(edges, [(53, 0), (43, 0.5), (44, 0.5), (45, 0), (46, 1), (79, 2), (49, 0), (49, -1)])
+    s = sketch(page, dxf(dots))
+    # A drawing of nothing else is fitted to them
+    assert s["min"] == [0.5, 0.5] and s["max"] == [99.5, 99.5]
+    # Ten thousand a copy, held in memory as a drawing's points are
+    assert too_large(page, arrayed(dots, 40, 40))
+
+
 def test_a_hatch_in_an_arrayed_block_is_worked_out_once(viewer, page, fixture_path):
     """
     Its outline was worked out again for every copy, islands and all: 300 nested squares in a

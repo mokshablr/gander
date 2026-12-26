@@ -548,6 +548,17 @@ function vwDxfRun(sk, m, pts, closed, look, fill) {
   if (sk.vertices + sk.held > sk.most) throw vwDxfTooLarge();
 }
 
+/* A point at ([x], [y]) in an entity's own plane, placed by [m]; false where that is nowhere. */
+function vwDxfPoint(sk, m, x, y, colour, mode) {
+  var wx = m[0] * x + m[2] * y + m[4], wy = m[1] * x + m[3] * y + m[5];
+  if (!(Math.abs(wx) < 1e15 && Math.abs(wy) < 1e15)) return false;
+  sk.points.push({ x: wx, y: wy, colour: colour, mode: mode });
+  sk.held += 2;
+  if (sk.vertices + sk.held > sk.most) throw vwDxfTooLarge();
+  vwDxfGrow(sk, wx, wy);
+  return true;
+}
+
 function vwDxfEndRun(g, start) {
   var len = (g.xy.length - start) / 2;
   if (len >= 2) g.runs.push(len);
@@ -1092,11 +1103,7 @@ function vwDxfHatchPattern(sk, m, hatch, ent, look) {
   if (!lines) return false;
   var pieces = lines.pieces, dots = lines.dots;
   for (var q = 0; q < pieces.length; q++) vwDxfRun(sk, m, pieces[q], false, look, false);
-  for (var z = 0; z < dots.length; z += 2) {
-    var px = m[0] * dots[z] + m[2] * dots[z + 1] + m[4];
-    var py = m[1] * dots[z] + m[3] * dots[z + 1] + m[5];
-    sk.points.push({ x: px, y: py, colour: look.colour, mode: 0 });
-  }
+  for (var z = 0; z < dots.length; z += 2) vwDxfPoint(sk, m, dots[z], dots[z + 1], look.colour, 0);
   return true;
 }
 
@@ -1329,14 +1336,7 @@ function vwDxfDraw(d, sk, ctx, ent) {
     case "POINT": {
       var mode = parseInt(d.header.$PDMODE, 10) || 0;
       if ((mode & 7) === 1 && !(mode & 96)) return;
-      var pm = ctx.m, ptx = num(10, 0), pty = num(20, 0);
-      var wx = pm[0] * ptx + pm[2] * pty + pm[4], wy = pm[1] * ptx + pm[3] * pty + pm[5];
-      if (!(Math.abs(wx) < 1e15 && Math.abs(wy) < 1e15)) return;
-      sk.points.push({ x: wx, y: wy, colour: colour, mode: mode });
-      sk.held += 2;
-      if (sk.vertices + sk.held > sk.most) throw vwDxfTooLarge();
-      vwDxfGrow(sk, wx, wy);
-      sk.count++;
+      if (vwDxfPoint(sk, ctx.m, num(10, 0), num(20, 0), colour, mode)) sk.count++;
       return;
     }
     case "SOLID":

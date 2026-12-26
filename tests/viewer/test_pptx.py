@@ -82,6 +82,29 @@ def drawn_paths(page, name):
     )
 
 
+def test_a_deck_that_is_slow_to_arrive_is_drawn_when_it_does(viewer, page):
+    held = []
+    page.route("**/doc/file.pptx*", lambda route: held.append(route))
+    page.clock.install()
+    viewer("pptx.html", "deck.pptx")
+    page.clock.run_for(60_000)
+    assert held and "vw-error" not in page.get_attribute("#vw-status", "class")
+    held[0].continue_()
+    page.clock.resume()
+    wait_for_deck(page, 3)
+
+
+def test_a_deck_that_arrives_and_draws_nothing_still_says_so(viewer, page, made, fixture_path):
+    """One whose list of parts names no slides, which PPTXjs passes over without a word"""
+    deck = rewritten(fixture_path("deck.pptx"), {"[Content_Types].xml": lambda xml: re.sub(
+        r'<Override[^>]*presentationml\.slide\+xml[^>]*>', "", xml)})
+    page.clock.install()
+    viewer("pptx.html", made("empty.pptx", deck))
+    page.wait_for_function("() => vwDeckHere")
+    page.clock.run_for(30_000)
+    assert "vw-error" in page.get_attribute("#vw-status", "class")
+
+
 def test_a_deck_with_no_app_properties_renders(viewer, page, fixture_path):
     """Google Slides writes no docProps/app.xml, and PPTXjs read it without looking."""
     with zipfile.ZipFile(fixture_path("deck-no-app-xml.pptx")) as z:

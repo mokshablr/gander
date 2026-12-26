@@ -619,8 +619,11 @@ new MutationObserver(function (records, observer) {
 var VW_SLIDE_BYTES = 80 * 1024;
 
 var vwFetchDeck = JSZipUtils.getBinaryContent;
+/* Whether the deck has arrived, however long whatever it is read from took to send it. */
+var vwDeckHere = false;
 JSZipUtils.getBinaryContent = function (url, done) {
   vwFetchDeck(url, function (err, content) {
+    vwDeckHere = true;
     if (err || !content) return done(err, content);
     var slides = 0;
     try {
@@ -647,6 +650,8 @@ try {
 }
 var vwChecks = 0;
 var vwPoll = setInterval(function () {
+  // The wait is for the slides to be drawn, which cannot begin before the deck is here
+  if (!vwDeckHere) return;
   vwChecks++;
   var slides = document.querySelectorAll("#result .slide");
   if (slides.length > 0) {

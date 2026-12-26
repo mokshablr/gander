@@ -4,9 +4,7 @@
 //   38.9  Reads at 2am.       the dark it ends in is the night; the page turns over
 //   44.9  Takes nothing.      no permissions, no internet, none of the rest
 (function () {
-  const F = window.F, C = F.C, E = F.E, B = F.BOX;
-  const R = (p, x, y, w, h, fill, rx = 0, extra) => F.el("rect", Object.assign({ x, y, width: Math.max(0, w), height: h, fill, rx }, extra), p);
-  const bgRect = (g, fill) => R(g, B.x - 4, B.y - 2, B.w + 8, B.h + 8, fill);
+  const F = window.F, C = F.C, E = F.E, B = F.BOX, R = F.R, bgRect = F.bgRect;
 
   // A kicker and a two-line headline in the text column. Times are [in, out].
   const title = (set, o) => {

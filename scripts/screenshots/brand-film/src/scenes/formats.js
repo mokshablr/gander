@@ -5,8 +5,8 @@
 (function () {
   const F = window.F, C = F.C, E = F.E;
   const BOX = (F.BOX = { x: -197, y: -299, w: 394, h: 716 });
-  const R = (p, x, y, w, h, fill, rx = 0, extra) => F.el("rect", Object.assign({ x, y, width: Math.max(0, w), height: h, fill, rx }, extra), p);
-  const bgRect = (g, fill) => R(g, BOX.x - 4, BOX.y - 2, BOX.w + 8, BOX.h + 8, fill);
+  const R = (F.R = (p, x, y, w, h, fill, rx = 0, extra) => F.el("rect", Object.assign({ x, y, width: Math.max(0, w), height: h, fill, rx }, extra), p));
+  const bgRect = (F.bgRect = (g, fill) => R(g, BOX.x - 4, BOX.y - 2, BOX.w + 8, BOX.h + 8, fill));
   F.content = {};
 
   // ---- a landscape, used as the photo, the video, and the figure on a PDF page -------------

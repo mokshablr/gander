@@ -1,6 +1,8 @@
 package com.arjun.gander
 
 import android.app.Activity
+import android.app.Application
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -38,6 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowActivity
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowToast
@@ -847,6 +850,35 @@ class MainActivityTest {
         assertThat(persistedUris()).contains(tree.toString())
         assertThat(controller.rowTitles()).contains("Documents")
         assertThat(thumb.exists()).isTrue()
+    }
+
+    /** A PDF with no extension on its name is drawn as the PDF its folder's app says it is. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aPdfKnownOnlyByItsTypeGetsItsThumbnail() {
+        FakeDocumentsProvider.install()
+            .folder("root", "Documents", ChildDoc("invoice", "invoice", "application/pdf", 2048, 0))
+            .contents("invoice", Fixtures.bytes("six-pages.pdf"))
+        context.contentResolver.takePersistableUriPermission(FakeDocumentsProvider.treeUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val renderer = FakeRenderer()
+        val service = ComponentName(context, PdfThumbService::class.java)
+        shadowOf(context as Application).setComponentNameAndServiceForBindServiceForIntent(
+            Intent().setComponent(service), service, renderer
+        )
+        // Robolectric can't say a descriptor is a file open for reading: see mayHandOver
+        mayHandOver = { true }
+        try {
+            val controller = home()
+            controller.clickRow("Documents")
+            val deadline = System.nanoTime() + 10_000_000_000
+            while (renderer.drawn.isEmpty() && System.nanoTime() < deadline) {
+                Thread.sleep(20)
+                shadowOf(context.mainLooper).idle()
+            }
+            assertThat(renderer.drawn).contains("0 192x271")
+        } finally {
+            mayHandOver = ::readOnlyFile
+        }
     }
 
     /** And the thumbnails of the files in it, each a copy of a picture in it, only smaller. */

@@ -359,15 +359,15 @@ internal class ArchiveBrowser(
             else -> details.joinToString(" · ").ifEmpty { null }
         }
         val ext = entry.name.substringAfterLast('.', "").lowercase()
+        val kind = FileKind.detect(ext, null)
         // A file under a password gets its picture once the password is known, and not before
         val previewable = entry.readable &&
-            Thumbs.supportedInArchive(FileKind.detect(ext, null), ext, entry.location) &&
+            Thumbs.supportedInArchive(kind, ext, entry.location) &&
             (!entry.encrypted || ArchivePasswords.get(archive) != null)
         return Row.Item(
             badge, color, entry.name, subtitle,
             onClick = { open(entry) },
-            thumbUri = if (previewable) ArchiveProvider.uriFor(activity, archive, entry) else null,
-            thumbExt = ext,
+            thumb = if (previewable) Row.Thumb(ArchiveProvider.uriFor(activity, archive, entry), kind) else null,
         )
     }
 

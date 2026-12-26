@@ -68,8 +68,8 @@ object Thumbs {
         else -> false
     }
 
-    /** Shows the thumbnail in [into] and hides [badge] once ready. */
-    fun load(context: Context, uri: Uri, ext: String, into: ImageView, badge: View) {
+    /** Shows the thumbnail of a file of [kind] in [into] and hides [badge] once ready. */
+    fun load(context: Context, uri: Uri, kind: FileKind, into: ImageView, badge: View) {
         val key = md5(uri.toString())
         into.tag = key
         mem.get(key)?.let {
@@ -79,7 +79,6 @@ object Thumbs {
             return
         }
         val appCtx = context.applicationContext
-        val kind = FileKind.detect(ext, null)
         val onDisk = !ArchiveProvider.isEntry(appCtx, uri)
         val pdf = if (kind == FileKind.PDF) pdfs ?: PdfThumbs(appCtx, SIZE).also { pdfs = it } else null
         executor.execute {

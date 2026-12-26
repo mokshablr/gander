@@ -805,6 +805,7 @@ class MainActivity : AppCompatActivity() {
                 val (badge, color) = badgeFor(r.name, null)
                 val ext = r.name.substringAfterLast('.', "").lowercase()
                 val uri = r.uri.toUri()
+                val kind = FileKind.detect(ext, null)
                 rows += Row.Item(
                     badge, color, r.name,
                     DateUtils.getRelativeTimeSpanString(r.time).toString(),
@@ -827,8 +828,7 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                     },
-                    thumbUri = uri.takeIf { Thumbs.supported(FileKind.detect(ext, null), ext) },
-                    thumbExt = ext
+                    thumb = if (Thumbs.supported(kind, ext)) Row.Thumb(uri, kind) else null
                 )
             }
         }
@@ -897,6 +897,7 @@ class MainActivity : AppCompatActivity() {
         filteredFiles.forEach { f ->
             val (badge, color) = badgeFor(f.name, f.mime)
             val ext = f.name.substringAfterLast('.', "").lowercase()
+            val kind = FileKind.detect(ext, f.mime)
             val fileUri = DocumentsContract.buildDocumentUriUsingTree(crumb.treeUri, f.docId)
             val subtitle = listOfNotNull(
                 Formatter.formatShortFileSize(this, f.size).takeIf { f.size > 0 },
@@ -906,10 +907,7 @@ class MainActivity : AppCompatActivity() {
             rows += Row.Item(
                 badge, color, f.name, subtitle,
                 onClick = { openInViewer(fileUri, crumb.docId) },
-                thumbUri = fileUri.takeIf {
-                    Thumbs.supported(FileKind.detect(ext, f.mime), ext, f.mime)
-                },
-                thumbExt = ext,
+                thumb = if (Thumbs.supported(kind, ext, f.mime)) Row.Thumb(fileUri, kind) else null,
                 // A photo, video or audio file Android can move to its bin, which is what picking is for
                 pickKey = fileUri.toString().takeIf { binnedAs(f.name, f.mime) != null && mayTrash(fileUri) }
             )

@@ -195,12 +195,12 @@ class ThumbsTest {
     }
 
     /** Loads [uri]'s thumbnail the way a row does, and waits for it to be drawn. */
-    private fun loadAndWait(uri: Uri, ext: String = "png") {
+    private fun loadAndWait(uri: Uri, kind: FileKind = FileKind.IMAGE) {
         // Hidden, as a row's is until its picture arrives: a new ImageView starts out visible,
         // and waiting for that would wait for nothing
         val into = ImageView(context).apply { visibility = View.GONE }
         val badge = View(context)
-        Thumbs.load(context, uri, ext, into, badge)
+        Thumbs.load(context, uri, kind, into, badge)
         idleUntil("no thumbnail for $uri") { into.visibility == View.VISIBLE }
     }
 
@@ -248,7 +248,7 @@ class ThumbsTest {
     fun aPdfIsDrawnByItsOwnRenderer() {
         val renderer = thumbnailRenderer()
         val uri = FixtureProvider.uriFor("six-pages.pdf")
-        loadAndWait(uri, "pdf")
+        loadAndWait(uri, FileKind.PDF)
         assertThat(renderer.drawn).containsExactly("0 192x271")
         assertThat(cached()).containsExactly(cacheFileFor(uri.toString()).name)
     }
@@ -260,7 +260,7 @@ class ThumbsTest {
         renderer.onRender = { renderer.entered.countDown(); renderer.release.await() }
         val rows = listOf("one.pdf", "two.pdf").map { name ->
             ImageView(context).apply { visibility = View.GONE }.also {
-                Thumbs.load(context, FixtureProvider.uriNamed("six-pages.pdf", name), "pdf", it, View(context))
+                Thumbs.load(context, FixtureProvider.uriNamed("six-pages.pdf", name), FileKind.PDF, it, View(context))
             }
         }
         idleUntil("the first PDF was never drawn") { renderer.entered.count == 0L }
@@ -279,7 +279,7 @@ class ThumbsTest {
         val renderer = thumbnailRenderer()
         renderer.onRender = { renderer.entered.countDown(); renderer.release.await() }
         val drawing = ImageView(context).apply { visibility = View.GONE }
-        Thumbs.load(context, FixtureProvider.uriNamed("six-pages.pdf", "drawing.pdf"), "pdf", drawing, View(context))
+        Thumbs.load(context, FixtureProvider.uriNamed("six-pages.pdf", "drawing.pdf"), FileKind.PDF, drawing, View(context))
         idleUntil("the first PDF was never drawn") { renderer.entered.count == 0L }
 
         val kept = FixtureProvider.uriNamed("six-pages.pdf", "kept.pdf")
@@ -287,7 +287,7 @@ class ThumbsTest {
             parentFile?.mkdirs()
             writeBytes(Fixtures.bytes("tiny.png"))
         }
-        loadAndWait(kept, "pdf")
+        loadAndWait(kept, FileKind.PDF)
         assertThat(drawing.visibility).isEqualTo(View.GONE)
         renderer.release.countDown()
     }

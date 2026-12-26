@@ -49,14 +49,17 @@ internal sealed interface Row {
          * away can come back. Null for a row that cannot be removed.
          */
         val onRemove: ((kept: () -> Unit) -> Unit)? = null,
-        val thumbUri: Uri? = null,
-        val thumbExt: String = "",
+        /** The file whose thumbnail the row shows, or null for a row that keeps its badge. */
+        val thumb: Thumb? = null,
         /**
          * What the row goes by while rows are picked to delete together, issue #75: the address
          * of a photo, video or audio file. Null for a row that can't be picked.
          */
         val pickKey: String? = null
     ) : Row
+
+    /** The file at [uri], which its row found to be a [kind], from its name or its type. */
+    data class Thumb(val uri: Uri, val kind: FileKind)
 }
 
 internal class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -207,11 +210,7 @@ internal class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 thumb.visibility = View.GONE
                 thumb.setImageDrawable(null)
                 thumb.tag = null
-                if (row.thumbUri != null) {
-                    Thumbs.load(
-                        holder.itemView.context, row.thumbUri, row.thumbExt, thumb, badge
-                    )
-                }
+                row.thumb?.let { Thumbs.load(holder.itemView.context, it.uri, it.kind, thumb, badge) }
                 holder.itemView.findViewById<TextView>(R.id.title).text = row.title
                 val sub = holder.itemView.findViewById<TextView>(R.id.subtitle)
                 sub.text = row.subtitle

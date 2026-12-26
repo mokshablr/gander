@@ -105,6 +105,26 @@ def test_words_a_slide_spaces_with_non_breaking_spaces_are_found_as_words(viewer
     assert re.fullmatch(r"1 [1-9]\d* 1", p.wait_for(r"1 \d+ 1"))
 
 
+def test_a_letter_and_its_accent_are_found_however_each_is_written(viewer, page, port, made):
+    """As one character or as two, and the marks lit are those of the word found and no other"""
+    words = "cafe\u0301 (1), CAFE\u0301 (2), caf\u00e9 (3), \u304b\u3099 \u1112\u1161\u11ab end"
+    p = opened(viewer, page, port, "text.html", made("accents.txt", words), "#content")
+    lit = "(name) => [...CSS.highlights.get(name)].map(r => r.toString())"
+    for typed in ("caf\u00e9", "cafe\u0301"):
+        p.query(typed)
+        p.wait_for_count(1, 3)
+        assert page.evaluate(lit, "vw-find-active") == ["cafe\u0301"]
+        assert page.evaluate(lit, "vw-find") == ["CAFE\u0301", "caf\u00e9"]
+        p.clear()
+        p.wait_for_count(0, 0)
+        p.clear_inbox()
+    for typed, written in (("\u304c", "\u304b\u3099"), ("\ud55c", "\u1112\u1161\u11ab"), ("end", "end"), ("(3)", "(3)")):
+        p.query(typed)
+        p.wait_for_count(1, 1)
+        assert page.evaluate(lit, "vw-find-active") == [written]
+        p.clear_inbox()
+
+
 def test_a_match_does_not_run_from_one_paragraph_into_the_next(viewer, page, port):
     """The Word fixture's heading ends "Willowmere" and its next paragraph begins "A short"."""
     p = opened(viewer, page, port, "docx.html", "report.docx", "#container")

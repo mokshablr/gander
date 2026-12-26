@@ -30,7 +30,7 @@ var vwFind = (function () {
 
   var port = null;
   var query = "";
-  /* Each is { part, at, len }, at and len in that part's flattened text. */
+  /* Each is { part, at, len }, at and len in that part's flattened text as fold() gives it. */
   var matches = [];
   var active = -1;
   var capped = false;
@@ -74,8 +74,45 @@ var vwFind = (function () {
     };
   }
 
-  /* Lower case, one UTF-16 unit for one, so an offset in one is an offset in the other. */
+  /*
+   * A letter with the marks written after it as characters of their own, which are the same
+   * letter to a reader as one character holding both: accents, Arabic's, the marks that voice
+   * kana, and the parts of a Korean syllable.
+   */
+  var MARKS = "[\\u0300-\\u036f\\u0610-\\u065f\\u1161-\\u11ff\\u1ab0-\\u1aff" +
+    "\\u1dc0-\\u1dff\\u20d0-\\u20ff\\u3099\\u309a\\ufe20-\\ufe2f]";
+  var MARKED = new RegExp("[^]" + MARKS + "+", "g");
+  MARKS = new RegExp(MARKS);
+
+  /*
+   * [s] as it is searched: lower case, its marks joined to their letters. [ends] are the places
+   * in the result just after each letter that got shorter so, and [lost] how much shorter the
+   * result is by then, from which unfolded() finds a place in [s] again.
+   */
   function fold(s) {
+    var ends = [], lost = [], gone = 0;
+    if (MARKS.test(s)) {
+      s = s.replace(MARKED, function (letter, at) {
+        var one = letter.normalize("NFC");
+        if (one.length !== letter.length) {
+          gone += letter.length - one.length;
+          ends.push(at + letter.length - gone);
+          lost.push(gone);
+        }
+        return one;
+      });
+    }
+    return { text: lower(s), ends: ends, lost: lost };
+  }
+
+  /* Where in the text fold() was given the place [k] of its result came from. */
+  function unfolded(folded, k) {
+    var i = lastUpTo(folded.ends, k);
+    return i < 0 ? k : k + folded.lost[i];
+  }
+
+  /* Lower case, one UTF-16 unit for one, so an offset in one is an offset in the other. */
+  function lower(s) {
     var low = s.toLowerCase();
     if (low.length === s.length) return low;
     var out = "";
@@ -149,7 +186,7 @@ var vwFind = (function () {
     })(root);
 
     return {
-      root: root, text: fold(pieces.join("")), nodes: nodes, starts: starts, spaced: spaced, exact: exact
+      root: root, folded: fold(pieces.join("")), nodes: nodes, starts: starts, spaced: spaced, exact: exact
     };
   }
 
@@ -183,26 +220,28 @@ var vwFind = (function () {
     return raw.length;
   }
 
-  /* The last node whose text starts at or before [at]. */
-  function nodeAt(flat, at) {
-    var lo = 0, hi = flat.starts.length - 1, found = -1;
+  /* Which is the last of [places], in order, at or before [at], or -1. */
+  function lastUpTo(places, at) {
+    var lo = 0, hi = places.length - 1, found = -1;
     while (lo <= hi) {
       var mid = (lo + hi) >> 1;
-      if (flat.starts[mid] <= at) { found = mid; lo = mid + 1; } else { hi = mid - 1; }
+      if (places[mid] <= at) { found = mid; lo = mid + 1; } else { hi = mid - 1; }
     }
     return found;
   }
 
   /* A Range over a match in the part on the page, or null where the page has moved on. */
   function rangeFor(flat, match) {
-    var first = nodeAt(flat, match.at);
-    var last = nodeAt(flat, match.at + match.len - 1);
+    var from = unfolded(flat.folded, match.at);
+    var to = unfolded(flat.folded, match.at + match.len);
+    var first = lastUpTo(flat.starts, from);
+    var last = lastUpTo(flat.starts, to - 1);
     if (first < 0 || last < 0) return null;
     var range = document.createRange();
     try {
       var a = flat.nodes[first], b = flat.nodes[last];
-      range.setStart(a, rawOffset(flat, first, match.at - flat.starts[first]));
-      range.setEnd(b, rawOffset(flat, last, match.at + match.len - flat.starts[last]));
+      range.setStart(a, rawOffset(flat, first, from - flat.starts[first]));
+      range.setEnd(b, rawOffset(flat, last, to - flat.starts[last]));
     } catch (e) {
       return null;
     }
@@ -212,11 +251,11 @@ var vwFind = (function () {
   function search() {
     matches = [];
     capped = false;
-    var q = fold(query.replace(/\s+/g, " "));
+    var q = fold(query.replace(/\s+/g, " ")).text;
     if (!q) return;
     var p = parts();
     for (var i = 0; i < p.count() && !capped; i++) {
-      var text = flattened(i).text;
+      var text = flattened(i).folded.text;
       var at = text.indexOf(q);
       while (at !== -1) {
         if (matches.length >= MAX_MATCHES) { capped = true; break; }

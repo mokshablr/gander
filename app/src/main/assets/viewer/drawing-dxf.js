@@ -1602,10 +1602,10 @@ function vwDxfInsert(d, sk, ctx, ent, plane, layer, colour, look) {
   if (!block || block.xref) {
     vwDxfSkip(sk, block ? "XREF" : "INSERT");
   } else {
-    var sx = vwDxfNum(ent, 41, 1) || 1, sy = vwDxfNum(ent, 42, 1) || 1;
-    var a = vwDxfNum(ent, 50, 0) * Math.PI / 180;
-    // A table's 70 and 71 are its own, not an insert's columns and rows
+    // A table's 41, 70 and 71 are its own, not an insert's scale, columns and rows
     var array = ent.type === "INSERT";
+    var sx = array ? vwDxfNum(ent, 41, 1) || 1 : 1, sy = array ? vwDxfNum(ent, 42, 1) || 1 : 1;
+    var a = vwDxfNum(ent, 50, 0) * Math.PI / 180;
     var cols = array ? Math.max(1, vwDxfInt(ent, 70, 1)) : 1;
     var rows = array ? Math.max(1, vwDxfInt(ent, 71, 1)) : 1;
     var cs = vwDxfNum(ent, 44, 0), rs = vwDxfNum(ent, 45, 0);

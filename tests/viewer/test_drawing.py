@@ -337,6 +337,16 @@ def test_a_note_s_tabs_and_line_ends_are_not_shown_as_their_codes(viewer, page, 
     assert sketch(page, mtext("\\SI^I;"))["texts"][0]["lines"] == ["I/I"]
 
 
+def test_a_table_s_cell_margins_do_not_scale_it(viewer, page, fixture_path):
+    """41 is an insert's scale across, and the margin over and under a table's words"""
+    reader(viewer, page, fixture_path)
+    s = sketch(page, dxf(
+        [(0, "ACAD_TABLE"), (8, "0"), (2, "*T1"), (10, 0), (20, 0), (40, 0.06), (41, 0.06)],
+        blocks=[(0, "BLOCK"), (8, "0"), (2, "*T1"), (70, 1), (10, 0), (20, 0),
+                (0, "LINE"), (8, "0"), (10, 0), (20, 0), (11, 100), (21, 50), (0, "ENDBLK"), (8, "0")]))
+    assert s["min"] == [0, 0] and s["max"] == [100, 50]
+
+
 def test_text_aligned_to_its_middle_is_placed_by_its_second_point(viewer, page, fixture_path):
     reader(viewer, page, fixture_path)
     s = sketch(page, dxf([(0, "TEXT"), (10, 0), (20, 0), (11, 50), (21, 20), (40, 2), (72, 1), (73, 2),

@@ -102,6 +102,24 @@ def fix_core_properties(doc) -> None:
     cp.revision = 1
 
 
+def save_package(doc, name: str) -> None:
+    """Saves a finished Word document or deck as the fixture [name]."""
+    fix_core_properties(doc)
+    doc.save(str(OUT / name))
+    normalize_zip(OUT / name)
+    written(OUT / name)
+
+
+def save_workbook(wb, name: str) -> None:
+    """Saves a finished openpyxl workbook as the fixture [name]."""
+    wb.properties.created = EPOCH
+    wb.properties.modified = EPOCH
+    wb.properties.creator = "Gander tests"
+    wb.save(str(OUT / name))
+    normalize_zip(OUT / name)
+    written(OUT / name)
+
+
 # ---------------------------------------------------------------------------
 # PDFs
 # ---------------------------------------------------------------------------
@@ -476,10 +494,7 @@ def docx() -> None:
     run.font.size = Pt(12)
     p.add_run(" A bullet that arrives as a private use codepoint.")
     doc.add_paragraph("The paragraph after it, so ordering is checkable.")
-    fix_core_properties(doc)
-    doc.save(str(OUT / "report.docx"))
-    normalize_zip(OUT / "report.docx")
-    written(OUT / "report.docx")
+    save_package(doc, "report.docx")
 
 
 def raised_runs() -> None:
@@ -1411,12 +1426,7 @@ def sheet_colours() -> None:
         long.append((n, f"Name {n}"))
     long.cell(row=1101, column=2).fill = solid(rgb="FFFFFF00")
 
-    wb.properties.created = EPOCH
-    wb.properties.modified = EPOCH
-    wb.properties.creator = "Gander tests"
-    wb.save(str(OUT / "colours.xlsx"))
-    normalize_zip(OUT / "colours.xlsx")
-    written(OUT / "colours.xlsx")
+    save_workbook(wb, "colours.xlsx")
 
 
 def sheet_layout() -> None:
@@ -1592,12 +1602,7 @@ def sheet_layout() -> None:
         tall.cell(row=r, column=1, value=f"Row {r}")
     tall.freeze_panes = "A60"
 
-    wb.properties.created = EPOCH
-    wb.properties.modified = EPOCH
-    wb.properties.creator = "Gander tests"
-    wb.save(str(OUT / "layout.xlsx"))
-    normalize_zip(OUT / "layout.xlsx")
-    written(OUT / "layout.xlsx")
+    save_workbook(wb, "layout.xlsx")
 
 
 def xlsx() -> None:
@@ -1615,12 +1620,7 @@ def xlsx() -> None:
     second.append(("Second sheet marker", "detail-sheet"))
     third = wb.create_sheet("Notes")
     third.append(("Third sheet marker",))
-    wb.properties.created = EPOCH
-    wb.properties.modified = EPOCH
-    wb.properties.creator = "Gander tests"
-    wb.save(str(OUT / "budget.xlsx"))
-    normalize_zip(OUT / "budget.xlsx")
-    written(OUT / "budget.xlsx")
+    save_workbook(wb, "budget.xlsx")
 
     with open(OUT / "budget.csv", "w", newline="", encoding="utf-8") as fh:
         csv.writer(fh).writerows(SHEET_ROWS)
@@ -1653,10 +1653,7 @@ def pptx() -> None:
         body = slide.placeholders[1].text_frame
         body.text = f"Slide {n} of three."
         body.add_paragraph().text = "Invented content, for rendering only."
-    fix_core_properties(prs)
-    prs.save(str(OUT / "deck.pptx"))
-    normalize_zip(OUT / "deck.pptx")
-    written(OUT / "deck.pptx")
+    save_package(prs, "deck.pptx")
 
 
 def without_app_properties() -> None:
@@ -1730,10 +1727,7 @@ def freeforms() -> None:
             "</p:spPr></p:sp>"
         ))
         top += cy + 457200
-    fix_core_properties(prs)
-    prs.save(str(OUT / "freeforms.pptx"))
-    normalize_zip(OUT / "freeforms.pptx")
-    written(OUT / "freeforms.pptx")
+    save_package(prs, "freeforms.pptx")
 
 
 def straight_lines() -> None:
@@ -1764,10 +1758,7 @@ def straight_lines() -> None:
         '<a:noFill/><a:ln w="38100"><a:solidFill><a:srgbClr val="208040"/></a:solidFill></a:ln>'
         "</p:spPr></p:sp>"
     ))
-    fix_core_properties(prs)
-    prs.save(str(OUT / "lines.pptx"))
-    normalize_zip(OUT / "lines.pptx")
-    written(OUT / "lines.pptx")
+    save_package(prs, "lines.pptx")
 
 
 def wrapping() -> None:
@@ -1790,10 +1781,7 @@ def wrapping() -> None:
         box.text_frame.word_wrap = True
         box.text_frame.text = text
         box.text_frame.paragraphs[0].runs[0].font.size = Pt(28)
-    fix_core_properties(prs)
-    prs.save(str(OUT / "wrapping.pptx"))
-    normalize_zip(OUT / "wrapping.pptx")
-    written(OUT / "wrapping.pptx")
+    save_package(prs, "wrapping.pptx")
 
 
 def weights() -> None:
@@ -1818,10 +1806,7 @@ def weights() -> None:
         run.font.size = Pt(28)
         if bold:
             run.font.bold = True
-    fix_core_properties(prs)
-    prs.save(str(OUT / "weights.pptx"))
-    normalize_zip(OUT / "weights.pptx")
-    written(OUT / "weights.pptx")
+    save_package(prs, "weights.pptx")
 
 
 def inherited_bold() -> None:
@@ -1874,10 +1859,7 @@ def inherited_bold() -> None:
     slide = prs.slides.add_slide(section)
     slide.shapes.title.text = "Regular by its layout"
     slide.placeholders[1].text_frame.text = "Italic from the layout"
-    fix_core_properties(prs)
-    prs.save(str(OUT / "inherited-bold.pptx"))
-    normalize_zip(OUT / "inherited-bold.pptx")
-    written(OUT / "inherited-bold.pptx")
+    save_package(prs, "inherited-bold.pptx")
 
 
 def line_breaks() -> None:
@@ -1896,10 +1878,7 @@ def line_breaks() -> None:
     box.text_frame.text = "The first line\vthe second\vand the third"
     for run in box.text_frame.paragraphs[0].runs:
         run.font.size = Pt(28)
-    fix_core_properties(prs)
-    prs.save(str(OUT / "line-breaks.pptx"))
-    normalize_zip(OUT / "line-breaks.pptx")
-    written(OUT / "line-breaks.pptx")
+    save_package(prs, "line-breaks.pptx")
 
 
 def slide_numbers() -> None:
@@ -1932,10 +1911,7 @@ def slide_numbers() -> None:
                     run = paragraph.add_run()
                     run.text = part
                     run.font.size = Pt(28)
-    fix_core_properties(prs)
-    prs.save(str(OUT / "slide-numbers.pptx"))
-    normalize_zip(OUT / "slide-numbers.pptx")
-    written(OUT / "slide-numbers.pptx")
+    save_package(prs, "slide-numbers.pptx")
 
 
 def unwrapped() -> None:
@@ -1992,10 +1968,7 @@ def unwrapped() -> None:
         run = paragraph.add_run()
         run.text = text
         run.font.size = Pt(20)
-    fix_core_properties(prs)
-    prs.save(str(OUT / "unwrapped.pptx"))
-    normalize_zip(OUT / "unwrapped.pptx")
-    written(OUT / "unwrapped.pptx")
+    save_package(prs, "unwrapped.pptx")
 
 
 def symbol_bullets() -> None:
@@ -2094,10 +2067,7 @@ def symbol_bullets() -> None:
         f'<a:graphic><a:graphicData uri="{dgm}"><dgm:relIds xmlns:dgm="{dgm}" r:dm="{ids["diagramData"]}"'
         f' r:lo="{ids["diagramLayout"]}" r:qs="{ids["diagramQuickStyle"]}" r:cs="{ids["diagramColors"]}"/>'
         '</a:graphicData></a:graphic></p:graphicFrame>'))
-    fix_core_properties(prs)
-    prs.save(str(OUT / "symbol-bullets.pptx"))
-    normalize_zip(OUT / "symbol-bullets.pptx")
-    written(OUT / "symbol-bullets.pptx")
+    save_package(prs, "symbol-bullets.pptx")
 
 
 def placed_by_design() -> None:
@@ -2123,10 +2093,7 @@ def placed_by_design() -> None:
         shape.name = name
         shape.text = text
         shape._element.spPr.append(parse_xml(f'<a:prstGeom {nsdecls("a")} prst="rect"><a:avLst/></a:prstGeom>'))
-    fix_core_properties(prs)
-    prs.save(str(OUT / "placed-by-design.pptx"))
-    normalize_zip(OUT / "placed-by-design.pptx")
-    written(OUT / "placed-by-design.pptx")
+    save_package(prs, "placed-by-design.pptx")
 
 
 def unsized() -> None:
@@ -2151,10 +2118,7 @@ def unsized() -> None:
         run.text = text
         if size:
             run.font.size = size
-    fix_core_properties(prs)
-    prs.save(str(OUT / "unsized.pptx"))
-    normalize_zip(OUT / "unsized.pptx")
-    written(OUT / "unsized.pptx")
+    save_package(prs, "unsized.pptx")
 
 
 def unreadable() -> None:
@@ -2251,11 +2215,7 @@ def charted() -> None:
     slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(1), Inches(2), Inches(4), Inches(3), data)
     slide.shapes.add_textbox(Inches(5.5), Inches(2), Inches(3), Inches(1)).text_frame.text = "Beside the chart"
     prs.slides.add_slide(prs.slide_layouts[5]).shapes.title.text = "The slide after it"
-    fix_core_properties(prs)
-    path = OUT / "charted.pptx"
-    prs.save(str(path))
-    normalize_zip(path)
-    written(path)
+    save_package(prs, "charted.pptx")
 
 
 def slices() -> None:
@@ -2290,11 +2250,7 @@ def slices() -> None:
         point.format.fill.solid()
         point.format.fill.fore_color.rgb = RGBColor.from_string(colour)
     slide.shapes.add_textbox(Inches(5.5), Inches(2), Inches(3), Inches(1)).text_frame.text = "Beside the chart"
-    fix_core_properties(prs)
-    path = OUT / "slices.pptx"
-    prs.save(str(path))
-    normalize_zip(path)
-    written(path)
+    save_package(prs, "slices.pptx")
 
 
 def bars() -> None:
@@ -2353,11 +2309,7 @@ def bars() -> None:
     assert len(narrow) == 79
     chart(prs, XL_CHART_TYPE.BAR_CLUSTERED, "Bars across in a narrow chart", [narrow, "Sales"],
           (("Budget", (4, 2)), ("Spent", (3, 1))), width=4)
-    fix_core_properties(prs)
-    path = OUT / "bars.pptx"
-    prs.save(str(path))
-    normalize_zip(path)
-    written(path)
+    save_package(prs, "bars.pptx")
 
 
 def combos() -> None:
@@ -2483,11 +2435,7 @@ def combos() -> None:
           (("Visits from the north", (1, 3, 2)), ("Calls from the south", (3, 1, 2)),
            ("Target for the year", (2, 2, 9)), ("What last year came to", (1, 2, 2))),
           ("bar", "bar", "line", "line"), width=4)
-    fix_core_properties(prs)
-    path = OUT / "combos.pptx"
-    prs.save(str(path))
-    normalize_zip(path)
-    written(path)
+    save_package(prs, "combos.pptx")
 
 
 def undrawn() -> None:
@@ -2826,11 +2774,7 @@ def grounds() -> None:
     own = prs.slides[2].background.fill
     own.solid()
     own.fore_color.rgb = RGBColor.from_string("1F3864")
-    fix_core_properties(prs)
-    target = OUT / "grounds.pptx"
-    prs.save(str(target))
-    normalize_zip(target)
-    written(target)
+    save_package(prs, "grounds.pptx")
 
 
 # What [Content_Types].xml declares each format's main part to be. The rest of a

@@ -46,40 +46,12 @@ REPO = HERE.parent.parent
 FIXTURES = REPO / "tests" / "fixtures" / "files"
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 import make_fixtures as mf  # noqa: E402  the fixtures' own zip writer
+sys.path.insert(0, str(REPO / "scripts" / "prose-corpus"))
+from mutate import BIG, mutate  # noqa: E402  the prose fuzzer's damage
 
-BIG = [0xFFFF, 0x7FFF, 0x8000, 0xFFFFFFFF, 0x7FFFFFFF, 0x80000000, 0x10000000, 0x0FFFFFFF]
 PASSWORD = "gander"
 ARCHIVES = (".zip", ".docx", ".xlsx", ".pptx", ".odt")
 MODES = {"bytes": 30, "field": 30, "made": 15, "deflate64": 15, "names": 10}
-
-
-def mutate(data: bytes, rng: random.Random) -> tuple[bytes, str]:
-    """scripts/prose-corpus/fuzz.py's mutations, unchanged."""
-    out = bytearray(data)
-    n = len(out)
-    kind = rng.choice(["flip", "flip", "zero", "cut", "inflate", "inflate", "inflate", "shuffle"])
-    if n < 16:
-        return bytes(out), "tiny"
-    if kind == "flip":
-        for _ in range(rng.randint(1, max(1, n // 200))):
-            out[rng.randrange(n)] ^= 1 << rng.randrange(8)
-    elif kind == "zero":
-        at = rng.randrange(n)
-        length = rng.randint(1, min(512, n - at))
-        out[at:at + length] = bytes(length)
-    elif kind == "cut":
-        out = out[:rng.randrange(1, n)]
-    elif kind == "inflate":
-        for _ in range(rng.randint(1, 4)):
-            at = rng.randrange(n - 4)
-            width = rng.choice([1, 2, 4])
-            value = rng.choice(BIG) & ((1 << (8 * width)) - 1)
-            out[at:at + width] = struct.pack("<I", value)[:width]
-    elif kind == "shuffle":
-        a, b = sorted(rng.sample(range(n), 2))
-        length = rng.randint(1, min(256, n - b))
-        out[a:a + length], out[b:b + length] = out[b:b + length], out[a:a + length]
-    return bytes(out), kind
 
 
 # ---------------------------------------------------------------------------

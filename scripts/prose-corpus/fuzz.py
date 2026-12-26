@@ -16,71 +16,22 @@ how a crafted file would.
 """
 
 import argparse
-import http.server
 import json
 import random
-import struct
-import threading
 import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+import harness
+from mutate import mutate
+
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 FIXTURES = REPO / "tests" / "fixtures" / "files"
-ROOT = None
-
-BIG = [0xFFFF, 0x7FFF, 0x8000, 0xFFFFFFFF, 0x7FFFFFFF, 0x80000000, 0x10000000, 0x0FFFFFFF]
-
-
-class Quiet(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, format, *args):   # noqa: A002
-        pass
-
-    def translate_path(self, path):
-        path = path.split("?", 1)[0]
-        if path.startswith("/viewer/"):
-            return str(REPO / "app/src/main/assets/viewer" / path[len("/viewer/"):])
-        if path.startswith("/harness/"):
-            return str(HERE / path[len("/harness/"):])
-        return str(ROOT / path.lstrip("/"))
-
-    def end_headers(self):
-        self.send_header("Cache-Control", "no-store")
-        super().end_headers()
-
-
-def mutate(data: bytes, rng: random.Random) -> tuple[bytes, str]:
-    out = bytearray(data)
-    n = len(out)
-    kind = rng.choice(["flip", "flip", "zero", "cut", "inflate", "inflate", "inflate", "shuffle"])
-    if n < 16:
-        return bytes(out), "tiny"
-    if kind == "flip":
-        for _ in range(rng.randint(1, max(1, n // 200))):
-            out[rng.randrange(n)] ^= 1 << rng.randrange(8)
-    elif kind == "zero":
-        at = rng.randrange(n)
-        length = rng.randint(1, min(512, n - at))
-        out[at:at + length] = bytes(length)
-    elif kind == "cut":
-        out = out[:rng.randrange(1, n)]
-    elif kind == "inflate":
-        for _ in range(rng.randint(1, 4)):
-            at = rng.randrange(n - 4)
-            width = rng.choice([1, 2, 4])
-            value = rng.choice(BIG) & ((1 << (8 * width)) - 1)
-            out[at:at + width] = struct.pack("<I", value)[:width]
-    elif kind == "shuffle":
-        a, b = sorted(rng.sample(range(n), 2))
-        length = rng.randint(1, min(256, n - b))
-        out[a:a + length], out[b:b + length] = out[b:b + length], out[a:a + length]
-    return bytes(out), kind
 
 
 def main():
-    global ROOT
     ap = argparse.ArgumentParser()
     ap.add_argument("work")
     ap.add_argument("--count", type=int, default=2000)
@@ -89,7 +40,7 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--adapter", default="/harness/ours.html")
     args = ap.parse_args()
-    ROOT = Path(args.work).resolve()
+    ROOT = harness.ROOT = Path(args.work).resolve()
     rng = random.Random(args.seed)
 
     sources = []
@@ -108,8 +59,7 @@ def main():
     found_dir.mkdir(exist_ok=True)
     (fuzz_dir / "current").mkdir(exist_ok=True)
 
-    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Quiet)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    httpd = harness.serve()
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
 
     tally = {"drew": 0, "card": 0, "hang": 0, "escaped": 0, "memory": 0, "crash": 0}

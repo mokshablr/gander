@@ -727,12 +727,15 @@ def test_a_right_to_left_paragraph_is_aligned_and_indented_from_its_own_start(vi
 # Tables
 # ---------------------------------------------------------------------------
 
-def table_row(doc, words, edges, *extra):
-    """A row of one cell for each of words, between edges in twips, black lines round each."""
+def table_row(doc, words, edges, *extra, pap=()):
+    """
+    A row of one cell for each of words, between edges in twips, black lines round each. extra is
+    more sprms for the row, and pap sprms for the paragraph in each cell.
+    """
     tc = u16(0) + u16(0) + bytes([8, 1, 1, 0]) * 4
     definition = bytes([len(words)]) + b"".join(i16(x) for x in edges) + tc * len(words)
-    for word in words:
-        doc.add(word + "\x07", pap=IN_TABLE)
+    for i, word in enumerate(words):
+        doc.add(word + "\x07", pap=IN_TABLE + b"".join(pap[i:i + 1]))
     doc.add("\x07", pap=IN_TABLE + ROW_END + sprm(0xD608, u16(len(definition) + 1) + definition) + b"".join(extra))
 
 
@@ -748,6 +751,24 @@ def test_shading_set_on_a_run_of_cells_is_drawn(viewer, page, made, code, shaded
     wait_for_text(page, "Under the table.")
     fills = page.eval_on_selector_all(".vw-paper td", "ts => ts.map(t => getComputedStyle(t).backgroundColor)")
     assert [fill == "rgb(255, 0, 0)" for fill in fills] == shaded, fills
+
+
+def test_a_page_break_part_way_through_a_row_leaves_the_row_whole(viewer, page, made):
+    """
+    Page break before, on a paragraph in a row's second cell, put the first cell on one sheet as a
+    table of its own and the second on the next. At the start of a row it still breaks the page.
+    """
+    doc = Word97()
+    doc.add("Over the table.\r")
+    breaks = sprm(0x2407)
+    table_row(doc, ["A", "B"], [0, 1440, 2880], pap=[b"", breaks])
+    table_row(doc, ["C", "D"], [0, 1440, 2880], pap=[breaks])
+    doc.add("Under the table.\r")
+    viewer("prose.html", made("row.doc", doc.build()))
+    wait_for_text(page, "Under the table.")
+    rows = page.eval_on_selector_all(
+        ".vw-paper > section", "ss => ss.map(s => [...s.querySelectorAll('tr')].map(r => [...r.cells].map(c => c.textContent)))")
+    assert rows == [[["A", "B"]], [["C", "D"]]]
 
 
 # ---------------------------------------------------------------------------

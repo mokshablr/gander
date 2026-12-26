@@ -1742,7 +1742,8 @@ function docDrawStory(state, cpFrom, cpTo, into) {
     var inTable = pap.inTable || pap.itap > 0;
 
     if (state.top && into === state.prose.body) {
-      var breaks = (pap.pageBreakBefore && into.firstChild) || state.pendingBreak;
+      // One asked for part way through a row is passed over, since a row cannot be broken there
+      var breaks = (pap.pageBreakBefore && into.firstChild && !cell && !cells.length) || state.pendingBreak;
       state.pendingBreak = false;
       if (breaks) { closeTable(); into = state.prose.body = vwProseSheet(state.prose); }
     }

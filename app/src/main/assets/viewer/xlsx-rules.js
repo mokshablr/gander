@@ -311,7 +311,13 @@ function vwFunction(node, value, r, c, origin, sheet) {
       case "YEAR": return new Date(epoch + num(0) * 86400000).getUTCFullYear();
       case "MONTH": return new Date(epoch + num(0) * 86400000).getUTCMonth() + 1;
       case "DAY": return new Date(epoch + num(0) * 86400000).getUTCDate();
-      case "WEEKDAY": return new Date(epoch + num(0) * 86400000).getUTCDay() + 1;
+      case "WEEKDAY": {
+        // Its second argument says which day is the first, and 3 counts Monday as nought
+        var kind = n > 1 ? Math.trunc(num(1)) : 1, day = new Date(epoch + num(0) * 86400000).getUTCDay();
+        if (kind === 3) return (day + 6) % 7;
+        if (!(kind === 1 || kind === 2 || (kind >= 11 && kind <= 17))) return { error: "#NUM!" };
+        return (day + 7 - (kind > 10 ? kind - 10 : kind - 1) % 7) % 7 + 1;
+      }
     }
   } catch (err) {
     if (err instanceof VwCarried) return err.error;

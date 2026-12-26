@@ -104,3 +104,15 @@ def test_cells_a_rule_gives_the_same_share_one_look_until_another_rule_adds_to_o
 @pytest.mark.parametrize("value, formula", [(-2.5, "ROUND($A1,0)=-3"), (1.005, "ROUND($A1,2)=1.01"), (250, "ROUND($A1,-2)=300")])
 def test_round_takes_a_half_away_from_nought_as_excel_does(ruled, value, formula):
     assert ruled([[{"t": "n", "v": value}]], expression(formula)) == ["FFC7CE"]
+
+
+def test_weekday_counts_from_the_day_its_second_argument_names(ruled):
+    """A rule for weekends, WEEKDAY(A1,2)>5, lit Friday and not Sunday"""
+    # Friday 25 to Monday 28 December 2026
+    days = [[{"t": "n", "v": v}] for v in (46381, 46382, 46383, 46384)]
+    counted = {"": (6, 7, 1, 2), ",1": (6, 7, 1, 2), ",2": (5, 6, 7, 1), ",3": (4, 5, 6, 0), ",11": (5, 6, 7, 1), ",12": (4, 5, 6, 7),
+               ",13": (3, 4, 5, 6), ",14": (2, 3, 4, 5), ",15": (1, 2, 3, 4), ",16": (7, 1, 2, 3), ",17": (6, 7, 1, 2)}
+    for kind, numbers in counted.items():
+        for row, number in enumerate(numbers):
+            assert ruled(days, expression(f"WEEKDAY($A1{kind})={number}"))[row] == "FFC7CE", (kind, row)
+    assert ruled(days, expression("ISERROR(WEEKDAY($A1,4))")) == ["FFC7CE"] * 4

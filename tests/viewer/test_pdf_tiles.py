@@ -16,11 +16,14 @@ assertion below is therefore about a relationship rather than an absolute, and
 holds at any density.
 """
 
+import io
+
 import pytest
+from reportlab.pdfgen import canvas
 
 from helpers import (
     device_pixels_per_css_pixel, pan, set_page_scale, tile_count, tiles,
-    visible_rect, wait_for_pdf, wait_for_tile,
+    visible_rect, wait_for_band, wait_for_pdf, wait_for_tile,
 )
 
 ZOOMED = 4
@@ -123,11 +126,6 @@ def test_a_page_scrolled_out_of_view_loses_its_patch(viewer, page):
     this is the path where the reader stays zoomed in and simply moves on, and
     a tile left behind on a page nobody is looking at is memory held for
     nothing.
-
-    Note there is no test for MAX_TILES. It cannot bind: at the zoom the gate
-    opens, at most about one page height is visible on any real screen, so the
-    list it truncates never has three pages in it. See the note beside the
-    constant in pdf.mjs.
     """
     viewer("pdf.html", "forty-pages.pdf")
     wait_for_pdf(page)
@@ -154,6 +152,32 @@ def test_a_page_scrolled_out_of_view_loses_its_patch(viewer, page):
         "(i) => document.querySelectorAll('#pages .pg')[i]"
         ".querySelector('canvas:not(.tile)').width > 300", tiled
     ), "the page was released, so this proved nothing about dropping its tile"
+
+
+def test_every_slide_in_view_gets_its_patch(viewer, page, made):
+    """A deck's pages are short enough for one whole and a strip of its neighbours to show at once"""
+    out = io.BytesIO()
+    c = canvas.Canvas(out, pagesize=(960, 540))
+    for n in range(1, 9):
+        c.drawString(72, 270, f"Slide {n}")
+        c.showPage()
+    c.save()
+    viewer("pdf.html", made("slides.pdf", out.getvalue()))
+    wait_for_pdf(page)
+    zoom(page, 1.5)
+    # The fourth slide in the middle of a screen that shows some 1,066 px
+    page.evaluate("() => document.querySelectorAll('.pg')[3].scrollIntoView({ block: 'center' })")
+    wait_for_band(page)
+    in_view = page.evaluate("""() => { const v = visualViewport;
+      return [...document.querySelectorAll('.pg')].flatMap((p, i) => { const r = p.getBoundingClientRect();
+        return r.bottom > v.offsetTop && r.top < v.offsetTop + v.height ? [i] : []; }); }""")
+    assert in_view == [2, 3, 4]
+    page.wait_for_function(
+        "(want) => want.every(i => document.querySelectorAll('.pg')[i].querySelector('canvas.tile'))",
+        arg=in_view, timeout=5000)
+    # Between them they hold the one screen and its margins, as one page's patch would
+    held = sum(t["px"] * t["py"] for t in tiles(page))
+    assert held <= 980 * 1600 * 2.6
 
 
 # ---------------------------------------------------------------------------

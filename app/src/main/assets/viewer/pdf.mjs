@@ -870,14 +870,12 @@ var TILE_MAX_PIXELS = 6e6;
 /*
  * A ceiling on how many pages may carry a tile at once.
  *
- * It does not bind, and that is worth writing down rather than discovering again. A page
- * box plus its margin is about 1395 CSS px, and by the time the gate opens the visible
- * height is around 1600 CSS px on a phone and less on a tablet, so the list this
- * truncates has one or two pages in it and never three. It is here as a bound on a loop
- * that reads geometry, not as a memory limit that is ever reached, and the tile tests
- * deliberately do not try to exercise it.
+ * One or two of an A4 document's pages are in view by the time the gate opens, but a slide deck's
+ * are 551 CSS px tall, and three or four of them show at once on an upright phone. More tiles
+ * hold no more memory, since they share out one screen between them; each does run its page's
+ * drawing again, so a document of very short pages is held to this many, nearest the middle first.
  */
-var MAX_TILES = 2;
+var MAX_TILES = 4;
 
 /*
  * How long after the last movement a tile is drawn.

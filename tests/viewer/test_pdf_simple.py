@@ -117,7 +117,8 @@ def test_pages_come_and_go_as_the_reader_scrolls_and_nothing_on_screen_moves(pag
     assert page.evaluate(above) > spacer + pitch, "no page went from the top of those laid out"
     assert page.evaluate("() => scrollY") == pytest.approx(y + 3000, abs=1)
     assert top_of(page, 101) == pytest.approx(before - 3000, abs=1)
-    assert layout(page)["inner"] == pytest.approx(300 * pitch, abs=2)
+    # Each page drawn by now has taken its picture's whole number of px, up to half a px off
+    assert layout(page)["inner"] == pytest.approx(300 * pitch, abs=5)
 
 
 def test_a_page_of_another_shape_takes_its_own_once_its_picture_comes(page, server):

@@ -70,6 +70,25 @@
 - A `.ppt` outline shows slide numbers and leaves out custom dates, both of which were a star, and
   keeps the bullet of a paragraph that only recolours it.
 - A damaged Word file whose page numbers in letters start in the billions opens, where it failed.
+- Next and Previous in a PDF search show the word found while you are zoomed in. It could be off the
+  screen, above, below or to the side.
+- A link to a heading in a PDF shows the heading while you are zoomed in, where it could land above
+  what the screen showed.
+- A PDF of slides is sharp all over the screen when zoomed in a little. The third slide in view
+  stayed soft.
+- Jumping about in a long PDF uses less memory: a page left before it had arrived is let go.
+- A slide deck that takes more than 20 seconds to arrive opens. A message that it could not be shown
+  stayed over its slides.
+- Search finds a word with an accent however the file writes the accent, in every format. PDFs
+  already did.
+- "Back to top" links in a saved web page work, and so do links to a place with a percent sign in its
+  name.
+- A line with an arrowhead at its end in a `.dxf` is drawn thin with the arrowhead on it, where the
+  whole line was as wide as the arrowhead.
+- Filled shapes that overlap in a `.dxf` no longer have a hole where they do.
+- 2 1/2 in a `.dxf` note reads as that, where it read 21/2, and a tab no longer shows as `^I`.
+- A block on a layer that is off in a `.dxf` still shows its parts on other layers, a table with cell
+  margins keeps its size, and a hatch of dots alone is fitted to the screen.
 - A note with a leader line in a `.dxf` is drawn level. The size of its arrowhead was taken as an
   angle, so it could stand at a slant or upside down.
 

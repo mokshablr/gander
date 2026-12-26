@@ -113,6 +113,15 @@ class ViewerActivityTest {
         return controller.setup().also { shadowOf(Looper.getMainLooper()).idle() }
     }
 
+    /** The viewer Android makes in this one's place, from the state it [saved], as after a turn of the phone. */
+    private fun ActivityController<ViewerActivity>.madeAgain(
+        saved: Bundle = Bundle().also { saveInstanceState(it) },
+    ): ActivityController<ViewerActivity> {
+        val again = closing.build(ViewerActivity::class.java, intent)
+        again.get().documentLoader = Executor { it.run() }
+        return again.setup(saved).also { shadowOf(Looper.getMainLooper()).idle() }
+    }
+
     private fun open(fixture: String): ActivityController<ViewerActivity> =
         view(FixtureProvider.uriFor(fixture))
 
@@ -869,16 +878,6 @@ class ViewerActivityTest {
     fun showAsTextOpensMarkdownAndWebPagesInTheTextPageAndBack() {
         mapOf("notes.md" to "md.html", "page.htm" to "html.html").forEach { (fixture, drawn) ->
             val uri = FixtureProvider.uriFor(fixture)
-            fun reopened(from: ActivityController<ViewerActivity>): ActivityController<ViewerActivity> {
-                val state = Bundle()
-                from.saveInstanceState(state)
-                val intent = Intent(context, ViewerActivity::class.java)
-                    .setAction(Intent.ACTION_VIEW)
-                    .setDataAndType(uri, context.contentResolver.getType(uri))
-                val controller = closing.build(ViewerActivity::class.java, intent)
-                controller.get().documentLoader = Executor { it.run() }
-                return controller.setup(state).also { shadowOf(Looper.getMainLooper()).idle() }
-            }
             fun ActivityController<ViewerActivity>.item() =
                 get().findViewById<MaterialToolbar>(R.id.toolbar).menu.findItem(R.id.action_show_as_text)
 
@@ -890,14 +889,14 @@ class ViewerActivityTest {
 
             first.get().findViewById<MaterialToolbar>(R.id.toolbar).menu
                 .performIdentifierAction(R.id.action_show_as_text, 0)
-            val asText = reopened(first)
+            val asText = first.madeAgain()
             assertThat(asText.pageName()).isEqualTo("text.html")
             assertThat(asText.item().isChecked).isTrue()
             assertThat(asText.underTheName()).isEqualTo(context.getString(R.string.shown_as_text))
 
             asText.get().findViewById<MaterialToolbar>(R.id.toolbar).menu
                 .performIdentifierAction(R.id.action_show_as_text, 0)
-            val back = reopened(asText)
+            val back = asText.madeAgain()
             assertThat(back.pageName()).isEqualTo(drawn)
             assertThat(back.item().isChecked).isFalse()
         }
@@ -1526,12 +1525,8 @@ class ViewerActivityTest {
     fun thePhotoSwipedToIsTheOneShownWhenTheViewerIsMadeAgain() {
         val viewer = openedFrom(picsFolder(), "pics/b.jpg")
         viewer.swipeTo(2)
-        val saved = Bundle().also { viewer.saveInstanceState(it) }
 
-        val again = closing.build(ViewerActivity::class.java, viewer.intent)
-        again.get().documentLoader = Executor { it.run() }
-        again.setup(saved)
-        shadowOf(Looper.getMainLooper()).idle()
+        val again = viewer.madeAgain()
 
         assertThat(again.title()).isEqualTo("c.webp")
         assertThat(again.get().photoPager!!.view.currentItem).isEqualTo(2)
@@ -1677,12 +1672,8 @@ class ViewerActivityTest {
     fun aTurnedPhotoIsStillTurnedWhenTheViewerIsMadeAgain() {
         val viewer = open("exif-1.jpg")
         viewer.rotate()
-        val saved = Bundle().also { viewer.saveInstanceState(it) }
 
-        val again = closing.build(ViewerActivity::class.java, viewer.intent)
-        again.get().documentLoader = Executor { it.run() }
-        again.setup(saved)
-        shadowOf(Looper.getMainLooper()).idle()
+        val again = viewer.madeAgain()
 
         assertThat(again.still().turn).isEqualTo(90)
     }
@@ -1886,10 +1877,7 @@ class ViewerActivityTest {
         val saved = Bundle().also { viewer.saveInstanceState(it) }
         docs.remove("primary:DCIM/b.jpg")
 
-        val again = closing.build(ViewerActivity::class.java, viewer.intent)
-        again.get().documentLoader = Executor { it.run() }
-        again.setup(saved)
-        shadowOf(Looper.getMainLooper()).idle()
+        val again = viewer.madeAgain(saved)
         again.answer(prompt, Activity.RESULT_OK)
 
         // Made again around a photo that has gone, it has no folder around it to show
@@ -2192,12 +2180,8 @@ class ViewerActivityTest {
         viewer.tap(R.id.action_pick)
         viewer.swipeTo(2)
         viewer.tap(R.id.action_pick)
-        val saved = Bundle().also { viewer.saveInstanceState(it) }
 
-        val again = closing.build(ViewerActivity::class.java, viewer.intent)
-        again.get().documentLoader = Executor { it.run() }
-        again.setup(saved)
-        shadowOf(Looper.getMainLooper()).idle()
+        val again = viewer.madeAgain()
 
         assertThat(again.title()).isEqualTo("2 selected")
         assertThat(again.offered()).containsExactly(R.id.action_pick, R.id.action_delete)

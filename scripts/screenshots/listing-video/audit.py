@@ -68,6 +68,11 @@ def rows() -> list[tuple[str, str, int, float, bool]]:
     return out
 
 
+def refused() -> list[tuple[str, str, int, float, bool]]:
+    """The rows that stop a build: an image that is missing, or shown larger than it is."""
+    return [r for r in rows() if r[1] == "MISSING" or r[3] > LIMIT]
+
+
 def needed_source_width() -> int:
     """How wide the App info capture has to be for the proof never to be upscaled.
 
@@ -79,19 +84,16 @@ def needed_source_width() -> int:
 
 def main() -> int:
     gate = "--gate" in sys.argv
-    bad = []
     print(f"{'asset':<36}{'source':>14}{'shown':>8}{'scale':>8}  verdict")
     print("-" * 88)
     for name, src, shown, sc, is_type in rows():
         if src == "MISSING":
             print(f"{name:<36}{'MISSING':>14}{'':>8}{'':>8}  cannot audit")
-            bad.append(name)
             continue
         if sc <= LIMIT:
             v = "ok"
         else:
             v = f"UPSCALED {sc:.2f}x" + (" on TYPE" if is_type else "")
-            bad.append(name)
         print(f"{name:<36}{src:>14}{shown:>8}{sc:>8.2f}  {v}")
 
     need = needed_source_width()
@@ -100,10 +102,11 @@ def main() -> int:
     print("No phone screen is. Raise `wm size` and `wm density` together so Android renders "
           "the\nsame dp layout at more pixels, then `screencap`. See shoot.py --proof.")
 
+    bad = refused()
     if bad:
         print(f"\n{len(bad)} asset(s) would be upscaled in the final cut:")
-        for b in bad:
-            print(f"  {b}")
+        for name, *_ in bad:
+            print(f"  {name}")
         if gate:
             print("\nRefusing to build a deliverable. Fix the source, not the layout.")
             return 1

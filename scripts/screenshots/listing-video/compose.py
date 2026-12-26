@@ -287,16 +287,14 @@ def encode(tl: Timeline, seq: pathlib.Path) -> None:
 
 def audit_gate() -> bool:
     """True if anything in the film would be upscaled. Printed in full, then refused."""
-    bad = [n for n, src, shown, sc, _t in audit.rows()
-           if src == "MISSING" or sc > audit.LIMIT]
+    bad = audit.refused()
     if not bad:
         print("audit ok: nothing in the film is upscaled")
         return False
     print("\nRefusing to build a deliverable. These would be upscaled:")
-    for n, src, shown, sc, is_type in audit.rows():
-        if src == "MISSING" or sc > audit.LIMIT:
-            print(f"  {n:<34} {src:>14} shown at {shown} "
-                  f"({sc:.2f}x{' on TYPE' if is_type else ''})")
+    for n, src, shown, sc, is_type in bad:
+        print(f"  {n:<34} {src:>14} shown at {shown} "
+              f"({sc:.2f}x{' on TYPE' if is_type else ''})")
     print(f"\nThe proof needs an App info capture about {audit.needed_source_width()}px "
           "wide.\nRun shoot.py --proof. Fix the source, not the layout.")
     return True

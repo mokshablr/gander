@@ -201,9 +201,7 @@ class DoubleTapDeviceTest {
         var last: Float? = null
         while (SystemClock.uptimeMillis() < deadline) {
             scenario.onActivity { activity ->
-                val container = activity.findViewById<FrameLayout>(R.id.container)
-                val photo = (0 until container.childCount).map { container.getChildAt(it) }
-                    .filterIsInstance<SubsamplingScaleImageView>().firstOrNull()
+                val photo = activity.shown<SubsamplingScaleImageView>()
                 last = photo?.takeIf { it.isReady }?.let { it.scale / it.minScale }
             }
             if (last?.let { abs(it - times) < 0.02f } == true) return

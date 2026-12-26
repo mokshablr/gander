@@ -2,7 +2,6 @@ package com.arjun.gander
 
 import android.os.SystemClock
 import android.view.View
-import android.widget.FrameLayout
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
@@ -195,10 +194,8 @@ class AccessibilityTest {
         while (SystemClock.uptimeMillis() < deadline) {
             var drawn = false
             scenario.onActivity { activity ->
-                val container = activity.findViewById<FrameLayout>(R.id.container)
-                drawn = (0 until container.childCount).map<Int, View> { container.getChildAt(it) }
-                    .filterIsInstance<RecyclerView>()
-                    .any { (it.adapter?.itemCount ?: 0) > 0 && it.childCount > 0 }
+                val list = activity.shown<RecyclerView>()
+                drawn = list != null && (list.adapter?.itemCount ?: 0) > 0 && list.childCount > 0
             }
             if (drawn) return
             Thread.sleep(50)

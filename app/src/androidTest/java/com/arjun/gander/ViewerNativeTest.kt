@@ -72,12 +72,7 @@ class ViewerNativeTest {
             Thread.sleep(1500)
             var orientation = -1
             scenario.onActivity { activity ->
-                val container = activity.findViewById<FrameLayout>(R.id.container)
-                val image = (0 until container.childCount)
-                    .map { container.getChildAt(it) }
-                    .filterIsInstance<SubsamplingScaleImageView>()
-                    .firstOrNull()
-                orientation = image?.orientation ?: -1
+                orientation = activity.shown<SubsamplingScaleImageView>()?.orientation ?: -1
             }
             assertThat(orientation).isEqualTo(90)
         }

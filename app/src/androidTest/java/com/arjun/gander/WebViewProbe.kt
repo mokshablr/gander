@@ -1,8 +1,10 @@
 package com.arjun.gander
 
 import android.os.SystemClock
+import android.view.View
 import android.webkit.WebView
 import android.widget.FrameLayout
+import androidx.core.view.children
 import androidx.test.core.app.ActivityScenario
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -16,20 +18,12 @@ import java.util.concurrent.TimeUnit
  */
 object WebViewProbe {
 
-    private fun webViewIn(activity: ViewerActivity): WebView? {
-        val container = activity.findViewById<FrameLayout>(R.id.container)
-        return (0 until container.childCount)
-            .map { container.getChildAt(it) }
-            .filterIsInstance<WebView>()
-            .firstOrNull()
-    }
-
     /** Evaluates [js] and answers the JSON it produced, or null. */
     fun eval(scenario: ActivityScenario<ViewerActivity>, js: String): String? {
         var answer: String? = null
         val done = CountDownLatch(1)
         scenario.onActivity { activity ->
-            val web = webViewIn(activity)
+            val web = activity.shown<WebView>()
             if (web == null) {
                 done.countDown()
             } else {
@@ -79,6 +73,10 @@ object WebViewProbe {
         throw AssertionError("Timed out waiting for $what. Last answer: $last")
     }
 }
+
+/** The view of type [T] the viewer has put a file in, or null while there is none. */
+inline fun <reified T : View> ViewerActivity.shown(): T? =
+    findViewById<FrameLayout>(R.id.container).children.filterIsInstance<T>().firstOrNull()
 
 /** What [probe] answers once it has something to, asked again until then. */
 fun <T : Any> waitFor(what: String, probe: () -> T?): T {

@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Binder
 import android.os.Process
-import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.RecyclerView
@@ -92,9 +91,7 @@ class ArchiveDeviceTest {
     private fun rows(scenario: ActivityScenario<ViewerActivity>): List<String> = waitFor("rows") {
         var titles: List<String>? = null
         scenario.onActivity { activity ->
-            val container = activity.findViewById<FrameLayout>(R.id.container)
-            val rv = (0 until container.childCount).map { container.getChildAt(it) }
-                .filterIsInstance<RecyclerView>().firstOrNull() ?: return@onActivity
+            val rv = activity.shown<RecyclerView>() ?: return@onActivity
             val adapter = rv.adapter ?: return@onActivity
             titles = (0 until adapter.itemCount).map { position ->
                 val holder = adapter.createViewHolder(rv, adapter.getItemViewType(position))
@@ -105,6 +102,15 @@ class ArchiveDeviceTest {
             }.takeIf { it.isNotEmpty() }
         }
         titles
+    }
+
+    /** Waits for the tiling view to have the photo ready to draw. */
+    private fun awaitPhoto(scenario: ActivityScenario<ViewerActivity>) = waitFor("the photo") {
+        var ready: Boolean? = null
+        scenario.onActivity { activity ->
+            ready = activity.shown<SubsamplingScaleImageView>()?.isReady?.takeIf { it }
+        }
+        ready
     }
 
     @Test
@@ -132,11 +138,7 @@ class ArchiveDeviceTest {
     @Test
     fun aCompressedPdfRendersEveryPage() {
         openEntry("archive.zip", "reports/six-pages.pdf").use { scenario ->
-            val pages = waitFor("six pages") {
-                WebViewProbe.text(scenario, "document.querySelectorAll('#pages .pg').length")
-                    .takeIf { it == "6" }
-            }
-            assertThat(pages).isEqualTo("6")
+            WebViewProbe.await(scenario, "document.querySelectorAll('#pages .pg').length === 6", "six pages", 15_000)
         }
     }
 
@@ -144,17 +146,7 @@ class ArchiveDeviceTest {
     @Test
     fun aStoredPhotoOpensInTheTilingView() {
         openEntry("archive.zip", "photos/tiny.png").use { scenario ->
-            val ready = waitFor("the photo") {
-                var ready: Boolean? = null
-                scenario.onActivity { activity ->
-                    val container = activity.findViewById<FrameLayout>(R.id.container)
-                    val view = (0 until container.childCount).map { container.getChildAt(it) }
-                        .filterIsInstance<SubsamplingScaleImageView>().firstOrNull()
-                    ready = view?.isReady?.takeIf { it }
-                }
-                ready
-            }
-            assertThat(ready).isTrue()
+            awaitPhoto(scenario)
         }
     }
 
@@ -326,17 +318,7 @@ class ArchiveDeviceTest {
     fun anEncryptedPhotoOpensInTheTilingView() {
         ArchivePasswords.remember(DeviceFixtures.uriFor("locked.zip"), "gander")
         openEntry("locked.zip", "aes256.png").use { scenario ->
-            val ready = waitFor("the photo") {
-                var ready: Boolean? = null
-                scenario.onActivity { activity ->
-                    val container = activity.findViewById<FrameLayout>(R.id.container)
-                    val view = (0 until container.childCount).map { container.getChildAt(it) }
-                        .filterIsInstance<SubsamplingScaleImageView>().firstOrNull()
-                    ready = view?.isReady?.takeIf { it }
-                }
-                ready
-            }
-            assertThat(ready).isTrue()
+            awaitPhoto(scenario)
         }
     }
 
@@ -345,11 +327,7 @@ class ArchiveDeviceTest {
     fun anEncryptedPdfRendersEveryPage() {
         ArchivePasswords.remember(DeviceFixtures.uriFor("locked.zip"), "gander")
         openEntry("locked.zip", "aes192.pdf").use { scenario ->
-            val pages = waitFor("six pages") {
-                WebViewProbe.text(scenario, "document.querySelectorAll('#pages .pg').length")
-                    .takeIf { it == "6" }
-            }
-            assertThat(pages).isEqualTo("6")
+            WebViewProbe.await(scenario, "document.querySelectorAll('#pages .pg').length === 6", "six pages", 15_000)
         }
     }
 
@@ -362,9 +340,7 @@ class ArchiveDeviceTest {
         waitFor("a picture for $title") {
             var shown: Boolean? = null
             scenario.onActivity { activity ->
-                val container = activity.findViewById<FrameLayout>(R.id.container)
-                val rv = (0 until container.childCount).map { container.getChildAt(it) }
-                    .filterIsInstance<RecyclerView>().firstOrNull() ?: return@onActivity
+                val rv = activity.shown<RecyclerView>() ?: return@onActivity
                 val row = (0 until rv.childCount).map { rv.getChildAt(it) }
                     .firstOrNull { it.findViewById<TextView>(R.id.title)?.text == title } ?: return@onActivity
                 shown = (row.findViewById<android.widget.ImageView>(R.id.thumb).visibility == android.view.View.VISIBLE)

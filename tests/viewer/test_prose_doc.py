@@ -7,6 +7,7 @@ legacy.doc, so that none has to be committed. Their words are invented, as every
 fixture's are.
 """
 
+import re
 import struct
 import time
 
@@ -879,3 +880,70 @@ def test_a_level_starts_again_under_the_levels_it_says(viewer, page, made, flags
     items = [(1, 0), (1, 1), (1, 2), (1, 1), (1, 2), (1, 0), (1, 1), (1, 2)]
     drawn = listed(viewer, page, made, doc, items)
     assert drawn[:3] + drawn[4:] == labels
+
+
+# ---------------------------------------------------------------------------
+# Sections
+# ---------------------------------------------------------------------------
+
+LANDSCAPE = sprm(0x301D, b"\x02") + sprm(0xB01F, u16(15840)) + sprm(0xB020, u16(12240))
+CONTINUOUS = sprm(0x3009, b"\x00")
+
+
+def sectioned(doc, sections, headers=()):
+    """
+    A document of sections, each its section sprms and its paragraphs, whose last mark but the
+    last section's becomes the section's end. headers gives each its odd-page header, "" for one
+    with no story, which is the section before's.
+    """
+    ends, sepx = [], []
+    for at, (sprms, paragraphs) in enumerate(sections):
+        for n, words in enumerate(paragraphs):
+            ended = n == len(paragraphs) - 1 and at < len(sections) - 1
+            doc.add(words + ("\x0c" if ended else "\r"))
+        ends.append(doc.cp)
+        sepx.append(doc.ahead_of_text(u16(len(sprms)) + sprms))
+    if headers:
+        main, cps = doc.cp, [0] * 7
+        for words in headers:
+            cps.append(cps[-1])                          # the even pages' header
+            if words:
+                doc.add(words + "\r")
+                doc.add("\r")
+            cps += [doc.cp - main] * 5
+        doc.add("\r")
+        doc.stories = {0x54: doc.cp - main}
+        doc.table[11] = b"".join(u32(cp) for cp in cps) + u32(doc.cp - main)
+    doc.table[6] = (u32(0) + b"".join(u32(cp) for cp in ends) +
+                    b"".join(u16(0) + u32(fc) + u16(0) + u32(0xFFFFFFFF) for fc in sepx))
+
+
+def sheets(page):
+    """Each sheet's width and height in points, its left margin, its header and its paragraphs."""
+    return page.eval_on_selector_all(
+        ".vw-paper > section",
+        "ss => ss.map(s => [parseFloat(s.style.width), parseFloat(s.style.minHeight), parseFloat(s.style.paddingLeft),"
+        "  (s.querySelector('.vw-header') || s.firstChild).textContent.trim(),"
+        "  [...s.querySelectorAll('.vw-body > p')].map(p => p.textContent)])")
+
+
+def test_each_section_is_drawn_on_its_own_paper_under_its_own_header(viewer, page, made):
+    """
+    Every sheet was drawn on the first section's. A landscape section gives its paper as it is
+    turned, 11 inches by 8.5, and was turned back by the word for it. One with no header of its
+    own has the header of the section before.
+    """
+    doc = Word97()
+    wide = LANDSCAPE + sprm(0xB021, u16(720))
+    sectioned(doc, [(b"", ["One"]), (wide, ["Two", "page\x0cbroken"]), (b"", ["Three"])], ["First", "Second", ""])
+    viewer("prose.html", made("sections.doc", doc.build()))
+    wait_for_text(page, "Three")
+    assert sheets(page) == [
+        [612, 792, 90, "First", ["One"]],
+        [792, 612, 36, "Second", ["Two", "page"]],
+        [792, 612, 36, "Second", ["broken"]],
+        [612, 792, 90, "Second", ["Three"]],
+    ]
+    # Printed, each on paper of its own shape
+    boxes = re.findall(rb"/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]", page.pdf(prefer_css_page_size=True))
+    assert [(round(float(w)), round(float(h))) for w, h in boxes] == [(612, 792), (792, 612), (792, 612), (612, 792)]

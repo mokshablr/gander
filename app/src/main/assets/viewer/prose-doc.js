@@ -1767,8 +1767,10 @@ function docDrawStory(state, cpFrom, cpTo, into) {
     if (state.top && into === state.prose.body) {
       if (para.mark === 12) state.pendingBreak = true;
       if (para.mark === 12 && doc.sectionAt[para.end - 1] != null) {
-        state.section = doc.sectionAt[para.end - 1] + 1;
-        state.pendingLayout = docLayout(doc, state.section);
+        // The sheets from here on are the next section's
+        var next = docLayout(doc, doc.sectionAt[para.end - 1] + 1, state.prose.layout);
+        next.prose = state.prose;
+        state.prose.layout = next;
       }
     }
   }
@@ -1839,11 +1841,11 @@ function docDrawTable(state, rows, into) {
  * Sections, headers, notes
  * ---------------------------------------------------------------------------------- */
 
-/* The page a section is printed on, from the section's sprms. */
-function docLayout(doc, section) {
+/* The page a section is printed on, from the section's sprms. before is the page of the section ahead of it. */
+function docLayout(doc, section, before) {
   var sed = doc.sed;
   var layout = { width: 612, height: 792, top: 72, bottom: 72, left: 90, right: 90 };
-  if (!sed || section >= sed.n) return docWithHeaders(doc, layout, section);
+  if (!sed || section >= sed.n) return docWithHeaders(doc, layout, section, before);
   var fcSepx = docU32(doc.table, sed.at + section * 12 + 2);
   var main = doc.main;
   if (fcSepx !== 0xFFFFFFFF && fcSepx + 2 <= main.length) {
@@ -1856,34 +1858,35 @@ function docLayout(doc, section) {
         case 0xB022: layout.right = docU16(b, at) / 20; break;
         case 0x9023: layout.top = Math.abs(docI16(b, at)) / 20; break;
         case 0x9024: layout.bottom = Math.abs(docI16(b, at)) / 20; break;
-        case 0x301D: if (b[at] === 2) { var w = layout.width; layout.width = layout.height; layout.height = w; } break;
       }
     });
   }
-  return docWithHeaders(doc, layout, section);
+  return docWithHeaders(doc, layout, section, before);
 }
 
 /*
  * The header and footer of a section: the odd-page ones, which are the ones every page
  * has in a document that does not ask for different even pages. The header story holds
- * six per section after six the whole document shares.
+ * six per section after six the whole document shares, and one with nothing in it, not
+ * even a paragraph, is the section before's.
  */
-function docWithHeaders(doc, layout, section) {
+function docWithHeaders(doc, layout, section, before) {
   var hdd = doc.hdd;
   if (!hdd || doc.old) return layout;
   var base = doc.ccp.text + doc.ccp.ftn;
-  function story(index) {
-    if (index + 1 >= hdd.cps.length) return null;
+  function story(index, inherited) {
+    if (index + 1 >= hdd.cps.length) return inherited;
     var from = base + hdd.cps[index];
     var to = base + hdd.cps[index + 1];
+    if (to === from) return inherited;
     if (to - from < 2) return null;
     return function (into) {
       var sub = { doc: doc, prose: layout.prose, top: false, notes: [], fnCount: 0, enCount: 0, depth: 1 };
       docDrawStory(sub, from, to, into);
     };
   }
-  layout.header = story(6 + section * 6 + 1);
-  layout.footer = story(6 + section * 6 + 3);
+  layout.header = story(6 + section * 6 + 1, before ? before.header : null);
+  layout.footer = story(6 + section * 6 + 3, before ? before.footer : null);
   return layout;
 }
 
@@ -1927,7 +1930,7 @@ function vwReadDoc(buffer, container) {
   doc.sectionAt = {};
   for (var s = 0; s < doc.sed.n; s++) doc.sectionAt[doc.sed.cps[s + 1] - 1] = s;
 
-  var state = { doc: doc, prose: prose, top: true, notes: [], fnCount: 0, enCount: 0, depth: 0, pendingBreak: false, section: 0 };
+  var state = { doc: doc, prose: prose, top: true, notes: [], fnCount: 0, enCount: 0, depth: 0, pendingBreak: false };
   var normal = docStyle(doc, 0);
   var baseFont = doc.fonts[normal.chp.ftc];
   prose.base = vwProseClass(prose, {

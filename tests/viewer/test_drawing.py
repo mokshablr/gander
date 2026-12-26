@@ -555,6 +555,22 @@ def nest(bottom):
     return dxf([(0, "INSERT"), (2, "B0"), (10, 0), (20, 0)], blocks=blocks)
 
 
+def test_filled_shapes_that_overlap_leave_no_hole(viewer, page, made):
+    def square(x):
+        return [(0, "SOLID"), (8, "0"), (62, 1), (10, x), (20, 0), (11, x + 10), (21, 0),
+                (12, x), (22, 10), (13, x + 10), (23, 10)]
+
+    # Two squares sharing the stretch from 5 to 10, and a hatch of one colour with them, from 21
+    # to 27, whose own island from 22 to 26 is still clear
+    island = [p if p[0] not in (10, 20) else (p[0], p[1] + (20 if p[0] == 10 else 0)) for p in nested_squares(2, 0)]
+    island[4:4] = [(62, 1)]
+    open_drawing(viewer, page, made("fills.dxf", dxf(square(0), square(5), island)))
+    colours = page.evaluate("""() => [2, 7.5, 12, 21.5, 23].map(x => {
+      const at = vwDrawToScreen(vwDrawView, vwDrawCss, x - vwDrawn.ox, 3 - vwDrawn.oy), k = vwDrawCss.dpr;
+      return [...vwDrawCtx.getImageData(at[0] * k, at[1] * k, 1, 1).data].slice(0, 3); })""")
+    assert colours == [[255, 0, 0]] * 4 + [[255, 255, 255]]
+
+
 def test_blocks_nested_without_end_are_too_large_rather_than_endless(viewer, page, fixture_path):
     reader(viewer, page, fixture_path)
     # Ten to the nineteenth copies, of words, a point or nothing, none of them lines to count

@@ -221,7 +221,13 @@ function vwDrawPrepare(sketch) {
   var key;
   for (key in sketch.fills) {
     var f = sketch.fills[key];
-    d.fills.push({ path: vwDrawPath(f, ox, oy), colour: vwDrawPaint(f.colour), faint: f.faint });
+    var shapes = [];
+    var run = 0, point = 0;
+    for (var s = 0; s < f.shapes.length; s++) {
+      shapes.push(vwDrawPath(f, ox, oy, run, f.shapes[s], point));
+      while (run < f.shapes[s]) point += f.runs[run++];
+    }
+    d.fills.push({ shapes: shapes, colour: vwDrawPaint(f.colour), faint: f.faint });
   }
   for (key in sketch.strokes) {
     var g = sketch.strokes[key];
@@ -234,7 +240,7 @@ function vwDrawPrepare(sketch) {
       }
     }
     d.strokes.push({
-      path: vwDrawPath(g, ox, oy), colour: vwDrawPaint(g.colour),
+      path: vwDrawPath(g, ox, oy, 0, g.runs.length, 0), colour: vwDrawPaint(g.colour),
       dashes: g.dashes, repeat: total, dots: dots
     });
   }
@@ -269,11 +275,11 @@ function vwDrawPrepare(sketch) {
   vwDrawn = d;
 }
 
-function vwDrawPath(group, ox, oy) {
+/* The group's runs from [from] up to [to] as one path, the first of them starting at point [at]. */
+function vwDrawPath(group, ox, oy, from, to, at) {
   var p = new Path2D();
   var xy = group.xy;
-  var at = 0;
-  for (var r = 0; r < group.runs.length; r++) {
+  for (var r = from; r < to; r++) {
     var n = group.runs[r];
     p.moveTo(xy[2 * at] - ox, xy[2 * at + 1] - oy);
     for (var i = 1; i < n; i++) p.lineTo(xy[2 * (at + i)] - ox, xy[2 * (at + i) + 1] - oy);
@@ -469,7 +475,7 @@ function vwDrawFull() {
     var fill = d.fills[i];
     ctx.globalAlpha = fill.faint ? 0.25 : 1;
     ctx.fillStyle = fill.colour;
-    ctx.fill(fill.path, "evenodd");
+    for (var h = 0; h < fill.shapes.length; h++) ctx.fill(fill.shapes[h], "evenodd");
   }
   ctx.globalAlpha = 1;
   for (var w = 0; w < d.wide.length; w++) {

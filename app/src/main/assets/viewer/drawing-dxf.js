@@ -485,8 +485,10 @@ function vwDxfSketch(most) {
   };
 }
 
-/* A text kept weighs about as much as this many points; a point, two. */
+/* A text kept weighs about as much as this many points; a point, two; a filled shape, for the path
+   of its own it is drawn from, 650 bytes in Chromium, these beside its corners. */
 var VW_DXF_TEXT_WEIGHT = 32;
+var VW_DXF_FILL_WEIGHT = 16;
 
 /*
  * The most entities one drawing may visit: four times the 200,000-line drawing tried on the
@@ -514,7 +516,7 @@ function vwDxfStretch(box, x, y) {
 
 function vwDxfGroup(map, colour, dashes, faint) {
   var key = colour + "|" + (dashes ? dashes.join(",") : "") + (faint ? "|f" : "");
-  return map[key] || (map[key] = { colour: colour, dashes: dashes, faint: !!faint, xy: [], runs: [] });
+  return map[key] || (map[key] = { colour: colour, dashes: dashes, faint: !!faint, xy: [], runs: [], shapes: [] });
 }
 
 /*
@@ -545,6 +547,19 @@ function vwDxfRun(sk, m, pts, closed, look, fill) {
   if (closed && whole && g.xy.length - start >= 6) g.xy.push(g.xy[start], g.xy[start + 1]);
   vwDxfEndRun(g, start);
   sk.vertices += n;
+  if (sk.vertices + sk.held > sk.most) throw vwDxfTooLarge();
+}
+
+/*
+ * One filled shape: its outline and any holes in it, as runs. Where each shape's runs end is kept
+ * in the group's shapes, since only a shape's own runs may cut holes in it: two shapes that
+ * overlap, filled as one, would leave a hole where they do.
+ */
+function vwDxfFill(sk, m, paths, look) {
+  for (var i = 0; i < paths.length; i++) vwDxfRun(sk, m, paths[i], true, look, true);
+  var g = vwDxfGroup(sk.fills, look.colour, null, look.faint);
+  g.shapes.push(g.runs.length);
+  sk.held += VW_DXF_FILL_WEIGHT;
   if (sk.vertices + sk.held > sk.most) throw vwDxfTooLarge();
 }
 
@@ -1358,7 +1373,7 @@ function vwDxfDraw(d, sk, ctx, ent) {
         }
       } else {
         // A solid's corners go 1, 2, 4, 3 round, the order they were picked in
-        vwDxfRun(sk, plane, [q[0], q[1], q[2], q[3], q[6], q[7], q[4], q[5]], true, look, true);
+        vwDxfFill(sk, plane, [[q[0], q[1], q[2], q[3], q[6], q[7], q[4], q[5]]], look);
       }
       sk.count++;
       return;
@@ -1370,8 +1385,7 @@ function vwDxfDraw(d, sk, ctx, ent) {
       var solid = vwDxfInt(ent, 70, 0) === 1;
       if (solid || !vwDxfHatchPattern(sk, plane, hatch, ent, look)) {
         // A solid fill, or a pattern too fine to draw line by line, drawn faint
-        var fill = { colour: colour, faint: !solid };
-        for (var pi = 0; pi < hp.paths.length; pi++) vwDxfRun(sk, plane, hp.paths[pi], true, fill, true);
+        vwDxfFill(sk, plane, hp.paths, { colour: colour, faint: !solid });
       }
       sk.count++;
       return;
@@ -1521,7 +1535,7 @@ function vwDxfTaper(sk, m, pts, from, to, look) {
     up.push(pts[2 * k] - dy * half, pts[2 * k + 1] + dx * half);
     down.unshift(pts[2 * k] + dy * half, pts[2 * k + 1] - dx * half);
   }
-  vwDxfRun(sk, m, up.concat(down), true, look, true);
+  vwDxfFill(sk, m, [up.concat(down)], look);
   vwDxfRun(sk, m, pts, false, { colour: look.colour, dashes: null });
 }
 
@@ -1629,7 +1643,7 @@ function vwDxfArrow(sk, m, pts, size, look) {
   dy /= len;
   var bx = pts[0] + dx * size, by = pts[1] + dy * size;
   var w = size / 6;
-  vwDxfRun(sk, m, [pts[0], pts[1], bx - dy * w, by + dx * w, bx + dy * w, by - dx * w], true, look, true);
+  vwDxfFill(sk, m, [[pts[0], pts[1], bx - dy * w, by + dx * w, bx + dy * w, by - dx * w]], look);
 }
 
 /*

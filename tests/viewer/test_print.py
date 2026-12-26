@@ -7,11 +7,11 @@ is whether it asked for a password, which Android's printing can't open.
 """
 
 import re
-import zipfile
 
 import pytest
 
 from helpers import wait_until_done
+from test_docx_pages import remade
 
 ZERO = {"top": "0", "bottom": "0", "left": "0", "right": "0"}
 
@@ -22,34 +22,22 @@ def sheets(page, paper):
     return len(re.findall(rb"/Type\s*/Page\b", data))
 
 
-def remade(made, fixture_path, name, part, change):
-    """word-measured.docx, a Letter file with a footer, with [part] passed through [change]."""
-    with zipfile.ZipFile(fixture_path("word-measured.docx")) as z:
-        items = {i.filename: z.read(i.filename) for i in z.infolist()}
-    items[part] = change(items[part])
-    target = made(name, b"")
-    with zipfile.ZipFile(target, "w") as z:
-        for each, data in items.items():
-            z.writestr(each, data)
-    return target
-
-
 def spaced(made, fixture_path):
-    """6pt after every paragraph, so its full pages end on space after."""
+    """word-measured.docx, a Letter file with a footer, given 6pt after every paragraph, so its full pages end on space after."""
     def change(xml):
         xml, changed = re.subn(
             rb'(<w:style [^>]*w:styleId="Normal"(?:(?!</w:style>).)*?)w:after="0"', rb'\1w:after="120"',
             xml, count=1, flags=re.S)
         assert changed == 1
         return xml
-    return remade(made, fixture_path, "spaced.docx", "word/styles.xml", change)
+    return remade(made, fixture_path, "word-measured.docx", {"word/styles.xml": change})
 
 
 def one_long_page(made, fixture_path):
-    """10,500 lines, too many to measure, so they stay one page that runs on to many sheets."""
+    """word-measured.docx with 10,500 lines, too many to measure, so they stay one page that runs on to many sheets."""
     lines = b"<w:p><w:r><w:t>Many lines</w:t></w:r></w:p>" * 10500
-    return remade(made, fixture_path, "long.docx", "word/document.xml", lambda xml: re.sub(
-        rb"(<w:body>).*?(<w:sectPr)", lambda m: m.group(1) + lines + m.group(2), xml, flags=re.S))
+    return remade(made, fixture_path, "word-measured.docx", {"word/document.xml": lambda xml: re.sub(
+        rb"(<w:body>).*?(<w:sectPr)", lambda m: m.group(1) + lines + m.group(2), xml, flags=re.S)})
 
 
 @pytest.mark.parametrize("paper", ["A4", "Letter"])
@@ -141,18 +129,12 @@ def test_a_page_a_little_past_its_paper_prints_on_one_sheet(viewer, page, past, 
 
 def footer_at_the_edge(made, fixture_path):
     """word-pages.docx on A4 paper, with its footers at the paper's edge, filling the bottom margin."""
-    with zipfile.ZipFile(fixture_path("word-pages.docx")) as z:
-        items = {i.filename: z.read(i.filename) for i in z.infolist()}
-    xml, sized = re.subn(rb'<w:pgSz w:w="12240" w:h="15840"/>', b'<w:pgSz w:w="11906" w:h="16838"/>',
-                         items["word/document.xml"])
-    xml, moved = re.subn(rb'w:footer="720"', b'w:footer="0"', xml)
-    assert sized == moved == 3
-    items["word/document.xml"] = xml
-    target = made("footer-at-the-edge.docx", b"")
-    with zipfile.ZipFile(target, "w") as z:
-        for name, data in items.items():
-            z.writestr(name, data)
-    return target
+    def change(xml):
+        xml, sized = re.subn(rb'<w:pgSz w:w="12240" w:h="15840"/>', b'<w:pgSz w:w="11906" w:h="16838"/>', xml)
+        xml, moved = re.subn(rb'w:footer="720"', b'w:footer="0"', xml)
+        assert sized == moved == 3
+        return xml
+    return remade(made, fixture_path, "word-pages.docx", {"word/document.xml": change})
 
 
 @pytest.mark.parametrize("paper", ["A4", "Letter"])

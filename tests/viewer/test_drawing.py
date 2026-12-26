@@ -571,6 +571,31 @@ def test_filled_shapes_that_overlap_leave_no_hole(viewer, page, made):
     assert colours == [[255, 0, 0]] * 4 + [[255, 255, 255]]
 
 
+def test_filled_shapes_that_touch_show_no_line_between_them(viewer, page, made):
+    """An area written as triangles, some wound one way and some the other, is one area to the eye"""
+    def triangle(*corners):
+        (ax, ay), (bx, by), (cx, cy) = corners
+        return [(0, "SOLID"), (8, "0"), (62, 1), (10, ax), (20, ay), (11, bx), (21, by), (12, cx), (22, cy), (13, cx), (23, cy)]
+
+    cells = [(x, y) for x in range(0, 40, 4) for y in range(0, 40, 4)]
+    text = dxf(*[triangle((x, y), (x + 4, y), (x + 4, y + 4)) for x, y in cells],
+               *[triangle((x, y), (x, y + 4), (x + 4, y + 4)) for x, y in cells])
+    open_drawing(viewer, page, made("triangles.dxf", text))
+    palest = page.evaluate("""() => {
+      const c = document.createElement('canvas'), x = c.getContext('2d');
+      c.width = c.height = 200;
+      x.fillStyle = '#fff'; x.fillRect(0, 0, 200, 200);
+      // Turned a little, or every side would fall on the edge of a pixel
+      x.setTransform(2.74, 0.42, -0.42, 2.74, 100, 100);
+      vwDrawFill(x, vwDrawn.fills[0]);
+      const box = x.getImageData(70, 70, 60, 60).data;
+      let most = 0;
+      for (let i = 1; i < box.length; i += 4) most = Math.max(most, box[i]);
+      return most;
+    }""")
+    assert palest <= 16
+
+
 def test_blocks_nested_without_end_are_too_large_rather_than_endless(viewer, page, fixture_path):
     reader(viewer, page, fixture_path)
     # Ten to the nineteenth copies, of words, a point or nothing, none of them lines to count

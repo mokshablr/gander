@@ -221,13 +221,20 @@ function vwDrawPrepare(sketch) {
   var key;
   for (key in sketch.fills) {
     var f = sketch.fills[key];
-    var shapes = [];
+    /*
+     * Shapes that turn one way all round go in one path, wound alike, so that none cuts a hole in
+     * another, and no hairline shows between those that touch, as the triangles many programs write
+     * an area as do. Any other shape, one with holes above all, has a path of its own.
+     */
+    var joined = new Path2D(), shapes = [];
     var run = 0, point = 0;
     for (var s = 0; s < f.shapes.length; s++) {
-      shapes.push(vwDrawPath(f, ox, oy, run, f.shapes[s], point));
+      var turn = f.shapes[s] - run === 1 ? vwDrawTurn(f.xy, point, f.runs[run]) : 0;
+      if (turn) vwDrawRun(joined, f.xy, ox, oy, point, f.runs[run], turn);
+      else shapes.push(vwDrawPath(f, ox, oy, run, f.shapes[s], point));
       while (run < f.shapes[s]) point += f.runs[run++];
     }
-    d.fills.push({ shapes: shapes, colour: vwDrawPaint(f.colour), faint: f.faint });
+    d.fills.push({ joined: joined, shapes: shapes, colour: vwDrawPaint(f.colour), faint: f.faint });
   }
   for (key in sketch.strokes) {
     var g = sketch.strokes[key];
@@ -278,14 +285,41 @@ function vwDrawPrepare(sketch) {
 /* The group's runs from [from] up to [to] as one path, the first of them starting at point [at]. */
 function vwDrawPath(group, ox, oy, from, to, at) {
   var p = new Path2D();
-  var xy = group.xy;
   for (var r = from; r < to; r++) {
-    var n = group.runs[r];
-    p.moveTo(xy[2 * at] - ox, xy[2 * at + 1] - oy);
-    for (var i = 1; i < n; i++) p.lineTo(xy[2 * (at + i)] - ox, xy[2 * (at + i) + 1] - oy);
-    at += n;
+    vwDrawRun(p, group.xy, ox, oy, at, group.runs[r], 1);
+    at += group.runs[r];
   }
   return p;
+}
+
+/* The [n] points from [at] added to a path, last to first where [turn] is below nought. */
+function vwDrawRun(p, xy, ox, oy, at, n, turn) {
+  var k = 2 * (turn < 0 ? at + n - 1 : at), step = turn < 0 ? -2 : 2;
+  p.moveTo(xy[k] - ox, xy[k + 1] - oy);
+  for (var i = 1; i < n; i++) {
+    k += step;
+    p.lineTo(xy[k] - ox, xy[k + 1] - oy);
+  }
+}
+
+/* Which way the outline of [n] points from [at] turns at every corner, 1 or -1, or 0 if it turns both. */
+function vwDrawTurn(xy, at, n) {
+  var turn = 0, dx = 0, dy = 0;
+  // Round past the first corner again, so that the closing side's two corners count
+  for (var i = 1; i <= n + 2; i++) {
+    var a = 2 * (at + (i - 1) % n), b = 2 * (at + i % n);
+    var ex = xy[b] - xy[a], ey = xy[b + 1] - xy[a + 1];
+    if (!ex && !ey) continue;
+    var cross = dx * ey - dy * ex;
+    // Within the rounding of the points of a straight side, no corner
+    if (Math.abs(cross) > 1e-9 * (Math.abs(dx * ex) + Math.abs(dy * ey) + Math.abs(dx * ey) + Math.abs(dy * ex))) {
+      if (turn && turn > 0 !== cross > 0) return 0;
+      turn = cross > 0 ? 1 : -1;
+    }
+    dx = ex;
+    dy = ey;
+  }
+  return turn;
 }
 
 /* The font words are measured and drawn in, at [px] CSS px. */
@@ -443,6 +477,13 @@ function vwDrawKeep() {
   snap.view = { x: vwDrawView.x, y: vwDrawView.y, scale: vwDrawView.scale };
 }
 
+/* The filled shapes of one colour, the overlaps and the seams between them as solid as the rest. */
+function vwDrawFill(ctx, fill) {
+  ctx.fillStyle = fill.colour;
+  ctx.fill(fill.joined, "nonzero");
+  for (var i = 0; i < fill.shapes.length; i++) ctx.fill(fill.shapes[i], "evenodd");
+}
+
 /* The kept picture where the view now puts it: scaled about the screen's middle, then moved. */
 function vwDrawFromSnap() {
   var ctx = vwDrawCtx, c = vwDrawCss, v = vwDrawView, snap = vwDrawSnap;
@@ -474,8 +515,7 @@ function vwDrawFull() {
   for (var i = 0; i < d.fills.length; i++) {
     var fill = d.fills[i];
     ctx.globalAlpha = fill.faint ? 0.25 : 1;
-    ctx.fillStyle = fill.colour;
-    for (var h = 0; h < fill.shapes.length; h++) ctx.fill(fill.shapes[h], "evenodd");
+    vwDrawFill(ctx, fill);
   }
   ctx.globalAlpha = 1;
   for (var w = 0; w < d.wide.length; w++) {

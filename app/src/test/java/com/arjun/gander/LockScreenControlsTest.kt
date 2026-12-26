@@ -88,6 +88,17 @@ class LockScreenControlsTest {
         assertThat(viewer.player.playWhenReady).isTrue()
     }
 
+    /** A track shared with no extension on its name is known by its type. */
+    @Test
+    fun aTrackKnownOnlyByItsTypeGetsTheTracksScreen() {
+        val viewer = play(FixtureProvider.uriNamed("tone.wav", "recording"))
+        assertThat(viewer.get().playerScreen!!.videoChrome).isNull()
+        assertThat(viewer.get().playerScreen!!.trackChrome).isNotNull()
+        screen(on = false)
+        viewer.stopped()
+        assertThat(viewer.player.playWhenReady).isTrue()
+    }
+
     /**
      * A call wakes the screen, and when it ends the lock screen comes back with the screen still
      * on, which stops the viewer. The track plays on, with its controls, once the call is over.

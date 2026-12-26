@@ -111,7 +111,7 @@ internal fun badgeFor(name: String, mime: String?): Pair<String, Int> {
         FileKind.XLSX -> XLS_BADGE
         FileKind.PPTX -> PPT_BADGE
         FileKind.IMAGE, FileKind.IMAGE_WEB -> IMG_BADGE
-        FileKind.PLAYER -> if (FileKind.isAudioExt(ext)) AUD_BADGE else VID_BADGE
+        FileKind.PLAYER -> if (FileKind.isAudio(ext, mime)) AUD_BADGE else VID_BADGE
         FileKind.MD -> MD_BADGE
         FileKind.TEXT, FileKind.HTML -> TXT_BADGE
         FileKind.MODEL -> MODEL_BADGE

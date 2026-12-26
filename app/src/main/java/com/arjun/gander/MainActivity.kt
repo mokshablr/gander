@@ -907,7 +907,7 @@ class MainActivity : AppCompatActivity() {
                 badge, color, f.name, subtitle,
                 onClick = { openInViewer(fileUri, crumb.docId) },
                 thumbUri = fileUri.takeIf {
-                    Thumbs.supported(FileKind.detect(ext, f.mime), ext)
+                    Thumbs.supported(FileKind.detect(ext, f.mime), ext, f.mime)
                 },
                 thumbExt = ext,
                 // A photo, video or audio file Android can move to its bin, which is what picking is for

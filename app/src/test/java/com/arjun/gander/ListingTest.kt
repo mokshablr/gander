@@ -158,6 +158,15 @@ class ListingTest {
         assertThat(badgeFor("clip.mkv", null)).isEqualTo(VID_BADGE)
     }
 
+    /** A name that says neither leaves it to the type, and a video's name wins over an audio type. */
+    @Test
+    fun audioKnownOnlyByItsTypeIsBadgedAsAudio() {
+        assertThat(badgeFor("recording", "audio/ogg")).isEqualTo(AUD_BADGE)
+        assertThat(badgeFor("book.m4b", "Audio/MP4")).isEqualTo(AUD_BADGE)
+        assertThat(badgeFor("recording", "video/mp4")).isEqualTo(VID_BADGE)
+        assertThat(badgeFor("clip.mp4", "audio/mp4")).isEqualTo(VID_BADGE)
+    }
+
     @Test
     fun anythingUnrecognisedFallsBackToFile() {
         assertThat(badgeFor("backup.rar", null)).isEqualTo(FILE_BADGE)

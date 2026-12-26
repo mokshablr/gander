@@ -59,7 +59,7 @@ internal fun binnedAs(name: String, mime: String?): Binned? {
     return when (FileKind.detect(ext, mime)) {
         FileKind.IMAGE, FileKind.IMAGE_WEB -> Binned.PICTURE
         FileKind.PLAYER ->
-            if (FileKind.isAudioExt(ext) || mime?.startsWith("audio/") == true) Binned.AUDIO else Binned.VIDEO
+            if (FileKind.isAudio(ext, null) || mime?.startsWith("audio/") == true) Binned.AUDIO else Binned.VIDEO
         else -> null
     }
 }

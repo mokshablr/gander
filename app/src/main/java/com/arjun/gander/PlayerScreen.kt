@@ -103,8 +103,7 @@ internal class PlayerScreen(
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
     }
 
-    fun show(container: FrameLayout, uri: Uri, name: String, ext: String) {
-        val audio = FileKind.isAudioExt(ext)
+    fun show(container: FrameLayout, uri: Uri, name: String, audio: Boolean) {
         // Audio comes from a layout because its transport does: controller_layout_id is
         // an XML attribute with no setter behind it.
         val playerView =

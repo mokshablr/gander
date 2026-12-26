@@ -323,7 +323,7 @@ open class ViewerActivity : AppCompatActivity() {
                 FileKind.PLAYER -> playerScreen = PlayerScreen(
                     this, nightChrome, ::touchExplorationOn, ::padForSystemBars, savedInstanceState,
                     failed = { showWeb(container, uri, FileKind.UNSUPPORTED, name, ext) },
-                ).apply { show(container, uri, name, ext) }
+                ).apply { show(container, uri, name, audio = FileKind.isAudio(ext, mime)) }
                 FileKind.ARCHIVE -> showArchive(container, uri, name, savedInstanceState)
                 else -> showWeb(container, uri, kind, name, ext)
             }

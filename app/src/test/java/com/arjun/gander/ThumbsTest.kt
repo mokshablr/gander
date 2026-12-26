@@ -77,6 +77,8 @@ class ThumbsTest {
     fun audioKeepsItsBadgeInsteadOfABlankFrame() {
         listOf("mp3", "m4a", "flac", "wav", "ogg", "opus", "amr", "aac", "oga")
             .forEach { assertThat(Thumbs.supported(FileKind.PLAYER, it)).isFalse() }
+        assertThat(Thumbs.supported(FileKind.PLAYER, "", "audio/ogg")).isFalse()
+        assertThat(Thumbs.supported(FileKind.PLAYER, "", "video/mp4")).isTrue()
     }
 
     @Test

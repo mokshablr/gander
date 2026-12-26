@@ -44,14 +44,14 @@ object Thumbs {
     @SuppressLint("StaticFieldLeak")
     private var pdfs: PdfThumbs? = null
 
-    /** Whether a file of [kind] gets a thumbnail on Android [sdk]. */
-    fun supported(kind: FileKind, ext: String, sdk: Int = Build.VERSION.SDK_INT): Boolean =
+    /** Whether a file of [kind], of the type [mime] where its provider gave one, gets a thumbnail on Android [sdk]. */
+    fun supported(kind: FileKind, ext: String, mime: String? = null, sdk: Int = Build.VERSION.SDK_INT): Boolean =
         when (kind) {
             FileKind.IMAGE, FileKind.IMAGE_WEB -> true
             // From the isolated renderer, which on Android 8 could reach Gander at every launch
             // while the file is in view
             FileKind.PDF -> PdfRenderClient.containedOn(sdk)
-            FileKind.PLAYER -> !FileKind.isAudioExt(ext)
+            FileKind.PLAYER -> !FileKind.isAudio(ext, mime)
             else -> false
         }
 
@@ -64,7 +64,7 @@ object Thumbs {
      */
     internal fun supportedInArchive(kind: FileKind, ext: String, at: EntryLocation): Boolean = when (kind) {
         FileKind.IMAGE, FileKind.IMAGE_WEB -> true
-        FileKind.PLAYER -> !FileKind.isAudioExt(ext) && at.method == ZipReader.METHOD_STORED && at.lock == Lock.NONE
+        FileKind.PLAYER -> !FileKind.isAudio(ext, null) && at.method == ZipReader.METHOD_STORED && at.lock == Lock.NONE
         else -> false
     }
 

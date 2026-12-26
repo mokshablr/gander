@@ -364,11 +364,11 @@ class FileKindTest {
     // ---------------------------------------------------------------
 
     @Test
-    fun isAudioExtSeparatesAudioFromVideoWithinPlayer() {
+    fun isAudioSeparatesAudioFromVideoWithinPlayer() {
         listOf("mp3", "m4a", "aac", "flac", "wav", "ogg", "oga", "opus", "amr")
-            .forEach { assertThat(FileKind.isAudioExt(it)).isTrue() }
+            .forEach { assertThat(FileKind.isAudio(it, null)).isTrue() }
         listOf("mp4", "mkv", "webm", "avi", "pdf", "")
-            .forEach { assertThat(FileKind.isAudioExt(it)).isFalse() }
+            .forEach { assertThat(FileKind.isAudio(it, null)).isFalse() }
     }
 
     /**

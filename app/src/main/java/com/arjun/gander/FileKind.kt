@@ -235,7 +235,13 @@ enum class FileKind(val page: String) {
          */
         private val playlistMimes = setOf("audio/x-mpegurl", "audio/mpegurl")
 
-        fun isAudioExt(ext: String) = ext in audioExt
+        /**
+         * Whether a file the player opens is a track rather than a video: by its extension, and
+         * failing that by the type its provider gave. A video's extension wins over an audio type,
+         * so a clip.mp4 sent as audio still has its picture.
+         */
+        fun isAudio(ext: String, mime: String?): Boolean =
+            ext in audioExt || (ext !in videoExt && mime?.lowercase()?.startsWith("audio/") == true)
 
         /**
          * Whether a file bound for the prose page is a PowerPoint 97-2003 one, by its name, or

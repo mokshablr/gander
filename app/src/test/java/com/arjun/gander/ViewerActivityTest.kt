@@ -157,10 +157,14 @@ class ViewerActivityTest {
     private fun ActivityController<ViewerActivity>.loadedUrl(): String =
         shadowOf(webView()!!).lastLoadedUrl
 
-    /** The viewer page a file was given, or that it was given none and went to a native view. */
+    /**
+     * The viewer page a file was given, or that it was given none and went to a native view, or
+     * that none has loaded yet: a viewer made again asks its provider off the main thread first.
+     */
     private fun ActivityController<ViewerActivity>.pageName(): String {
         val web = webView() ?: return "a native view"
-        return shadowOf(web).lastLoadedUrl.substringAfter("viewer/").substringBefore('?')
+        val url = shadowOf(web).lastLoadedUrl ?: return "no page yet"
+        return url.substringAfter("viewer/").substringBefore('?')
     }
 
     // ---------------------------------------------------------------

@@ -272,7 +272,9 @@ def test_go_to_page_puts_the_page_at_the_top_and_draws_it_first(page, server, po
     channel.wait_for("page 120 300")
     drawn(page, 120)
     assert top_of(page, 120) == pytest.approx(0, abs=2)
-    assert server.pages_asked()[asked][0] == 120
+    until(lambda: len(server.pages_asked()) >= asked + 2, "page 120 and the one after it asked for")
+    # It asks for two at once, on two connections, and either can reach the server first
+    assert sorted(server.pages_asked()[asked:asked + 2]) == [(120, False), (121, False)]
 
 
 def test_go_to_a_short_page_puts_it_in_the_middle_so_the_readout_names_it(page, server, port):

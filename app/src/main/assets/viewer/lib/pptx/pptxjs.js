@@ -32,6 +32,7 @@
         var rtl_langs_array = ["he-IL", "ar-AE", "ar-SA", "dv-MV", "fa-IR","ur-PK"]
 
         var slideFactor = 96 / 914400;
+        var firstSlideNumber = 1;
         var fontSizeFactor = 4 / 3.2;
         ////////////////////// 
         var slideWidth = 0;
@@ -476,6 +477,9 @@
             var rtenObj = {};
             var content = readXmlFile(zip, "ppt/presentation.xml");
             var sldSzAttrs = content["p:presentation"]["p:sldSz"]["attrs"];
+            // Gander: the number the deck starts from, for vwSlideNumber
+            var firstNumber = parseInt(getTextByPathList(content, ["p:presentation", "attrs", "firstSlideNum"]));
+            firstSlideNumber = isNaN(firstNumber) ? 1 : firstNumber;
             var sldSzWidth = parseInt(sldSzAttrs["cx"]);
             var sldSzHeight = parseInt(sldSzAttrs["cy"]);
             var sldSzType = sldSzAttrs["type"];
@@ -716,7 +720,8 @@
                 "themeResObj": themeResObj,
                 "digramFileContent": digramFileContent,
                 "diagramResObj": diagramResObj,
-                "defaultTextStyle": defaultTextStyle
+                "defaultTextStyle": defaultTextStyle,
+                "vwSlideNumber": String(firstSlideNumber + index)
             };
             var bgResult = "";
             if (processFullTheme === true) {
@@ -1041,7 +1046,12 @@
             var isUserDrawnBg;
             if (source == "slideLayoutBg" || source == "slideMasterBg") {
                 var userDrawn = getTextByPathList(node, ["p:nvSpPr", "p:nvPr", "attrs", "userDrawn"]);
-                if (userDrawn == "1") {
+                // Gander: a layout's or master's own text is drawn whether or not it is marked
+                // userDrawn, a mark other programs leave out, unless the slide hides its design's shapes.
+                // A placeholder's is a prompt, and stays as upstream has it.
+                var ownText = getTextByPathList(node, ["p:nvSpPr", "p:nvPr", "p:ph"]) === undefined
+                    && !/^(0|false)$/.test(getTextByPathList(warpObj["slideContent"], ["p:sld", "attrs", "showMasterSp"]));
+                if (userDrawn == "1" || ownText) {
                     isUserDrawnBg = true;
                 } else {
                     isUserDrawnBg = false;
@@ -2141,8 +2151,10 @@
                                 }
                             }
                         }
-                        var d_val = "M0," + h + " L" + w + "," + h + " L" + w + "," + (h / 2) * sAdj2_val +
-                            " L" + (w / 2 + (w / 2) * (1 - sAdj2_val)) + ",0 L" + (w / 2) * sAdj1_val + ",0 Q0,0 0," + (h / 2) * sAdj1_val + " z";
+                        // Gander: corners as in shapeSnipRoundRect
+                        var rnd = Math.min(w, h) / 2 * Math.min(sAdj1_val, 1), snp = Math.min(w, h) / 2 * Math.min(sAdj2_val, 1);
+                        var d_val = "M0," + h + " L" + w + "," + h + " L" + w + "," + snp + " L" + (w - snp) + ",0 L" + rnd +
+                            ",0 A" + rnd + "," + rnd + " 0 0 0 0," + rnd + " z";
 
                         result += "<path   d='" + d_val + "'  fill='" + (!imgFillFlg ? (grndFillFlg ? "url(#linGrd_" + shpId + ")" : fillColor) : "url(#imgPtrn_" + shpId + ")") +
                             "' stroke='" + border.color + "' stroke-width='" + border.width + "' stroke-dasharray='" + border.strokeDasharray + "' />";
@@ -8478,17 +8490,22 @@
                 adjC = adj1;
                 adjD = adj2;
             }
+            // Gander: a corner is a share of the shape's shorter side, the same across as down, where
+            // upstream took a share of each side and stretched the corners of a wide or tall shape.
+            var side = Math.min(w, h) / 2;
+            var a = side * Math.min(adjA, 1), b = side * Math.min(adjB, 1);
+            var c = side * Math.min(adjC, 1), e = side * Math.min(adjD, 1);
+            var arc = function (r, x, y) {
+                return " A" + r + "," + r + " 0 0 1 " + x + "," + y;
+            };
             //d is a string that describes the path of the slice.
             var d;
             if (shapeType == "round") {
-                d = "M0" + "," + (h / 2 + (1 - adjB) * (h / 2)) + " Q" + 0 + "," + h + " " + adjB * (w / 2) + "," + h + " L" + (w / 2 + (1 - adjC) * (w / 2)) + "," + h +
-                    " Q" + w + "," + h + " " + w + "," + (h / 2 + (h / 2) * (1 - adjC)) + "L" + w + "," + (h / 2) * adjD +
-                    " Q" + w + "," + 0 + " " + (w / 2 + (w / 2) * (1 - adjD)) + ",0 L" + (w / 2) * adjA + ",0" +
-                    " Q" + 0 + "," + 0 + " 0," + (h / 2) * (adjA) + " z";
+                d = "M0," + a + arc(a, a, 0) + " L" + (w - e) + ",0" + arc(e, w, e) +
+                    " L" + w + "," + (h - c) + arc(c, w - c, h) + " L" + b + "," + h + arc(b, 0, h - b) + " z";
             } else if (shapeType == "snip") {
-                d = "M0" + "," + adjA * (h / 2) + " L0" + "," + (h / 2 + (h / 2) * (1 - adjB)) + "L" + adjB * (w / 2) + "," + h +
-                    " L" + (w / 2 + (w / 2) * (1 - adjC)) + "," + h + "L" + w + "," + (h / 2 + (h / 2) * (1 - adjC)) +
-                    " L" + w + "," + adjD * (h / 2) + "L" + (w / 2 + (w / 2) * (1 - adjD)) + ",0 L" + ((w / 2) * adjA) + ",0 z";
+                d = "M0," + a + " L" + a + ",0 L" + (w - e) + ",0 L" + w + "," + e +
+                    " L" + w + "," + (h - c) + " L" + (w - c) + "," + h + " L" + b + "," + h + " L0," + (h - b) + " z";
             }
             return d;
         }
@@ -9529,6 +9546,12 @@
             } else {
 
                 is_first_br = true;
+            }
+            // Gander: a slide number is the slide's place in the deck, as PowerPoint draws it. The text
+            // saved with the field is what it was when last drawn, wrong once slides are moved.
+            if (getTextByPathList(node, ["attrs", "type"]) == "slidenum"
+                || (typeof text !== 'string' && getTextByPathList(node, ["a:fld", "attrs", "type"]) == "slidenum")) {
+                text = warpObj["vwSlideNumber"];
             }
             if (typeof text !== 'string') {
                 text = getTextByPathList(node, ["a:fld", "a:t"]);

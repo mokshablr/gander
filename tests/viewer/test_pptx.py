@@ -349,6 +349,100 @@ def test_a_slide_number_is_drawn_among_the_words_around_it(viewer, page):
     assert paragraphs == [["Page 1 of 2", "1 is this slide"], ["Page 2 of 2", "2 is this slide"]]
 
 
+def numbered_lines(page):
+    wait_for_deck(page, 2)
+    return page.evaluate(
+        """() => [...document.querySelectorAll('#result .slide')].map((slide) =>
+             slide.querySelector('div[_name="Numbered"] .slide-prgrph').textContent.replace(/\\u00a0/g, ' '))"""
+    )
+
+
+@pytest.mark.parametrize("change, lines", [
+    pytest.param(slides_listed("rId8", "rId7"), ["Page 1 of 2", "Page 2 of 2"], id="moved"),
+    pytest.param(lambda xml: xml.replace("<p:presentation ", '<p:presentation firstSlideNum="0" '),
+                 ["Page 0 of 2", "Page 1 of 2"], id="counted from 0"),
+])
+def test_a_slide_number_is_the_slides_place_in_the_deck(viewer, page, made, fixture_path, change, lines):
+    """PPTXjs drew the number saved with the field, which is an old one once a slide has been moved."""
+    viewer("pptx.html", made("numbers.pptx", rewritten(fixture_path("slide-numbers.pptx"), {PRESENTATION: change})))
+    assert numbered_lines(page) == lines
+
+
+def test_a_number_alone_in_its_paragraph_is_the_slides_place_too(viewer, page, made, fixture_path):
+    alone = {f"ppt/slides/slide{n}.xml": lambda xml: re.sub(r"<a:r>.*?</a:r>", "", xml) for n in (1, 2)}
+    deck = rewritten(fixture_path("slide-numbers.pptx"), {PRESENTATION: slides_listed("rId8", "rId7"), **alone})
+    viewer("pptx.html", made("alone.pptx", deck))
+    assert numbered_lines(page) == ["1", "2"]
+
+
+# ---------------------------------------------------------------------------
+# Corners and a design's own text: see the fourteenth and fifteenth changes in docs/VENDORED.md
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("shape, guides, reach, meets", [
+    # Where the outline leaves the top edge and the left, and how far down the diagonal from
+    # the corner it passes, all in shares of the shorter side
+    pytest.param("roundRect", {"adj": 25000}, 0.25, 0.25 * (1 - 0.5 ** 0.5), id="round"),
+    pytest.param("roundRect", {"adj": 50000}, 0.5, 0.5 * (1 - 0.5 ** 0.5), id="round ended"),
+    pytest.param("snip2SameRect", {"adj1": 25000, "adj2": 0}, 0.25, 0.125, id="snipped"),
+    pytest.param("snipRoundRect", {"adj1": 25000, "adj2": 0}, 0.25, 0.25 * (1 - 0.5 ** 0.5), id="one of each"),
+])
+def test_a_wide_shapes_corners_are_as_long_across_as_down(viewer, page, made, fixture_path, shape, guides, reach, meets):
+    """PPTXjs took a corner's share of each side by itself, so a wide shape's corners were stretched along it."""
+    values = "".join(f'<a:gd name="{name}" fmla="val {value}"/>' for name, value in guides.items())
+    drawn = f'<a:prstGeom prst="{shape}"><a:avLst>{values}</a:avLst></a:prstGeom><a:solidFill><a:srgbClr val="336699"/></a:solidFill>'
+    deck = rewritten(fixture_path("slide-numbers.pptx"), {"ppt/slides/slide1.xml": lambda xml: re.sub(
+        r'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/>', drawn, xml)})
+    viewer("pptx.html", made("corners.pptx", deck))
+    wait_for_deck(page, 2)
+    inside = page.evaluate(
+        """([reach, meets]) => {
+             const path = document.querySelector('#result .slide svg path');
+             const box = path.getBBox(), side = Math.min(box.width, box.height);
+             const at = (x, y) => path.isPointInFill(new DOMPoint(box.x + x * side, box.y + y * side));
+             return { wide: box.width / box.height,
+                      top: [at(reach - 0.03, 0.0005), at(reach + 0.03, 0.0005)],
+                      left: [at(0.0005, reach - 0.03), at(0.0005, reach + 0.03)],
+                      diagonal: [at(meets - 0.01, meets - 0.01), at(meets + 0.01, meets + 0.01)] };
+           }""", [reach, meets])
+    assert inside.pop("wide") > 3
+    if reach == 0.5:
+        inside["left"][1] = True  # nothing is left of a round end's side past its middle
+    assert inside == {"top": [False, True], "left": [False, True], "diagonal": [False, True]}
+
+
+def words_behind(nv_pr):
+    """A shape saying "From the design" with this p:nvPr, put last in a layout or master"""
+    shape = (
+        f'<p:sp><p:nvSpPr><p:cNvPr id="90" name="Design"/><p:cNvSpPr/>{nv_pr}</p:nvSpPr><p:spPr><a:xfrm>'
+        '<a:off x="914400" y="5486400"/><a:ext cx="5486400" cy="457200"/></a:xfrm>'
+        '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/>'
+        '<a:p><a:r><a:rPr lang="en-US" sz="1000"/><a:t>From the design</a:t></a:r></a:p></p:txBody></p:sp>'
+    )
+    return lambda xml: xml.replace("</p:spTree>", shape + "</p:spTree>")
+
+
+LAYOUT, MASTER = "ppt/slideLayouts/slideLayout7.xml", "ppt/slideMasters/slideMaster1.xml"
+
+
+@pytest.mark.parametrize("part, nv_pr, slide, drawn", [
+    pytest.param(LAYOUT, "<p:nvPr/>", None, [True, True], id="layout"),
+    pytest.param(MASTER, "<p:nvPr/>", None, [True, True], id="master"),
+    pytest.param(LAYOUT, '<p:nvPr><p:ph type="body" idx="40"/></p:nvPr>', None, [False, False], id="a prompt"),
+    pytest.param(LAYOUT, "<p:nvPr/>", lambda xml: xml.replace("<p:sld ", '<p:sld showMasterSp="0" '),
+                 [False, True], id="hidden by the first slide"),
+])
+def test_a_designs_own_text_is_drawn_behind_its_slides(viewer, page, made, fixture_path, part, nv_pr, slide, drawn):
+    """PPTXjs drew it only where it was marked userDrawn, so a footer typed into a layout was missing."""
+    changes = {part: words_behind(nv_pr)}
+    if slide:
+        changes["ppt/slides/slide1.xml"] = slide
+    viewer("pptx.html", made("design.pptx", rewritten(fixture_path("slide-numbers.pptx"), changes)))
+    wait_for_deck(page, 2)
+    said = page.evaluate("() => [...document.querySelectorAll('#result .slide')].map((s) => s.textContent)")
+    assert ["From the design" in s.replace("\u00a0", " ") for s in said] == drawn
+
+
 # ---------------------------------------------------------------------------
 # No wrap: see linesLeftWhole in pptx.js
 # ---------------------------------------------------------------------------

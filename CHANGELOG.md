@@ -4,6 +4,12 @@
 
 - Slides come in the order the presentation gives them. A deck whose slides had been moved could
   show them in their old order.
+- A slide's number is its place in the presentation. It was the number saved in the file, so a slide
+  that had been moved could show its old one.
+- Rounded and snipped corners on a slide's wide or tall shapes keep their shape, where they were
+  stretched along it.
+- Text typed into a slide's layout or master, such as a footer, is drawn. It was left out unless
+  PowerPoint had marked it.
 - A slide's combo chart, columns with a line or an area, draws them all. Only the last was drawn,
   so the columns were left out. A line on an axis of its own gets that axis on the other side, a
   line runs on across an #N/A and leaves a gap at a blank cell as PowerPoint draws it, and a tap

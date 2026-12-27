@@ -1,8 +1,16 @@
 diff --git a/app/src/main/assets/viewer/lib/pptx/pptxjs.js b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-index e17e480..fead244 100644
+index e17e480..6986edd 100644
 --- a/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 +++ b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-@@ -358,10 +358,8 @@
+@@ -32,6 +32,7 @@
+         var rtl_langs_array = ["he-IL", "ar-AE", "ar-SA", "dv-MV", "fa-IR","ur-PK"]
+ 
+         var slideFactor = 96 / 914400;
++        var firstSlideNumber = 1;
+         var fontSizeFactor = 4 / 3.2;
+         ////////////////////// 
+         var slideWidth = 0;
+@@ -358,10 +359,8 @@
                      var slide_ext = filename_no_path_no_ext_ary.pop();
                      filename_no_path_no_ext = filename_no_path_no_ext_ary.join(".");
                  }
@@ -15,7 +23,7 @@ index e17e480..fead244 100644
                  var slideHtml = processSingleSlide(zip, filename, i, slideSize);
                  post_ary.push({
                      "type": "slide",
-@@ -431,11 +429,42 @@
+@@ -431,11 +430,42 @@
                  }
              }
              return {
@@ -59,7 +67,27 @@ index e17e480..fead244 100644
          function getSlideSizeAndSetDefaultTextStyle(zip) {
              //get app version
              var app = readXmlFile(zip, "docProps/app.xml");
-@@ -781,6 +810,11 @@
+@@ -447,6 +477,9 @@
+             var rtenObj = {};
+             var content = readXmlFile(zip, "ppt/presentation.xml");
+             var sldSzAttrs = content["p:presentation"]["p:sldSz"]["attrs"];
++            // Gander: the number the deck starts from, for vwSlideNumber
++            var firstNumber = parseInt(getTextByPathList(content, ["p:presentation", "attrs", "firstSlideNum"]));
++            firstSlideNumber = isNaN(firstNumber) ? 1 : firstNumber;
+             var sldSzWidth = parseInt(sldSzAttrs["cx"]);
+             var sldSzHeight = parseInt(sldSzAttrs["cy"]);
+             var sldSzType = sldSzAttrs["type"];
+@@ -687,7 +720,8 @@
+                 "themeResObj": themeResObj,
+                 "digramFileContent": digramFileContent,
+                 "diagramResObj": diagramResObj,
+-                "defaultTextStyle": defaultTextStyle
++                "defaultTextStyle": defaultTextStyle,
++                "vwSlideNumber": String(firstSlideNumber + index)
+             };
+             var bgResult = "";
+             if (processFullTheme === true) {
+@@ -781,6 +815,11 @@
          function processNodesInSlide(nodeKey, nodeValue, nodes, warpObj, source, sType) {
              var result = "";
  
@@ -71,7 +99,7 @@ index e17e480..fead244 100644
              switch (nodeKey) {
                  case "p:sp":    // Shape, Text
                      result = processSpNode(nodeValue, nodes, warpObj, source, sType);
-@@ -805,12 +839,45 @@
+@@ -805,12 +844,45 @@
                  default:
                      //console.log("nodeKey: ", nodeKey)
              }
@@ -117,7 +145,7 @@ index e17e480..fead244 100644
              //console.log("processGroupSpNode: node: ", node)
              var xfrmNode = getTextByPathList(node, ["p:grpSpPr", "a:xfrm"]);
              if (xfrmNode !== undefined) {
-@@ -870,7 +937,8 @@
+@@ -870,7 +942,8 @@
              }
              var order = node["attrs"]["order"];
  
@@ -127,7 +155,7 @@ index e17e480..fead244 100644
  
              // Procsee all child nodes
              for (var nodeKey in node) {
-@@ -888,6 +956,69 @@
+@@ -888,6 +961,69 @@
              return result;
          }
  
@@ -197,7 +225,64 @@ index e17e480..fead244 100644
          function processSpNode(node, pNode, warpObj, source, sType) {
  
              /*
-@@ -8481,13 +8612,20 @@
+@@ -910,7 +1046,12 @@
+             var isUserDrawnBg;
+             if (source == "slideLayoutBg" || source == "slideMasterBg") {
+                 var userDrawn = getTextByPathList(node, ["p:nvSpPr", "p:nvPr", "attrs", "userDrawn"]);
+-                if (userDrawn == "1") {
++                // Gander: a layout's or master's own text is drawn whether or not it is marked
++                // userDrawn, a mark other programs leave out, unless the slide hides its design's shapes.
++                // A placeholder's is a prompt, and stays as upstream has it.
++                var ownText = getTextByPathList(node, ["p:nvSpPr", "p:nvPr", "p:ph"]) === undefined
++                    && !/^(0|false)$/.test(getTextByPathList(warpObj["slideContent"], ["p:sld", "attrs", "showMasterSp"]));
++                if (userDrawn == "1" || ownText) {
+                     isUserDrawnBg = true;
+                 } else {
+                     isUserDrawnBg = false;
+@@ -2010,8 +2151,10 @@
+                                 }
+                             }
+                         }
+-                        var d_val = "M0," + h + " L" + w + "," + h + " L" + w + "," + (h / 2) * sAdj2_val +
+-                            " L" + (w / 2 + (w / 2) * (1 - sAdj2_val)) + ",0 L" + (w / 2) * sAdj1_val + ",0 Q0,0 0," + (h / 2) * sAdj1_val + " z";
++                        // Gander: corners as in shapeSnipRoundRect
++                        var rnd = Math.min(w, h) / 2 * Math.min(sAdj1_val, 1), snp = Math.min(w, h) / 2 * Math.min(sAdj2_val, 1);
++                        var d_val = "M0," + h + " L" + w + "," + h + " L" + w + "," + snp + " L" + (w - snp) + ",0 L" + rnd +
++                            ",0 A" + rnd + "," + rnd + " 0 0 0 0," + rnd + " z";
+ 
+                         result += "<path   d='" + d_val + "'  fill='" + (!imgFillFlg ? (grndFillFlg ? "url(#linGrd_" + shpId + ")" : fillColor) : "url(#imgPtrn_" + shpId + ")") +
+                             "' stroke='" + border.color + "' stroke-width='" + border.width + "' stroke-dasharray='" + border.strokeDasharray + "' />";
+@@ -8347,17 +8490,22 @@
+                 adjC = adj1;
+                 adjD = adj2;
+             }
++            // Gander: a corner is a share of the shape's shorter side, the same across as down, where
++            // upstream took a share of each side and stretched the corners of a wide or tall shape.
++            var side = Math.min(w, h) / 2;
++            var a = side * Math.min(adjA, 1), b = side * Math.min(adjB, 1);
++            var c = side * Math.min(adjC, 1), e = side * Math.min(adjD, 1);
++            var arc = function (r, x, y) {
++                return " A" + r + "," + r + " 0 0 1 " + x + "," + y;
++            };
+             //d is a string that describes the path of the slice.
+             var d;
+             if (shapeType == "round") {
+-                d = "M0" + "," + (h / 2 + (1 - adjB) * (h / 2)) + " Q" + 0 + "," + h + " " + adjB * (w / 2) + "," + h + " L" + (w / 2 + (1 - adjC) * (w / 2)) + "," + h +
+-                    " Q" + w + "," + h + " " + w + "," + (h / 2 + (h / 2) * (1 - adjC)) + "L" + w + "," + (h / 2) * adjD +
+-                    " Q" + w + "," + 0 + " " + (w / 2 + (w / 2) * (1 - adjD)) + ",0 L" + (w / 2) * adjA + ",0" +
+-                    " Q" + 0 + "," + 0 + " 0," + (h / 2) * (adjA) + " z";
++                d = "M0," + a + arc(a, a, 0) + " L" + (w - e) + ",0" + arc(e, w, e) +
++                    " L" + w + "," + (h - c) + arc(c, w - c, h) + " L" + b + "," + h + arc(b, 0, h - b) + " z";
+             } else if (shapeType == "snip") {
+-                d = "M0" + "," + adjA * (h / 2) + " L0" + "," + (h / 2 + (h / 2) * (1 - adjB)) + "L" + adjB * (w / 2) + "," + h +
+-                    " L" + (w / 2 + (w / 2) * (1 - adjC)) + "," + h + "L" + w + "," + (h / 2 + (h / 2) * (1 - adjC)) +
+-                    " L" + w + "," + adjD * (h / 2) + "L" + (w / 2 + (w / 2) * (1 - adjD)) + ",0 L" + ((w / 2) * adjA) + ",0 z";
++                d = "M0," + a + " L" + a + ",0 L" + (w - e) + ",0 L" + w + "," + e +
++                    " L" + w + "," + (h - c) + " L" + (w - c) + "," + h + " L" + b + "," + h + " L0," + (h - b) + " z";
+             }
+             return d;
+         }
+@@ -8481,13 +8629,20 @@
              //console.log(node)
              //////////////////////////////////////////////////////////////////////////
              mimeType = getMimeType(imgFileExt);
@@ -220,7 +305,7 @@ index e17e480..fead244 100644
              } else if ((vdoNode !== undefined || audioNode !== undefined) && mediaProcess && mediaSupportFlag) {
                  if (vdoNode !== undefined && !isVdeoLink) {
                      rtrnData += "<video  src='" + vdoBlob + "' controls style='width: 100%; height: 100%'>Your browser does not support the video tag.</video>";
-@@ -8511,6 +8649,50 @@
+@@ -8511,6 +8666,50 @@
              return rtrnData;
          }
  
@@ -271,7 +356,7 @@ index e17e480..fead244 100644
          function processGraphicFrameNode(node, warpObj, source, sType) {
  
              var result = "";
-@@ -8534,7 +8716,12 @@
+@@ -8534,7 +8733,12 @@
                          oleObjNode = getTextByPathList(node, ["a:graphic", "a:graphicData", "p:oleObj"]);
                      }
                      //console.log("node:", node, "oleObjNode:", oleObjNode)
@@ -285,7 +370,7 @@ index e17e480..fead244 100644
                          result = processGroupSpNode(oleObjNode, warpObj, source);
                      }
                      break;
-@@ -8544,6 +8731,45 @@
+@@ -8544,6 +8748,45 @@
              return result;
          }
  
@@ -331,7 +416,7 @@ index e17e480..fead244 100644
          function processSpPrNode(node, warpObj) {
  
              /*
-@@ -8597,6 +8823,10 @@
+@@ -8597,6 +8840,10 @@
                  if (rNode !== undefined && fldNode !== undefined) {
                      fldNode = (fldNode.constructor === Array) ? fldNode : [fldNode];
                      rNode = rNode.concat(fldNode)
@@ -342,7 +427,20 @@ index e17e480..fead244 100644
                  }
                  if (rNode !== undefined && brNode !== undefined) {
                      is_first_br = true;
-@@ -10239,9 +10469,12 @@
+@@ -9300,6 +9547,12 @@
+ 
+                 is_first_br = true;
+             }
++            // Gander: a slide number is the slide's place in the deck, as PowerPoint draws it. The text
++            // saved with the field is what it was when last drawn, wrong once slides are moved.
++            if (getTextByPathList(node, ["attrs", "type"]) == "slidenum"
++                || (typeof text !== 'string' && getTextByPathList(node, ["a:fld", "attrs", "type"]) == "slidenum")) {
++                text = warpObj["vwSlideNumber"];
++            }
+             if (typeof text !== 'string') {
+                 text = getTextByPathList(node, ["a:fld", "a:t"]);
+                 if (typeof text !== 'string') {
+@@ -10239,9 +10492,12 @@
              var plotArea = getTextByPathList(content, ["c:chartSpace", "c:chart", "c:plotArea"]);
  
              var chartData = null;
@@ -355,7 +453,7 @@ index e17e480..fead244 100644
                          chartData = {
                              "type": "createChart",
                              "data": {
-@@ -10251,15 +10484,27 @@
+@@ -10251,15 +10507,27 @@
                              }
                          };
                          break;
@@ -384,7 +482,7 @@ index e17e480..fead244 100644
                          break;
                      case "c:pieChart":
                          chartData = {
-@@ -10267,7 +10512,8 @@
+@@ -10267,7 +10535,8 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pieChart",
@@ -394,7 +492,7 @@ index e17e480..fead244 100644
                              }
                          };
                          break;
-@@ -10277,11 +10523,26 @@
+@@ -10277,11 +10546,26 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pie3DChart",
@@ -422,7 +520,7 @@ index e17e480..fead244 100644
                          chartData = {
                              "type": "createChart",
                              "data": {
-@@ -10309,6 +10570,57 @@
+@@ -10309,6 +10593,57 @@
                  }
              }
  
@@ -480,7 +578,7 @@ index e17e480..fead244 100644
              if (chartData !== null) {
                  MsgQueue.push(chartData);
              }
-@@ -10317,6 +10629,281 @@
+@@ -10317,6 +10652,281 @@
              return result;
          }
  
@@ -762,7 +860,7 @@ index e17e480..fead244 100644
          function genDiagram(node, warpObj, source, sType) {
              //console.log(warpObj)
              //readXmlFile(zip, sldFileName)
-@@ -10896,7 +11483,9 @@
+@@ -10896,7 +11506,9 @@
                  typeface = getTextByPathList(fontSchemeNode, [fontGrup, "a:latin", "attrs", "typeface"]);
              }
  
@@ -773,7 +871,7 @@ index e17e480..fead244 100644
          }
  
          function getFontColorPr(node, pNode, lstStyle, pFontStyle, lvl, idx, type, warpObj) {
-@@ -13189,6 +13778,12 @@
+@@ -13189,6 +13801,12 @@
              return color;
          }
  
@@ -786,7 +884,7 @@ index e17e480..fead244 100644
          function extractChartData(serNode) {
  
              var dataMat = new Array();
-@@ -13213,18 +13808,18 @@
+@@ -13213,18 +13831,18 @@
              } else {
                  eachElement(serNode, function (innerNode, index) {
                      var dataRow = new Array();
@@ -808,7 +906,7 @@ index e17e480..fead244 100644
                              return "";
                          });
                      }
-@@ -13748,12 +14343,29 @@
+@@ -13748,12 +14366,29 @@
  
                  ptrn += fillterNode;
              }
@@ -839,7 +937,7 @@ index e17e480..fead244 100644
              }
              ptrn += '</pattern>';
  
-@@ -13782,7 +14394,15 @@
+@@ -13782,7 +14417,15 @@
  
          function processMsgQueue(queue) {
              for (var i = 0; i < queue.length; i++) {
@@ -855,7 +953,7 @@ index e17e480..fead244 100644
              }
          }
  
-@@ -13803,16 +14423,63 @@
+@@ -13803,16 +14446,63 @@
                      chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
                      break;
                  case "barChart":
@@ -921,7 +1019,7 @@ index e17e480..fead244 100644
                      break;
                  case "areaChart":
                      data = chartData;
-@@ -13844,13 +14511,30 @@
+@@ -13844,13 +14534,30 @@
  
              if (chart !== null) {
  
@@ -954,7 +1052,7 @@ index e17e480..fead244 100644
                  isDone = true;
              }
  
-@@ -14019,40 +14703,16 @@
+@@ -14019,40 +14726,16 @@
              }
              return aNum;
          }

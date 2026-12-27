@@ -254,9 +254,9 @@ an older engine's parser never reaches `window.onerror`, where its complaint wou
 error card up over the deck. Below 80 the import fails, and the pictures keep their boxes.
 `test_pptx.py` checks both.
 
-## PPTXjs's twelve changes
+## PPTXjs's fifteen changes
 
-`pptx/pptxjs.js` is upstream's 1.21.1 with twelve changes, all in `scripts/pptxjs.patch`, which
+`pptx/pptxjs.js` is upstream's 1.21.1 with fifteen changes, all in `scripts/pptxjs.patch`, which
 `fetch-viewer-libs.sh` applies after each fetch, stopping if upstream's file has moved under
 it. Everything else is still put right from outside, in `pptx.js`, as the package opens.
 
@@ -389,6 +389,23 @@ from the deck's own list, `p:sldIdLst` in `ppt/presentation.xml`, by way of its 
 A slide the list leaves out is not drawn. Where there is no list, or it names a slide that
 cannot be found, every slide is drawn in upstream's order. `test_pptx.py` checks
 `deck.pptx` with its list changed.
+
+The thirteenth, marked `Gander:`, is in `genSpanElement`. Upstream drew a slide number as the text
+saved with its field, which is an old number once slides are moved: in one deck slide 9 said 19.
+It is now the slide's place in the deck, counted from `firstSlideNum` in `ppt/presentation.xml`,
+as PowerPoint draws it. `test_pptx.py` checks `slide-numbers.pptx` with its slides moved.
+
+The fourteenth, marked `Gander:`, is in `shapeSnipRoundRect`, and in `genShape` for
+`snipRoundRect`. A round or snipped corner is a share of the shape's shorter side, the same across
+as down, where upstream took a share of the width and of the height, so a wide bar's corners were
+stretched along it. Round corners are arcs, where upstream drew a flatter curve. `test_pptx.py`
+checks where the outline of a wide shape leaves its edges.
+
+The fifteenth, marked `Gander:`, is in `processSpNode`. Upstream drew the text of a layout's or
+master's own shape only if the shape was marked `userDrawn`, which some programs leave out, so
+a footer typed into a layout was missing. Any such text is now drawn, unless it is a
+placeholder's prompt or the slide hides its design's shapes with `showMasterSp`. Upstream still
+draws those shapes themselves on such a slide. `test_pptx.py` checks both.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's

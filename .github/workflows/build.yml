@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
 
-# Reading the repo is all either job does, so a compromised step can't write to it
+# Reading the repo is all any job does, so a compromised step can't write to it
 permissions:
   contents: read
 
@@ -18,9 +18,15 @@ concurrency:
 jobs:
   # The viewer pages are half the hand-written code and none of it is Kotlin,
   # so they are tested in a real browser rather than on a device. Runs beside
-  # the Android job, not after it: neither needs the other's output.
+  # the Android jobs, not after them: neither needs the other's output. A page
+  # load a test is about 16 minutes one after another, so six machines share them.
   viewer:
     runs-on: ubuntu-latest
+    strategy:
+      # A failure in one share says nothing about the others
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     # The image scripts/test-viewer-visual.sh uses, so the reference screenshots
     # are compared under the Chromium and the fonts they were made with rather
     # than whatever the runner image carries this month. The browser is in it.
@@ -37,14 +43,14 @@ jobs:
       # rasterises differently on macOS, so this is the one place they mean
       # anything. See tests/viewer/goldens/README.md.
       - name: Viewer tests
-        run: pytest tests/viewer -q
+        run: pytest tests/viewer -q --shard ${{ matrix.shard }}/6
 
       # The rendered page beside the golden it failed against, and the
       # difference between them. Nothing to look at unless something broke.
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: gander-viewer-screenshots
+          name: gander-viewer-screenshots-${{ matrix.shard }}
           path: tests/viewer/goldens/*.png
           retention-days: 7
 
@@ -69,8 +75,14 @@ jobs:
         with:
           cache-provider: basic
 
-      # Ahead of the builds: a compile error or a broken assertion should be
-      # reported as such, not as a failure somewhere inside assembleRelease.
+      # Robolectric fetches its Android jars from Maven as the tests run, outside the cache
+      # above, and a refused download fails every test of a class.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
+
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
 
@@ -82,6 +94,35 @@ jobs:
       # in the report without blocking anything, and a new one fails the build.
       - name: Lint
         run: ./gradlew lintDebug
+
+      # Only on failure, and only the reports: the HTML test report says which
+      # assertion went and with what, which a log tail does not.
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gander-reports
+          path: app/build/reports/
+          retention-days: 7
+
+  # Beside the tests rather than after them, since R8 alone takes over a minute
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: gradle/actions/wrapper-validation@v6
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Read only, since the jobs share one cache entry and the first to finish writes it:
+      # written here, it would lack what the tests and lint need.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: true
 
       - name: Build debug APK
         run: ./gradlew assembleDebug
@@ -102,12 +143,3 @@ jobs:
         with:
           name: gander-debug-apk
           path: app/build/outputs/apk/debug/*.apk
-
-      # Only on failure, and only the reports: the HTML test report says which
-      # assertion went and with what, which a log tail does not.
-      - if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: gander-reports
-          path: app/build/reports/
-          retention-days: 7

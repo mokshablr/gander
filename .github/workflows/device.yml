@@ -42,11 +42,19 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # The MIT-licensed cache. Version 6's default is a closed-source Gradle component under
-      # Gradle's Terms of Use.
+      # A cache of these two jobs' own. The one build.yml's jobs share lacks what running tests
+      # on a device takes, so it was downloaded every night, and Maven refused it on two.
       - uses: gradle/actions/setup-gradle@v6
         with:
-          cache-provider: basic
+          cache-disabled: true
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-device-${{ hashFiles('**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-device-
 
       # Cold-booting an AVD is most of the runtime, and it is the same AVD
       # every night.
@@ -130,7 +138,15 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
         with:
-          cache-provider: basic
+          cache-disabled: true
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-device-${{ hashFiles('**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-device-
 
       - name: Simple view tests
         uses: reactivecircus/android-emulator-runner@v2

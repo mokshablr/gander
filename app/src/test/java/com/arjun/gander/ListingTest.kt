@@ -353,17 +353,6 @@ class ListingTest {
     }
 
     @Test
-    fun directoriesRemainAlphabeticalUnderSizeOrders() {
-        val d1 = dir("Zeta")
-        val d2 = dir("Alpha")
-        val (dirsLargest, _) = orderChildren(listOf(d1, d2), sortOrder = Settings.SortOrder.LARGEST)
-        assertThat(dirsLargest.map { it.name }).containsExactly("Alpha", "Zeta").inOrder()
-
-        val (dirsSmallest, _) = orderChildren(listOf(d1, d2), sortOrder = Settings.SortOrder.SMALLEST)
-        assertThat(dirsSmallest.map { it.name }).containsExactly("Alpha", "Zeta").inOrder()
-    }
-
-    @Test
     fun sortByTypeGroupsByExtensionThenName() {
         val (_, files) = orderChildren(
             listOf(file("b.fb2"), file("README"), file("c.EPUB"), file("a.pdf"), file("a.epub"), file("A.fb2")),

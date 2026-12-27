@@ -264,7 +264,7 @@ def test_a_logo_github_shows_in_one_theme_shows_in_that_theme_only(viewer, page,
     assert page.evaluate("[...document.images].every(i => i.naturalWidth > 0)")
 
 
-def test_a_script_in_the_document_is_removed(viewer, page):
+def test_a_script_and_an_event_handler_in_the_document_are_removed(viewer, page):
     """
     A Markdown file is untrusted input and marked will happily pass raw HTML
     through. DOMPurify is what stands between the two.
@@ -274,14 +274,6 @@ def test_a_script_in_the_document_is_removed(viewer, page):
     page.wait_for_timeout(500)
 
     assert page.query_selector("#content script") is None
-    assert page.evaluate("() => window.__xss") is None
-
-
-def test_an_event_handler_attribute_is_removed(viewer, page):
-    viewer("md.html", "notes.md")
-    wait_for_render(page)
-    page.wait_for_timeout(500)
-
     handlers = page.evaluate(
         "() => [...document.querySelectorAll('#content *')]"
         ".filter(e => e.getAttribute('onerror') || e.getAttribute('onload')).length"

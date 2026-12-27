@@ -372,7 +372,7 @@ def test_a_page_report_still_comes_while_a_search_is_open(viewer, page, port):
 # Go to page
 # ---------------------------------------------------------------------------
 
-def test_going_to_a_page_scrolls_to_it_and_says_so(viewer, page, port):
+def test_going_to_a_page_scrolls_to_it_says_so_and_draws_it(viewer, page, port):
     p = open_and_attach(viewer, page, port, fixture="forty-pages.pdf")
     p.wait_for(r"page 1 40")
     p.clear_inbox()
@@ -380,11 +380,6 @@ def test_going_to_a_page_scrolls_to_it_and_says_so(viewer, page, port):
     p.go_to_page(25)
 
     assert p.wait_for(r"page 25 40")
-
-
-def test_going_to_a_page_draws_it(viewer, page, port):
-    p = open_and_attach(viewer, page, port, fixture="forty-pages.pdf")
-    p.go_to_page(25)
     # The jump arrives over the port, so the band could settle on pages 1 and 2 before it
     wait_for_page(page, 24)
     assert canvas_widths(page)[24] > 300

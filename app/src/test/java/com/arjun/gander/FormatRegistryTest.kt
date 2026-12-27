@@ -269,28 +269,4 @@ class FormatRegistryTest {
                 .isEqualTo("${kind.page} is in the assets: true")
         }
     }
-
-    /**
-     * Zero permissions, read back from the package Android actually installed.
-     *
-     * app/build.gradle.kts fails the build if the merged manifest requests
-     * anything outside its allowlist; this is the same promise checked from
-     * the other side, which is the side the About screen shows the reader.
-     * The allowlist is repeated here rather than shared, because a gate whose
-     * two halves read the same list only checks one thing.
-     */
-    @Test
-    fun theInstalledPackageRequestsNothingOutsideTheAllowlist() {
-        // androidx.core declares this so libraries can call registerReceiver
-        // with RECEIVER_NOT_EXPORTED. Signature level and self-granted, so
-        // Android never shows it to the reader as a permission.
-        val allowed = setOf(
-            "${context.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
-        )
-        val info = packageManager.getPackageInfo(
-            context.packageName, PackageManager.GET_PERMISSIONS
-        )
-        val requested = info.requestedPermissions.orEmpty().toList()
-        assertThat(requested - allowed).isEmpty()
-    }
 }

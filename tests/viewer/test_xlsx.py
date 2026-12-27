@@ -234,10 +234,7 @@ def test_a_large_sheet_draws_its_first_rows_and_leaves_room_for_the_rest(viewer,
     row = page.evaluate("() => document.querySelectorAll('#sheet tr')[1].getBoundingClientRect().height")
     assert page.evaluate("() => document.documentElement.scrollHeight") > row * BIG * 0.9
 
-
-def test_scrolling_to_the_end_draws_the_last_rows_and_not_every_row_between(viewer, page, made):
-    viewer("xlsx.html", big_sheet(made, BIG))
-    wait_for_sheet(page)
+    # And scrolled to its end, it draws the last rows and not every one between
     page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)")
     page.wait_for_function(ROW_DRAWN, arg=BIG, timeout=20000)
     assert page.evaluate("() => document.querySelectorAll('#sheet tr').length") < 3000

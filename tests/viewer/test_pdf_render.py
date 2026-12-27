@@ -68,13 +68,7 @@ def test_the_text_layer_is_sized_and_placed_by_the_stylesheet(viewer, page):
     assert span["fontSize"] != "16px", "font-size fell back to the body default"
     assert span["transform"] not in ("none", ""), "the scale transform was not applied"
     assert span["width"] > 0
-
-
-def test_every_word_lands_inside_the_page_it_belongs_to(viewer, page):
-    viewer("pdf.html", "six-pages.pdf")
-    wait_for_pdf(page)
-    wait_for_text_layer(page)
-    assert _first_span(page)["inside"], "a text run was drawn outside its own page"
+    assert span["inside"], "a text run was drawn outside its own page"
 
 
 def test_an_embedded_face_is_named_ahead_of_the_generic(viewer, page):
@@ -224,7 +218,7 @@ def test_pages_of_different_paper_sizes_render_to_one_width(viewer, page):
 # Ranged loading
 # ---------------------------------------------------------------------------
 
-def test_a_ranged_document_reads_far_less_than_all_of_itself(viewer, page, server, big_pdf):
+def test_a_ranged_document_reads_far_less_than_all_of_itself_and_still_shows_its_text(viewer, page, server, big_pdf):
     """
     The measurement behind the switches: against a 20 MB file the discovery
     request delivered 100% of the bytes without disableStream, and under 5%
@@ -239,11 +233,6 @@ def test_a_ranged_document_reads_far_less_than_all_of_itself(viewer, page, serve
         f"{whole} whole-document reads against {ranged} ranged ones; "
         "disableStream or disableAutoFetch has stopped taking effect"
     )
-
-
-def test_a_ranged_document_still_shows_its_text(viewer, page, big_pdf):
-    viewer("pdf.html", big_pdf, ranged=True)
-    wait_for_pdf(page)
     wait_for_text_layer(page)
     assert "Section 1" in text_layer(page)
 
@@ -428,7 +417,7 @@ def test_the_button_is_a_full_size_target_and_turns_over_at_night(viewer, page):
 # Page virtualisation: the 1.12 memory rework
 # ---------------------------------------------------------------------------
 
-def test_only_a_band_of_pages_is_ever_drawn(viewer, page):
+def test_only_a_band_of_pages_is_drawn_and_scrolling_away_releases_the_rest(viewer, page):
     """
     A 357-page rulebook took the renderer past 900 MB and was killed. Pages are
     drawn near the viewport and released outside a wider band, so the whole
@@ -436,18 +425,7 @@ def test_only_a_band_of_pages_is_ever_drawn(viewer, page):
 
     An undrawn canvas is the HTML default 300x150; a drawn one is the page
     width across. That is how the two are told apart here.
-    """
-    viewer("pdf.html", "forty-pages.pdf")
-    wait_for_pdf(page, pages=40)
-    wait_for_band(page)
 
-    drawn = drawn_count(page)
-    assert drawn >= 1
-    assert drawn < 12, f"{drawn} of 40 pages drawn at once; the band is not holding"
-
-
-def test_scrolling_away_releases_the_pages_left_behind(viewer, page):
-    """
     Released rather than merely undrawn: the canvas backing store is dropped to
     zero and the decoded artwork with it, which is the half of the 1.12 rework
     that actually freed the memory.
@@ -455,6 +433,9 @@ def test_scrolling_away_releases_the_pages_left_behind(viewer, page):
     viewer("pdf.html", "forty-pages.pdf")
     wait_for_pdf(page, pages=40)
     wait_for_band(page)
+    drawn = drawn_count(page)
+    assert drawn >= 1
+    assert drawn < 12, f"{drawn} of 40 pages drawn at once; the band is not holding"
     assert released_count(page) == 0
 
     page.evaluate("() => window.scrollTo(0, document.body.scrollHeight)")

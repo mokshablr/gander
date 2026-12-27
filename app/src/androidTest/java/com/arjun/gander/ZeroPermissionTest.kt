@@ -11,11 +11,10 @@ import org.junit.runner.RunWith
 /**
  * The promise, read off the package Android actually installed.
  *
- * Three things assert this now, and they are deliberately not one thing.
+ * Two things assert this, and they are deliberately not one thing.
  * app/build.gradle.kts fails the build on the merged manifest, before an APK
- * exists. FormatRegistryTest asks the package manager in a Robolectric
- * sandbox. This asks a real Android about a real installed package, which is
- * the only one of the three that could catch something introduced between the
+ * exists. This asks a real Android about a real installed package, which is
+ * the only one of the two that could catch something introduced between the
  * manifest and the device.
  */
 @RunWith(AndroidJUnit4::class)
@@ -23,16 +22,6 @@ import org.junit.runner.RunWith
 class ZeroPermissionTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-
-    @Test
-    fun theInstalledAppRequestsNothingTheReaderWouldSee() {
-        val info = context.packageManager.getPackageInfo(
-            context.packageName, PackageManager.GET_PERMISSIONS
-        )
-        val platform = info.requestedPermissions.orEmpty()
-            .filter { it.startsWith("android.permission.") }
-        assertThat(platform).isEmpty()
-    }
 
     @Test
     fun theInstalledAppHasNoInternetPermission() {

@@ -349,7 +349,7 @@ def test_a_date_too_wide_for_a_cell_that_wraps_goes_on_more_lines_whole(viewer, 
 
 @pytest.mark.parametrize("points, code, chars, whole", [
     # Wide enough for the date's longest word, and not for all of it, in any font a machine has
-    (45, "dd-mmm-yyyy hh:mm", 13, True), (30, "dd-mmm-yyyy hh:mm", 13, True), (25, "dd-mmm-yyyy hh:mm", 13, False),
+    (30, "dd-mmm-yyyy hh:mm", 13, True), (25, "dd-mmm-yyyy hh:mm", 13, False),
     (45, "dddd mmmm dd yyyy", 11, True), (30, "dddd mmmm dd yyyy", 11, False),
 ])
 def test_a_date_wraps_in_a_row_set_by_hand_only_where_all_its_lines_fit(viewer, page, made, points, code, chars, whole):

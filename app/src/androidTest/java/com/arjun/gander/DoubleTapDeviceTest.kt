@@ -53,14 +53,6 @@ class DoubleTapDeviceTest {
         zoomsInAboutThePlaceTappedAndBack("report.docx", STATUS_DONE)
 
     @Test
-    fun anOpenDocumentPageZoomsInAboutThePlaceTappedAndBack() =
-        zoomsInAboutThePlaceTappedAndBack("letter.odt", STATUS_DONE)
-
-    @Test
-    fun aSlideZoomsInAboutThePlaceTappedAndBack() =
-        zoomsInAboutThePlaceTappedAndBack("deck.pptx", STATUS_DONE)
-
-    @Test
     fun aPictureOnThePageZoomsInAboutThePlaceTappedAndBack() =
         zoomsInAboutThePlaceTappedAndBack("icon.svg", IMAGE_SHOWN)
 

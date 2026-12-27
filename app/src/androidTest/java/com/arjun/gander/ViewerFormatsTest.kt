@@ -64,10 +64,6 @@ class ViewerFormatsTest {
         expect("deck.pptx", "#result", "Willowmere")
 
     @Test
-    fun markdownRenders() =
-        expect("notes.md", "#content", "Willowmere site notes")
-
-    @Test
     fun plainTextRenders() =
         expect("plain.txt", "#content", "Plain text")
 
@@ -87,10 +83,11 @@ class ViewerFormatsTest {
      * WebView is where it would actually matter.
      */
     @Test
-    fun markdownIsSanitisedOnTheDevice() {
+    fun markdownRendersAndIsSanitisedOnTheDevice() {
         openFixture("notes.md").use {
             onWebView()
                 .withElement(findElement(Locator.CSS_SELECTOR, "#content"))
+                .check(webMatches(getText(), containsString("Willowmere site notes")))
                 .check(webMatches(getText(), not(containsString("window.__xss"))))
         }
     }

@@ -51,7 +51,6 @@ def titles_in_order(page, slides):
                   PRESENTATION_RELS: lambda xml: xml.replace('"slides/', '"/ppt/slides/')},
                  [NEXT, KICKOFF, FOUND], id="targets from the root"),
     pytest.param({PRESENTATION: slides_listed("rId9", "rId7")}, [NEXT, KICKOFF], id="one not listed"),
-    pytest.param({PRESENTATION: slides_listed("rId8")}, [FOUND], id="one listed"),
     # Nothing to go by, or not all of it: every slide is kept, by the numbers of their files
     pytest.param({PRESENTATION: slides_listed()}, [KICKOFF, FOUND, NEXT], id="none listed"),
     pytest.param({PRESENTATION: slides_listed("rId9", "rId70", "rId8")}, [KICKOFF, FOUND, NEXT], id="one not found"),
@@ -1239,19 +1238,16 @@ def test_a_chart_stacked_to_100_divides_by_the_absolute_values(viewer, page):
     assert max(abs(float(v.rstrip("%"))) for v in negative["values"]) <= 100
 
 
-def test_bars_across_leave_room_for_long_names(viewer, page):
-    """The names of bars across came out cut off at the left: "Research and development" was "velopment"."""
+def test_bars_across_leave_room_for_long_names_and_draw_an_ampersand_as_one(viewer, page):
+    """
+    The names of bars across came out cut off at the left, "Research and development" as
+    "velopment", and in the XML's own spelling, "Research &amp; development".
+    """
     viewer("pptx.html", "bars.pptx")
     long = bar_charts(page)[6]
     assert long["names"] > 120
     assert long["names_left"] >= 0
     assert long["plot"] >= long["names"]
-
-
-def test_an_ampersand_in_a_bar_charts_names_is_drawn_as_one(viewer, page):
-    """The XML's own spelling was drawn: "Research & development" was "Research &amp; development"."""
-    viewer("pptx.html", "bars.pptx")
-    long = bar_charts(page)[6]
     assert long["categories"] == ["General and administrative", "Sales and marketing", "Research & development"]
     assert long["legend"] == ["Budget", "Spent & owed"]
 

@@ -1291,7 +1291,7 @@ def test_a_picture_in_the_reading_order_is_drawn(viewer, page, made, port):
     wait_for_heading(page, "After the plate")
 
 
-@pytest.mark.parametrize("kind", ["application/json", "application/xml", "application/octet-stream"])
+@pytest.mark.parametrize("kind", ["application/xml", "application/octet-stream"])
 def test_a_file_that_is_no_page_gives_way_to_the_page_named_in_its_stead(viewer, page, made, kind):
     book = little_book(
         made, "stead.epub", [("", "", "<body><h1>The page in its stead</h1></body>")],

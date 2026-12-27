@@ -331,6 +331,22 @@ def test_a_number_too_wide_is_never_cut_or_broken_where_it_is_merged_wrapped_or_
     assert cell("A5")["text"] == "1.00"
 
 
+def test_a_date_too_wide_for_a_cell_that_wraps_goes_on_more_lines_whole(viewer, page, made):
+    """A course list from Google Sheets showed its dates as ###, in a column a phone cannot widen"""
+    xfs = ('<xf numFmtId="200"><alignment wrapText="1"/></xf>' '<xf numFmtId="201"><alignment wrapText="1"/></xf>'
+           '<xf numFmtId="200"/>')
+    date = "<v>46405</v>"
+    rows = (f'<row r="1"><c r="A1" s="1">{date}</c><c r="B1"><v>1</v></c></row>'
+            f'<row r="2"><c r="A2" s="2">{date}</c><c r="B2"><v>1</v></c></row>'
+            f'<row r="3"><c r="A3" s="3">{date}</c><c r="B3"><v>1</v></c></row>'
+            f'<row r="4" ht="15" customHeight="1"><c r="A4" s="1">{date}</c><c r="B4"><v>1</v></c></row>')
+    cell = opened(viewer, page, small(made, rows, xfs, [11, 9], ["mmmm d, yyyy", "yyyy-mm-dd-yyyy-mm-dd"]))
+    assert cell("A1")["text"] == "January 18, 2027" and cell("A1")["height"] > 30
+    # One with no space to break at, one not set to wrap, and one in a row that cannot grow
+    for ref in ("A2", "A3", "A4"):
+        assert set(cell(ref)["text"]) == {"#"}, ref
+
+
 def test_a_number_whose_format_breaks_its_line_keeps_the_break_where_its_cell_wraps(viewer, page, made):
     rows = '<row r="1"><c r="A1" s="1"><v>12</v></c><c r="B1"><v>1</v></c></row>'
     xfs = '<xf numFmtId="200"><alignment wrapText="1"/></xf>'

@@ -8,6 +8,9 @@
   so the columns were left out. A line on an axis of its own gets that axis on the other side, a
   line runs on across an #N/A and leaves a gap at a blank cell as PowerPoint draws it, and a tap
   on a point of the line shows its value.
+- A long sheet whose text wraps opens sooner and scrolls with shorter pauses.
+- An `.xls` that is only the cover of a web page saved from Excel, its sheets in a folder left
+  behind, says so. It showed a few cells of code.
 - **Clear all recent files at once**, with the button beside the Recent files heading. It asks
   first and offers Undo, and the files themselves stay where they are.
 - **Password-protected spreadsheets open**: an `.xlsx`, `.xlsm`, `.xlsb` or `.xls` that needs a
@@ -26,8 +29,8 @@
 - Numbers in a sheet that end in a half are rounded as Excel rounds them: 2.675 shown to two places
   is 2.68, where it was 2.67, and -2.5 shown to none is -3.
 - A number too wide for a merged cell, or for one that wraps or fills, shows as ###. It was cut or
-  broken across lines, so 1,234,567.89 could read 1,234. Long text set to fill its cell no longer
-  runs over the next one.
+  broken across lines, so 1,234,567.89 could read 1,234. A date still wraps
+  between its words. Long text set to fill its cell no longer runs over the next one.
 - A CSV opens in the encoding it was saved in, so euro signs, curly quotes and Cyrillic from Windows
   come out right. One with decimal commas is split at its semicolons, and one whose first heading is
   TABLE_NAME no longer opens empty.

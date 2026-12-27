@@ -206,7 +206,7 @@ def test_a_piece_drawn_before_stands_in_as_tall_as_it_was_drawn_when_its_sheet_i
     tab(page, "Frozen tall")
     # The piece that holds row 3000, put on the page as Find puts one and scrolled to, where it is drawn
     # and its rows evened out: off the screen the browser skips it and gives it the size it was given
-    page.evaluate("""() => { for (let k = 0; k < 10 && !document.querySelector('#grid tr[data-r="2999"]'); k++)
+    page.evaluate("""() => { for (let k = 0; k < 100 && !document.querySelector('#grid tr[data-r="2999"]'); k++)
       vwFindParts.show(vwFindParts.shown() + k);
       document.querySelector('#grid tr[data-r="2999"]').scrollIntoView(); }""")
     page.wait_for_timeout(600)

@@ -43,6 +43,19 @@ def test_a_csv_opens_as_a_single_sheet(viewer, page):
     assert "Surveying" in page.text_content("#sheet")
 
 
+def test_a_web_page_excel_keeps_its_sheets_beside_says_so(viewer, page, made):
+    """The script that draws such a page's tabs has a table in it, which was shown as the sheet"""
+    viewer("xlsx.html", made("report.xls", (
+        '<html xmlns:x="urn:schemas-microsoft-com:office:excel">\r\n<head>\r\n'
+        '<meta name="Excel Workbook Frameset">\r\n<script>\r\n'
+        'var s="<table><tr><td>"+\r\n"code</td></tr></table>";\r\n</script></head>\r\n'
+        '<frameset rows="*,39"><frame src="report_files/sheet001.htm"></frameset></html>')))
+    page.wait_for_selector(".vw-error", timeout=15000)
+    said = page.text_content(".vw-error")
+    assert "separate folder" in said and "Error:" not in said
+    assert "code" not in page.text_content("#sheet")
+
+
 def test_a_utf8_csv_with_no_byte_order_mark_reads_as_utf8(viewer, page):
     """Issue #37: handed bytes, SheetJS read this as Latin-1, and Флаг came out as Ð¤Ð»Ð°Ð³."""
     viewer("xlsx.html", "utf8.csv")
@@ -261,7 +274,7 @@ def test_rows_keep_their_spacing_from_one_piece_to_the_next(viewer, page, made):
 def test_a_merged_range_is_kept_whole_where_a_large_sheet_is_cut(viewer, page, made):
     """
     Rows 495 to 505 of the first column are merged, across where a sheet 20 columns wide is cut
-    into pieces, every 250 rows. A piece ending at 499 would leave the merged cell six rows short.
+    into pieces, every 62 rows. A piece ending at 495 would leave the merged cell ten rows short.
     """
     viewer("xlsx.html", "budget.xlsx")
     wait_for_sheet(page)
@@ -289,8 +302,8 @@ def test_a_merged_range_is_kept_whole_where_a_large_sheet_is_cut(viewer, page, m
     }""")
     assert merged == 11
     assert same_table
-    # The piece before it ends where 250 rows would, and the one with the merge runs past 499
-    assert 250 in cut_at and 500 not in cut_at
+    # The one with the merge begins where 62 rows a piece would have it, and runs past 495
+    assert 434 in cut_at and 496 not in cut_at
 
 
 def test_an_engine_too_old_to_search_the_page_itself_gets_every_row_on_it(viewer, page, made):

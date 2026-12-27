@@ -14,6 +14,21 @@ var WORKBOOK_EXT = /^(xls[xmb]?|xltx|ods)$/;
 var MARKUP = /^\s*<(\?xml|!doctype|html|head|meta|body|table)\b/i;
 
 /*
+ * The page Excel writes when it saves a workbook as a web page, whose sheets are in a folder beside
+ * it. SheetJS found a table in the script that draws its tabs, and showed that code as the sheet.
+ */
+var SHEETS_ELSEWHERE = /<meta\s+name=["']?Excel Workbook Frameset\b/i;
+var HEAD_BYTES = 4096;
+
+function refuseSheetsElsewhere(bytes) {
+  if (!SHEETS_ELSEWHERE.test(String.fromCharCode.apply(null, bytes.subarray(0, HEAD_BYTES)))) return;
+  var error = new Error("Excel saved it as a web page, with its sheets in a separate folder, so this file has none of them. " +
+    "Ask for it saved as an Excel workbook (.xlsx).");
+  error.vwPlain = true;
+  throw error;
+}
+
+/*
  * SheetJS reads text as Latin-1 unless it starts with a UTF-8 byte order mark, so a file that is
  * valid UTF-8 goes in decoded (issue #37) and anything else goes in as bytes, but for a CSV: see
  * csvText. dense keeps each row's cells in an array, faster past 10,000 rows; bookFiles keeps the
@@ -22,6 +37,7 @@ var MARKUP = /^\s*<(\?xml|!doctype|html|head|meta|body|table)\b/i;
  * and measures the cells there are. [guessed] is the code page the app took the file for, or null.
  */
 function readWorkbook(bytes, guessed) {
+  refuseSheetsElsewhere(bytes);
   var text = csvText(bytes, guessed);
   if (text !== null) text = withSeparator(text);
   else {
@@ -122,8 +138,10 @@ function separatorOf(text) {
  * 100,000 rows took 17 s to appear. Pieces past the first stand as empty blocks of their height
  * until they come within a screen. A piece grows to hold a merged range begun in it, up to
  * PIECE_ROWS_MERGED rows; a taller one goes on in the next piece, its text in its first part.
+ * At 5,000 cells, a list of wrapped text took up to 300 ms a piece in Chromium slowed six times, and
+ * takes 60 at this.
  */
-var PIECE_CELLS = 5000;
+var PIECE_CELLS = 1250;
 
 /* Rows in a piece, whatever the width of the sheet */
 var PIECE_ROWS_MIN = 20;
@@ -149,9 +167,10 @@ var FROZEN_MOST = 0.5;
 
 /*
  * The empty grid drawn past a sheet's last cell to fill the screen, at most this many rows, and no
- * more cells than a piece: a sheet 16,385 columns wide was given 40 empty rows of them, 688,128 cells.
+ * more cells than SPARE_CELLS: a sheet 16,385 columns wide was given 40 empty rows of them, 688,128 cells.
  */
 var SPARE_ROWS_MOST = 200;
+var SPARE_CELLS = 5000;
 
 /*
  * The most a cell holds and the tallest a row grows, as Excel has them: 32,767 characters, and 409
@@ -475,7 +494,7 @@ Sheet.prototype.lay = function (room) {
   this.height = [];
   this.rows = [];
   var down = 0, r;
-  var spare = Math.min(SPARE_ROWS_MOST, Math.floor(PIECE_CELLS / Math.max(1, this.cols.length)));
+  var spare = Math.min(SPARE_ROWS_MOST, Math.floor(SPARE_CELLS / Math.max(1, this.cols.length)));
   for (r = heldRows.first; r <= lastRow + spare; r++) {
     var row = style.rows[r];
     if (row && row.hidden) continue;
@@ -784,6 +803,10 @@ Sheet.prototype.spill = function (cells, boundary) {
     var wide = measure(text, font);
     var need = wide - room;
     if (need <= 0.5) continue;
+    if (this.dateWraps(d, room, font)) {
+      d.wrap = this.growing = true;
+      continue;
+    }
     if (!d.number && (d.merge || d.align === "fill")) {
       d.clip = true;
       continue;
@@ -834,6 +857,17 @@ Sheet.prototype.spill = function (cells, boundary) {
       d.spill = { left: gotLeft, right: gotRight };
     }
   }
+};
+
+/*
+ * Whether a date too wide for a cell set to wrap goes on more lines, where Excel shows ###, since a
+ * phone cannot widen the column: only between its words, each of which must fit, and only in a row
+ * free to grow, so that none of it is broken or cut off and read as another date.
+ */
+Sheet.prototype.dateWraps = function (d, room, font) {
+  return d.type === "d" && !!d.lookOf.wrap && !d.custom && / /.test(d.text) && d.text.split(" ").every(function (word) {
+    return measure(word, font) <= room;
+  });
 };
 
 /*

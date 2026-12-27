@@ -411,14 +411,20 @@ def test_a_wide_shapes_corners_are_as_long_across_as_down(viewer, page, made, fi
     assert inside == {"top": [False, True], "left": [False, True], "diagonal": [False, True]}
 
 
-def words_behind(nv_pr):
-    """A shape saying "From the design" with this p:nvPr, put last in a layout or master"""
+def words_behind(nv_pr, hidden="", group=None):
+    """
+    A shape saying "From the design" with this p:nvPr, put last in a layout or master, with
+    [hidden] among its attributes, or in a group with [group] among the group's
+    """
     shape = (
-        f'<p:sp><p:nvSpPr><p:cNvPr id="90" name="Design"/><p:cNvSpPr/>{nv_pr}</p:nvSpPr><p:spPr><a:xfrm>'
+        f'<p:sp><p:nvSpPr><p:cNvPr id="90" name="Design"{hidden}/><p:cNvSpPr/>{nv_pr}</p:nvSpPr><p:spPr><a:xfrm>'
         '<a:off x="914400" y="5486400"/><a:ext cx="5486400" cy="457200"/></a:xfrm>'
         '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/>'
         '<a:p><a:r><a:rPr lang="en-US" sz="1000"/><a:t>From the design</a:t></a:r></a:p></p:txBody></p:sp>'
     )
+    if group is not None:
+        shape = (f'<p:grpSp><p:nvGrpSpPr><p:cNvPr id="91" name="Group"{group}/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>'
+                 f'<p:grpSpPr/>{shape}</p:grpSp>')
     return lambda xml: xml.replace("</p:spTree>", shape + "</p:spTree>")
 
 
@@ -441,6 +447,23 @@ def test_a_designs_own_text_is_drawn_behind_its_slides(viewer, page, made, fixtu
     wait_for_deck(page, 2)
     said = page.evaluate("() => [...document.querySelectorAll('#result .slide')].map((s) => s.textContent)")
     assert ["From the design" in s.replace("\u00a0", " ") for s in said] == drawn
+
+
+@pytest.mark.parametrize("part", [LAYOUT, MASTER], ids=["layout", "master"])
+@pytest.mark.parametrize("shape, drawn", [
+    pytest.param({"hidden": ' hidden="1"'}, False, id="hidden"),
+    pytest.param({"hidden": ' hidden="true"'}, False, id="hidden, spelled out"),
+    pytest.param({"hidden": ' hidden="0"'}, True, id="not hidden"),
+    pytest.param({"group": ""}, True, id="in a group"),
+    pytest.param({"group": ' hidden="1"'}, False, id="in a hidden group"),
+])
+def test_a_designs_hidden_text_stays_hidden(viewer, page, made, fixture_path, part, shape, drawn):
+    """Drawing a design's own text drew what its author had hidden in PowerPoint's Selection pane too"""
+    changes = {part: words_behind("<p:nvPr/>", **shape)}
+    viewer("pptx.html", made("hidden.pptx", rewritten(fixture_path("slide-numbers.pptx"), changes)))
+    wait_for_deck(page, 2)
+    said = page.evaluate("() => [...document.querySelectorAll('#result .slide')].map((s) => s.textContent)")
+    assert ["From the design" in s.replace("\u00a0", " ") for s in said] == [drawn, drawn]
 
 
 # ---------------------------------------------------------------------------

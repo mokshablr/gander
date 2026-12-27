@@ -130,10 +130,29 @@ def test_a_csv_with_a_byte_order_mark_is_read_by_it(csv, encoding):
     ("sep=;\r\na,b;c\r\nd,e;f\r\n", ["d,e", "f"]),
     ("sep=^\na,b^c\nd,e^f\n", ["d,e", "f"]),
     ("title\nplain words\nmore\n", ["plain words", ""]),
+    # A comma in every line's name, the heading's included, is on as many lines as the separator
+    ("Nr;Name, Vorname;Ort;PLZ\n1;Smith, John;Paris;75001\n2;Doe, Jane;Rome;10000\n", ["1", "Smith, John"]),
+    ("12;Smith, John;Paris;x\n13;Doe, Jane;Rome;y\n", ["13", "Doe, Jane"]),
+    ("a, b|c|d\ne, f|g|h\n", ["e, f", "g"]),
+    ("Smith, John;Doe, Jane\nRoe, Ann;Poe, Max\n", ["Roe, Ann", "Poe, Max"]),
+    ("Smith, John;10,50\nDoe, Jane;20,75\n", ["Doe, Jane", "20,75"]),
+    ("Jo,red;blue;green\nAl,tan;pink;grey\n", ["Al,tan", "pink"]),
+    # And the other way about: a comma is still the separator where the others are the text's
+    ("Jo, 5, red; blue\nAl, 6, tan; pink\n", ["Al", " 6"]),
+    ("Jo,5,red;blue\nAl,6,tan;pink\n", ["Al", "6"]),
 ])
 def test_a_csv_is_split_at_its_own_separator(csv, text, shown):
     """SheetJS takes the character there is most of, so numbers written 1,5 were split in two"""
     assert csv(text)("A2", "B2") == shown
+
+
+@pytest.mark.parametrize("text, shown", [
+    ("12;Smith, John;Paris;x", ["12", "Smith, John"]),
+    ("Smith, John;Paris", ["Smith, John", "Paris"]),
+    ("a,b;c", ["a", "b;c"]),
+])
+def test_a_csv_of_one_line_is_split_at_its_own_separator(csv, text, shown):
+    assert csv(text)("A1", "B1") == shown
 
 
 @pytest.mark.parametrize("fixture", ["budget.xlsx", "budget.xls", "budget.ods"])

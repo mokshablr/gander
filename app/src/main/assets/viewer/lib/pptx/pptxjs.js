@@ -815,6 +815,13 @@
         function processNodesInSlide(nodeKey, nodeValue, nodes, warpObj, source, sType) {
             var result = "";
 
+            // Gander: what a layout or master hides, a shape or a whole group, is not drawn
+            if (source == "slideLayoutBg" || source == "slideMasterBg") {
+                var nvName = { "p:sp": "p:nvSpPr", "p:cxnSp": "p:nvCxnSpPr", "p:pic": "p:nvPicPr",
+                    "p:graphicFrame": "p:nvGraphicFramePr", "p:grpSp": "p:nvGrpSpPr" }[nodeKey];
+                if (nvName && /^(1|true)$/.test(getTextByPathList(nodeValue, [nvName, "p:cNvPr", "attrs", "hidden"]))) return result;
+            }
+
             // Gander, #48: a shape this cannot draw is left out and the rest drawn, where its
             // throw ended the deck and put the error card up in place of every slide. Every
             // shape, a group's members and a layout's or master's included, comes through here.

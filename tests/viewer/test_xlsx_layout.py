@@ -347,6 +347,30 @@ def test_a_date_too_wide_for_a_cell_that_wraps_goes_on_more_lines_whole(viewer, 
         assert set(cell(ref)["text"]) == {"#"}, ref
 
 
+@pytest.mark.parametrize("points, code, chars, whole", [
+    # Wide enough for the date's longest word, and not for all of it, in any font a machine has
+    (45, "dd-mmm-yyyy hh:mm", 13, True), (30, "dd-mmm-yyyy hh:mm", 13, True), (25, "dd-mmm-yyyy hh:mm", 13, False),
+    (45, "dddd mmmm dd yyyy", 11, True), (30, "dddd mmmm dd yyyy", 11, False),
+])
+def test_a_date_wraps_in_a_row_set_by_hand_only_where_all_its_lines_fit(viewer, page, made, points, code, chars, whole):
+    """Every row set by hand showed ###, one tall enough for the date's lines too"""
+    xfs = '<xf numFmtId="200"><alignment wrapText="1"/></xf>'
+    rows = (f'<row r="1" ht="{points}" customHeight="1"><c r="A1" s="1"><v>46405.5</v></c>'
+            '<c r="B1"><v>1</v></c></row>')
+    cell = opened(viewer, page, small(made, rows, xfs, [chars, 9], [code]))
+    shown = cell("A1")
+    assert shown["rowHeight"] == pytest.approx(points * 4 / 3, abs=1)
+    if not whole:
+        assert set(shown["text"]) == {"#"}
+        return
+    assert "2027" in shown["text"]
+    # None of it is cut off at the row's foot
+    assert page.evaluate("""() => {
+      const clip = vwCellAt('A1').querySelector('.vw-clip');
+      return clip.scrollHeight <= clip.clientHeight && clip.clientHeight > 30;
+    }""")
+
+
 def test_a_number_whose_format_breaks_its_line_keeps_the_break_where_its_cell_wraps(viewer, page, made):
     rows = '<row r="1"><c r="A1" s="1"><v>12</v></c><c r="B1"><v>1</v></c></row>'
     xfs = '<xf numFmtId="200"><alignment wrapText="1"/></xf>'

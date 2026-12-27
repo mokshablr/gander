@@ -1348,6 +1348,14 @@ class ViewerActivityTest {
         assertThat(fromAnotherApp.picture("tiny.png").statusCode).isEqualTo(404)
     }
 
+    /** Its lookup threw while the page was being answered, on the WebView's own thread. */
+    @Test
+    fun aUriThatOnlyBeginsAsAFoldersIsAnsweredWithNoPicture() {
+        val viewer = view(Uri.parse("content://their.provider/tree/notes.md"), "text/markdown")
+        assertThat(viewer.pageName()).isEqualTo("md.html")
+        assertThat(viewer.picture("preview.png").statusCode).isEqualTo(404)
+    }
+
     /** Everything that is not the document comes from the bundled assets. */
     @Test
     fun assetRequestsAreServedFromTheApk() {

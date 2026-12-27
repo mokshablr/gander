@@ -401,11 +401,13 @@ as down, where upstream took a share of the width and of the height, so a wide b
 stretched along it. Round corners are arcs, where upstream drew a flatter curve. `test_pptx.py`
 checks where the outline of a wide shape leaves its edges.
 
-The fifteenth, marked `Gander:`, is in `processSpNode`. Upstream drew the text of a layout's or
-master's own shape only if the shape was marked `userDrawn`, which some programs leave out, so
-a footer typed into a layout was missing. Any such text is now drawn, unless it is a
-placeholder's prompt or the slide hides its design's shapes with `showMasterSp`. Upstream still
-draws those shapes themselves on such a slide. `test_pptx.py` checks both.
+The fifteenth, marked `Gander:`, is in `processSpNode` and `processNodesInSlide`. Upstream drew
+the text of a layout's or master's own shape only if the shape was marked `userDrawn`, which
+some programs leave out, so a footer typed into a layout was missing. Any such text is now
+drawn, unless it is a placeholder's prompt or the slide hides its design's shapes with
+`showMasterSp`. Upstream still draws those shapes themselves on such a slide. A shape or group
+the layout or master itself hides, with `hidden`, is left out whole, where upstream drew it.
+`test_pptx.py` checks each.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's

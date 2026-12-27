@@ -90,13 +90,14 @@ var SEPARATOR_LINES = 100;
 
 /*
  * The character a CSV's fields are split at: the one on the most of its first lines, and there the
- * same number of times. A comma, unless another does as well and is a tab, or the commas are all
- * decimal ones.
+ * same number of times. Where two do as well, a tab, or else the one that is not the text's own, as
+ * the commas in "Smith, John" and 10,50 are, or else the one there is more of in a line, or else a
+ * comma. Never commas that are all decimal ones.
  */
 function separatorOf(text) {
-  var sample = text.slice(0, SEPARATOR_CHARS), best = ",", most = 0;
+  var sample = text.slice(0, SEPARATOR_CHARS), best = ",", most = 0, bestOwn = false, bestCount = 0;
   ["\t", ",", ";", "|"].forEach(function (sep) {
-    var lines = 0, counts = {}, n = 0, any = false, start = true, quoted = false, decimal = sep === ",";
+    var lines = 0, counts = {}, n = 0, any = false, start = true, quoted = false, decimal = sep === ",", own = true;
     // A quote opens a field only at its start, as SheetJS reads one
     for (var i = 0, opened = false; i <= sample.length && lines < SEPARATOR_LINES; i++) {
       var ch = sample.charAt(i);
@@ -107,7 +108,9 @@ function separatorOf(text) {
       else if (ch === sep && ch) {
         n++;
         start = true;
-        if (decimal && !/^\d,\d$/.test(sample.slice(i - 1, i + 2))) decimal = false;
+        var inNumber = /^\d,\d$/.test(sample.slice(i - 1, i + 2));
+        if (!inNumber) decimal = false;
+        if (!inNumber && sample.charAt(i + 1) !== " ") own = false;
       } else if (ch === "\n" || ch === "\r" || !ch) {
         // The last line may be cut short by the end of the sample, unless the text ends there
         if ((any || n) && (ch || !lines || sample.length === text.length)) {
@@ -119,15 +122,22 @@ function separatorOf(text) {
         start = true;
       } else any = true;
     }
-    var having = 0, alike = 0;
+    var having = 0, alike = 0, count = 0;
     for (var k in counts) {
       having += counts[k];
-      alike = Math.max(alike, counts[k]);
+      if (counts[k] > alike) {
+        alike = counts[k];
+        count = Number(k);
+      }
     }
     var score = decimal ? 0 : (having + alike) / Math.max(1, lines);
-    if (score > most) {
+    var better = score > most;
+    if (score && score === most && best !== "\t") better = own === bestOwn ? count > bestCount : bestOwn;
+    if (better) {
       most = score;
       best = sep;
+      bestOwn = own;
+      bestCount = count;
     }
   });
   return best;
@@ -861,13 +871,22 @@ Sheet.prototype.spill = function (cells, boundary) {
 
 /*
  * Whether a date too wide for a cell set to wrap goes on more lines, where Excel shows ###, since a
- * phone cannot widen the column: only between its words, each of which must fit, and only in a row
- * free to grow, so that none of it is broken or cut off and read as another date.
+ * phone cannot widen the column: only between its words, each of which must fit, and in a row set by
+ * hand only where all its lines do, so that none of it is broken or cut off and read as another date.
  */
 Sheet.prototype.dateWraps = function (d, room, font) {
-  return d.type === "d" && !!d.lookOf.wrap && !d.custom && / /.test(d.text) && d.text.split(" ").every(function (word) {
+  if (d.type !== "d" || !d.lookOf.wrap || !/ /.test(d.text)) return false;
+  var lines = 1, line = "";
+  var whole = d.text.split(" ").every(function (word) {
+    var longer = line ? line + " " + word : word;
+    if (line && measure(longer, font) > room) {
+      lines++;
+      line = word;
+    } else line = longer;
     return measure(word, font) <= room;
   });
+  // The page's line height, in the height cellHtml() leaves the text of such a row
+  return whole && (!d.custom || lines * 1.2 * (d.lookOf.px || this.normal.px) <= d.height - 1);
 };
 
 /*

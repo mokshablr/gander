@@ -87,10 +87,17 @@ index e17e480..6986edd 100644
              };
              var bgResult = "";
              if (processFullTheme === true) {
-@@ -781,6 +815,11 @@
+@@ -781,6 +815,18 @@
          function processNodesInSlide(nodeKey, nodeValue, nodes, warpObj, source, sType) {
              var result = "";
  
++            // Gander: what a layout or master hides, a shape or a whole group, is not drawn
++            if (source == "slideLayoutBg" || source == "slideMasterBg") {
++                var nvName = { "p:sp": "p:nvSpPr", "p:cxnSp": "p:nvCxnSpPr", "p:pic": "p:nvPicPr",
++                    "p:graphicFrame": "p:nvGraphicFramePr", "p:grpSp": "p:nvGrpSpPr" }[nodeKey];
++                if (nvName && /^(1|true)$/.test(getTextByPathList(nodeValue, [nvName, "p:cNvPr", "attrs", "hidden"]))) return result;
++            }
++
 +            // Gander, #48: a shape this cannot draw is left out and the rest drawn, where its
 +            // throw ended the deck and put the error card up in place of every slide. Every
 +            // shape, a group's members and a layout's or master's included, comes through here.
@@ -99,7 +106,7 @@ index e17e480..6986edd 100644
              switch (nodeKey) {
                  case "p:sp":    // Shape, Text
                      result = processSpNode(nodeValue, nodes, warpObj, source, sType);
-@@ -805,12 +844,45 @@
+@@ -805,12 +851,45 @@
                  default:
                      //console.log("nodeKey: ", nodeKey)
              }
@@ -145,7 +152,7 @@ index e17e480..6986edd 100644
              //console.log("processGroupSpNode: node: ", node)
              var xfrmNode = getTextByPathList(node, ["p:grpSpPr", "a:xfrm"]);
              if (xfrmNode !== undefined) {
-@@ -870,7 +942,8 @@
+@@ -870,7 +949,8 @@
              }
              var order = node["attrs"]["order"];
  
@@ -155,7 +162,7 @@ index e17e480..6986edd 100644
  
              // Procsee all child nodes
              for (var nodeKey in node) {
-@@ -888,6 +961,69 @@
+@@ -888,6 +968,69 @@
              return result;
          }
  
@@ -225,7 +232,7 @@ index e17e480..6986edd 100644
          function processSpNode(node, pNode, warpObj, source, sType) {
  
              /*
-@@ -910,7 +1046,12 @@
+@@ -910,7 +1053,12 @@
              var isUserDrawnBg;
              if (source == "slideLayoutBg" || source == "slideMasterBg") {
                  var userDrawn = getTextByPathList(node, ["p:nvSpPr", "p:nvPr", "attrs", "userDrawn"]);
@@ -239,7 +246,7 @@ index e17e480..6986edd 100644
                      isUserDrawnBg = true;
                  } else {
                      isUserDrawnBg = false;
-@@ -2010,8 +2151,10 @@
+@@ -2010,8 +2158,10 @@
                                  }
                              }
                          }
@@ -252,7 +259,7 @@ index e17e480..6986edd 100644
  
                          result += "<path   d='" + d_val + "'  fill='" + (!imgFillFlg ? (grndFillFlg ? "url(#linGrd_" + shpId + ")" : fillColor) : "url(#imgPtrn_" + shpId + ")") +
                              "' stroke='" + border.color + "' stroke-width='" + border.width + "' stroke-dasharray='" + border.strokeDasharray + "' />";
-@@ -8347,17 +8490,22 @@
+@@ -8347,17 +8497,22 @@
                  adjC = adj1;
                  adjD = adj2;
              }
@@ -282,7 +289,7 @@ index e17e480..6986edd 100644
              }
              return d;
          }
-@@ -8481,13 +8629,20 @@
+@@ -8481,13 +8636,20 @@
              //console.log(node)
              //////////////////////////////////////////////////////////////////////////
              mimeType = getMimeType(imgFileExt);
@@ -305,7 +312,7 @@ index e17e480..6986edd 100644
              } else if ((vdoNode !== undefined || audioNode !== undefined) && mediaProcess && mediaSupportFlag) {
                  if (vdoNode !== undefined && !isVdeoLink) {
                      rtrnData += "<video  src='" + vdoBlob + "' controls style='width: 100%; height: 100%'>Your browser does not support the video tag.</video>";
-@@ -8511,6 +8666,50 @@
+@@ -8511,6 +8673,50 @@
              return rtrnData;
          }
  
@@ -356,7 +363,7 @@ index e17e480..6986edd 100644
          function processGraphicFrameNode(node, warpObj, source, sType) {
  
              var result = "";
-@@ -8534,7 +8733,12 @@
+@@ -8534,7 +8740,12 @@
                          oleObjNode = getTextByPathList(node, ["a:graphic", "a:graphicData", "p:oleObj"]);
                      }
                      //console.log("node:", node, "oleObjNode:", oleObjNode)
@@ -370,7 +377,7 @@ index e17e480..6986edd 100644
                          result = processGroupSpNode(oleObjNode, warpObj, source);
                      }
                      break;
-@@ -8544,6 +8748,45 @@
+@@ -8544,6 +8755,45 @@
              return result;
          }
  
@@ -416,7 +423,7 @@ index e17e480..6986edd 100644
          function processSpPrNode(node, warpObj) {
  
              /*
-@@ -8597,6 +8840,10 @@
+@@ -8597,6 +8847,10 @@
                  if (rNode !== undefined && fldNode !== undefined) {
                      fldNode = (fldNode.constructor === Array) ? fldNode : [fldNode];
                      rNode = rNode.concat(fldNode)
@@ -427,7 +434,7 @@ index e17e480..6986edd 100644
                  }
                  if (rNode !== undefined && brNode !== undefined) {
                      is_first_br = true;
-@@ -9300,6 +9547,12 @@
+@@ -9300,6 +9554,12 @@
  
                  is_first_br = true;
              }
@@ -440,7 +447,7 @@ index e17e480..6986edd 100644
              if (typeof text !== 'string') {
                  text = getTextByPathList(node, ["a:fld", "a:t"]);
                  if (typeof text !== 'string') {
-@@ -10239,9 +10492,12 @@
+@@ -10239,9 +10499,12 @@
              var plotArea = getTextByPathList(content, ["c:chartSpace", "c:chart", "c:plotArea"]);
  
              var chartData = null;
@@ -453,7 +460,7 @@ index e17e480..6986edd 100644
                          chartData = {
                              "type": "createChart",
                              "data": {
-@@ -10251,15 +10507,27 @@
+@@ -10251,15 +10514,27 @@
                              }
                          };
                          break;
@@ -482,7 +489,7 @@ index e17e480..6986edd 100644
                          break;
                      case "c:pieChart":
                          chartData = {
-@@ -10267,7 +10535,8 @@
+@@ -10267,7 +10542,8 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pieChart",
@@ -492,16 +499,16 @@ index e17e480..6986edd 100644
                              }
                          };
                          break;
-@@ -10277,11 +10546,26 @@
+@@ -10277,11 +10553,26 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pie3DChart",
 -                                "chartData": extractChartData(plotArea[key]["c:ser"])
 +                                "chartData": extractChartData(plotArea[key]["c:ser"]),
 +                                "slices": vwSlices(plotArea[key], warpObj)
-+                            }
-+                        };
-+                        break;
+                             }
+                         };
+                         break;
 +                    // Gander, #86: a doughnut is drawn as nv.d3's pie with its hole
 +                    case "c:doughnutChart":
 +                        chartData = {
@@ -512,15 +519,15 @@ index e17e480..6986edd 100644
 +                                "chartData": extractChartData(plotArea[key]["c:ser"]),
 +                                "slices": vwSlices(plotArea[key], warpObj),
 +                                "hole": parseInt(getTextByPathList(plotArea[key], ["c:holeSize", "attrs", "val"])) || 50
-                             }
-                         };
-                         break;
++                            }
++                        };
++                        break;
                      case "c:areaChart":
 +                        eachElement(plotArea[key], function (group) { overGroups.push({ group: group, area: true }); return ""; });
                          chartData = {
                              "type": "createChart",
                              "data": {
-@@ -10309,6 +10593,57 @@
+@@ -10309,12 +10600,338 @@
                  }
              }
  
@@ -578,10 +585,11 @@ index e17e480..6986edd 100644
              if (chartData !== null) {
                  MsgQueue.push(chartData);
              }
-@@ -10317,6 +10652,281 @@
-             return result;
-         }
  
+             chartID++;
+             return result;
++        }
++
 +        // Gander: a combo chart's lines and areas, drawn with its columns once nv.d3 has placed
 +        // them, and again each time it draws them anew, as on a resize or a tap on the legend.
 +        // nv.d3's own chart of bars and lines puts the bars on a scale of their own, so its
@@ -855,12 +863,10 @@ index e17e480..6986edd 100644
 +            var shown = function (name) { return getTextByPathList(lbls, [name, "attrs", "val"]) === "1"; };
 +            var label = shown("c:showPercent") ? "percent" : shown("c:showVal") ? "value" : shown("c:showCatName") ? "key" : "";
 +            return { colors: colors, label: label };
-+        }
-+
+         }
+ 
          function genDiagram(node, warpObj, source, sType) {
-             //console.log(warpObj)
-             //readXmlFile(zip, sldFileName)
-@@ -10896,7 +11506,9 @@
+@@ -10896,7 +11513,9 @@
                  typeface = getTextByPathList(fontSchemeNode, [fontGrup, "a:latin", "attrs", "typeface"]);
              }
  
@@ -871,7 +877,7 @@ index e17e480..6986edd 100644
          }
  
          function getFontColorPr(node, pNode, lstStyle, pFontStyle, lvl, idx, type, warpObj) {
-@@ -13189,6 +13801,12 @@
+@@ -13189,6 +13808,12 @@
              return color;
          }
  
@@ -884,7 +890,7 @@ index e17e480..6986edd 100644
          function extractChartData(serNode) {
  
              var dataMat = new Array();
-@@ -13213,18 +13831,18 @@
+@@ -13213,18 +13838,18 @@
              } else {
                  eachElement(serNode, function (innerNode, index) {
                      var dataRow = new Array();
@@ -906,7 +912,7 @@ index e17e480..6986edd 100644
                              return "";
                          });
                      }
-@@ -13748,12 +14366,29 @@
+@@ -13748,12 +14373,29 @@
  
                  ptrn += fillterNode;
              }
@@ -937,7 +943,7 @@ index e17e480..6986edd 100644
              }
              ptrn += '</pattern>';
  
-@@ -13782,7 +14417,15 @@
+@@ -13782,7 +14424,15 @@
  
          function processMsgQueue(queue) {
              for (var i = 0; i < queue.length; i++) {
@@ -953,7 +959,7 @@ index e17e480..6986edd 100644
              }
          }
  
-@@ -13803,16 +14446,63 @@
+@@ -13803,16 +14453,63 @@
                      chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
                      break;
                  case "barChart":
@@ -1019,7 +1025,7 @@ index e17e480..6986edd 100644
                      break;
                  case "areaChart":
                      data = chartData;
-@@ -13844,13 +14534,30 @@
+@@ -13844,13 +14541,30 @@
  
              if (chart !== null) {
  
@@ -1052,7 +1058,7 @@ index e17e480..6986edd 100644
                  isDone = true;
              }
  
-@@ -14019,40 +14726,16 @@
+@@ -14019,40 +14733,16 @@
              }
              return aNum;
          }
@@ -1076,7 +1082,11 @@ index e17e480..6986edd 100644
 -                c = (chunk & 4032) >> 6;
 -                d = chunk & 63;
 -                base64 += encodings[a] + encodings[b] + encodings[c] + encodings[d];
--            }
++            var binary = [];
++            // In 32 KB pieces, because apply passes each byte as an argument and engines cap how many.
++            for (var i = 0; i < bytes.length; i += 0x8000) {
++                binary.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)));
+             }
 -
 -            if (byteRemainder == 1) {
 -                chunk = bytes[mainLength];
@@ -1092,11 +1102,6 @@ index e17e480..6986edd 100644
 -            }
 -
 -            return base64;
-+            var binary = [];
-+            // In 32 KB pieces, because apply passes each byte as an argument and engines cap how many.
-+            for (var i = 0; i < bytes.length; i += 0x8000) {
-+                binary.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)));
-+            }
 +            return btoa(binary.join(""));
          }
  

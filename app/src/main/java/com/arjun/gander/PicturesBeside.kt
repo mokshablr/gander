@@ -28,7 +28,8 @@ internal class PicturesBeside(
      */
     private val trail: List<String>? by lazy {
         if (!DocumentsContract.isTreeUri(document)) return@lazy null
-        val docId = DocumentsContract.getDocumentId(document)
+        // Another app's URI can begin as a tree's does and name no document, which this throws on
+        val docId = runCatching { DocumentsContract.getDocumentId(document) }.getOrNull() ?: return@lazy null
         trailTo(resolver, document) ?: foldersToTry(document, openedIn)
             .firstOrNull { folder -> listing(folder).orEmpty().any { it.docId == docId } }?.let(::listOf)
     }

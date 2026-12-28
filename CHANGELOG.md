@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.16 (2026-12-28)
 
 - Slides come in the order the presentation gives them. A deck whose slides had been moved could
   show them in their old order.

@@ -425,6 +425,33 @@ function vwPlaceTop() {
 
 vwPlaceTop();
 
+/* How much of the page's width the screen shows: 1 with all of it, 0.5 pinched in to twice that.
+   A bar covers this much of vwTopPx or vwFootPx, being the same height on the screen at any zoom. */
+function vwAcross() {
+  var vv = window.visualViewport;
+  return vv && vv.width > 0 && window.innerWidth > 0 ? Math.min(1, vv.width / window.innerWidth) : 1;
+}
+
+/*
+ * scrollIntoView(), clear of the bars for a reader who is pinched in too. app.css's scroll-padding
+ * is what the bars cover with the whole page across the screen. Pinched in it would be that many
+ * times too tall, enough to put a search hit behind the bar or off the foot of the screen.
+ */
+function vwIntoView(el, how) {
+  var across = vwAcross();
+  if (across > 0.999) {
+    el.scrollIntoView(how);
+    return;
+  }
+  var root = document.documentElement.style;
+  var top = root.scrollPaddingTop, bottom = root.scrollPaddingBottom;
+  root.scrollPaddingTop = vwTopPx * across + "px";
+  root.scrollPaddingBottom = vwFootPx * across + "px";
+  el.scrollIntoView(how);
+  root.scrollPaddingTop = top;
+  root.scrollPaddingBottom = bottom;
+}
+
 /*
  * The app on the bar, over the channel, from whichever script holds it: "t<dp>" its height, which
  * the search bar under it adds to, "b<dp>" how much of it has gone up out of sight, sent as it

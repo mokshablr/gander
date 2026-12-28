@@ -83,6 +83,8 @@
 - A damaged Word file whose page numbers in letters start in the billions opens, where it failed.
 - Next and Previous in a PDF search show the word found while you are zoomed in. It could be off the
   screen, above, below or to the side.
+- A document ends where the keyboard begins while you search it, so the word found is shown above the
+  keyboard. It could be behind it, and the last lines of a document always were.
 - A link to a heading in a PDF shows the heading while you are zoomed in, where it could land above
   what the screen showed.
 - A PDF of slides is sharp all over the screen when zoomed in a little. The third slide in view

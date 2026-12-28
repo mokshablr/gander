@@ -303,6 +303,28 @@ var vwFind = (function () {
     else CSS.highlights.delete("vw-find-active");
   }
 
+  /* Whether [box] is where the reader can see it, clear of the bars. Sideways only for one who is
+     pinched in, since a sheet or a wide table scrolls that way in a box of its own. */
+  function inView(box) {
+    var vv = window.visualViewport, across = vwAcross();
+    var pinched = across <= 0.999;
+    var top = pinched ? vv.offsetTop : 0, height = pinched ? vv.height : window.innerHeight;
+    // A px over, since where a scroll lands is rounded
+    if (box.top < top + vwTopPx * across - 1 || box.bottom > top + height - vwFootPx * across + 1) return false;
+    return !pinched || (box.left >= vv.offsetLeft - 1 && box.right <= vv.offsetLeft + vv.width + 1);
+  }
+
+  /* Puts [box] in the middle of a pinched screen, by an element put there for the moment: see
+     bringToView() in pdf.mjs */
+  function pinchedTo(box) {
+    var mark = document.createElement("div");
+    mark.style.cssText = "position:absolute;left:" + (box.left + window.pageXOffset) + "px;top:" +
+      (box.top + window.pageYOffset) + "px;width:" + box.width + "px;height:1px";
+    document.documentElement.appendChild(mark);
+    vwIntoView(mark, { block: "center", inline: "nearest" });
+    mark.remove();
+  }
+
   /*
    * Bring the current match on screen, showing its part first if it is another. The element
    * holding it is scrolled to the middle, which reaches through a sheet's own scrolling box as
@@ -322,10 +344,11 @@ var vwFind = (function () {
     var range = rangeFor(flattened(match.part), match);
     if (!range) return;
     var holder = range.startContainer.parentElement;
-    if (holder) holder.scrollIntoView({ block: "center", inline: "nearest" });
+    if (holder) vwIntoView(holder, { block: "center", inline: "nearest" });
     var box = range.getBoundingClientRect();
-    if (box.height && (box.top < 0 || box.bottom > window.innerHeight)) {
-      window.scrollBy(0, box.top - window.innerHeight / 2);
+    if (box.height && !inView(box)) {
+      if (vwAcross() > 0.999) window.scrollBy(0, box.top - window.innerHeight / 2);
+      else pinchedTo(box);
     }
     if (!window.CSS || !CSS.highlights) {
       var selection = window.getSelection();

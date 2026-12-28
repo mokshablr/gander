@@ -1379,13 +1379,17 @@ vwFetchDoc("buffer", WORKBOOK_EXT.test(vwExt) ? null : function (label) { guesse
 
     /*
      * The screen in the sheet's own px at the zoom a sheet opens at, whatever it is zoomed to now, so
-     * that how a sheet is laid out never hangs on when it was first shown
+     * that how a sheet is laid out never hangs on when it was first shown. Nor on the keyboard, up
+     * when a search lays out every sheet: the tallest the screen has been at this width.
      */
+    var tallest = { across: 0, height: 0 };
     function room() {
       var top = vwTopPx || 0;
+      if (tallest.across !== innerWidth) tallest = { across: innerWidth, height: 0 };
+      tallest.height = Math.max(tallest.height, innerHeight);
       return {
         width: Math.max(1, innerWidth / phone),
-        height: Math.max(1, (innerHeight - top - bottomRoom()) / phone - (HEAD_HEIGHT + 2))
+        height: Math.max(1, (tallest.height - top - bottomRoom()) / phone - (HEAD_HEIGHT + 2))
       };
     }
 

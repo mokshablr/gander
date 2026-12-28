@@ -2207,9 +2207,10 @@ function hitInView() {
   if (atFloor() || !activeRanges.length) return false;
   var vv = window.visualViewport;
   var r = activeRanges[0].getBoundingClientRect();
+  var across = vwAcross();
   return r.left >= vv.offsetLeft && r.right <= vv.offsetLeft + vv.width &&
-    r.top >= vv.offsetTop + vwTopPx / vv.scale &&
-    r.bottom <= vv.offsetTop + vv.height - vwFootPx / vv.scale;
+    r.top >= vv.offsetTop + vwTopPx * across &&
+    r.bottom <= vv.offsetTop + vv.height - vwFootPx * across;
 }
 
 /*
@@ -2228,7 +2229,7 @@ function bringToView(slot, r, block) {
     "px;width:" + r.width + "px;height:" + r.height + "px;scroll-margin:0 " + room + "px";
   slot.box.appendChild(mark);
   var wide = r.width + 2 * room > window.visualViewport.width;
-  mark.scrollIntoView({ block: block, inline: wide ? "start" : "nearest" });
+  vwIntoView(mark, { block: block, inline: wide ? "start" : "nearest" });
   mark.remove();
 }
 

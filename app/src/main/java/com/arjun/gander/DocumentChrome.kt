@@ -115,6 +115,9 @@ internal class DocumentChrome(
     /** The navigation bar's height at the foot of the screen, in px, whether it is showing or not. */
     private var navigationFoot = 0
 
+    /** How much of the foot of the screen the keyboard covers, in px, and 0 while it is down. */
+    private var keyboard = 0
+
     /** The room at the foot of the screen, in dp, as the page was last told it. */
     private var toldFoot = "0"
 
@@ -178,7 +181,10 @@ internal class DocumentChrome(
         val clear = insets.getInsetsIgnoringVisibility(
             WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
         )
-        root.setPadding(0, 0, 0, 0)
+        // The document ends where the keyboard begins, so a search hit is looked for in, and brought to,
+        // the part still on screen, and the last lines can be scrolled up into it
+        keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+        root.setPadding(0, 0, 0, keyboard)
         val left = clear.left
         val right = clear.right
         toolbar.setPadding(
@@ -195,7 +201,8 @@ internal class DocumentChrome(
         searchBar.setPaddingRelative(
             searchPadding.first + start, searchBar.paddingTop, searchPadding.second + end, searchBar.paddingBottom
         )
-        keepClearOf(clear.bottom, end)
+        // The navigation bar is over the keyboard rather than the document while that is up
+        keepClearOf(if (keyboard > 0) 0 else clear.bottom, end)
         navigationFoot = navigation.bottom
         tellFoot()
     }
@@ -249,7 +256,7 @@ internal class DocumentChrome(
      * loaded from: what the page holds there, a sheet's tabs say, keeps clear of its buttons and
      * goes down into the room they leave as they hide. A gesture handle stays, and keeps its room.
      */
-    fun footDp(): String = dp(if (phoneBarsAway && buttons) 0 else navigationFoot)
+    fun footDp(): String = dp(if ((phoneBarsAway && buttons) || keyboard > 0) 0 else navigationFoot)
 
     private fun tellFoot() {
         val foot = footDp()
@@ -450,10 +457,15 @@ internal class DocumentChrome(
  * Edge to edge is enforced from targetSdk 35 on, so push the layout out of the
  * status bar, display cutout and navigation bar areas.
  */
-internal fun padForSystemBars(root: View) {
+internal fun padForSystemBars(root: View) = padFor(root, 0)
+
+/** The same for a viewer, and out of the keyboard's, which would cover what a search finds. */
+internal fun padForBarsAndKeyboard(root: View) = padFor(root, WindowInsetsCompat.Type.ime())
+
+private fun padFor(root: View, besides: Int) {
     ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
         val bars = insets.getInsets(
-            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or besides
         )
         v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
         WindowInsetsCompat.CONSUMED

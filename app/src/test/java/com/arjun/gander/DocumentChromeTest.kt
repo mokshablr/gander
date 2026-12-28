@@ -469,6 +469,29 @@ class DocumentChromeTest {
         assertThat(viewer.phoneBarsAway).isFalse()
     }
 
+    /** Or the page puts what a search finds behind it. */
+    @Test
+    fun theDocumentEndsWhereTheKeyboardBegins() {
+        val viewer = pdf()
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars())
+        settle()
+        val track = viewer.findViewById<View>(R.id.fastScrollTrack)
+
+        val up = WindowInsetsCompat.Builder(bars()).setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 800)).build()
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, up)
+        settle()
+        assertThat(viewer.root.paddingBottom).isEqualTo(800)
+        // The buttons at the bottom are over the keyboard then
+        assertThat(viewer.documentChrome!!.footDp()).isEqualTo("0")
+        assertThat(track.margins()[0]).isEqualTo(0)
+
+        ViewCompat.dispatchApplyWindowInsets(viewer.root, bars())
+        settle()
+        assertThat(viewer.root.paddingBottom).isEqualTo(0)
+        assertThat(viewer.documentChrome!!.footDp()).isNotEqualTo("0")
+        assertThat(track.margins()[0]).isEqualTo(126)
+    }
+
     /** So the phone's bars can come and go without the page moving under them. */
     @Test
     fun theDocumentRunsUnderThePhonesBarsAndTheTitleBarReachesUpBehindTheClock() {

@@ -135,6 +135,25 @@ def test_the_grid_runs_on_past_the_last_cell_to_fill_the_screen(viewer, page):
     assert width == pytest.approx(page.evaluate("innerWidth"), abs=64)
 
 
+def test_a_sheet_a_search_lays_out_over_the_keyboard_fills_the_screen_once_it_is_down(viewer, page, port):
+    count = "() => document.querySelectorAll('#grid tr[data-r]').length"
+    opened(viewer, page)
+    tab(page, "Table")
+    rows = page.evaluate(count)
+
+    opened(viewer, page)
+    size = page.viewport_size
+    page.set_viewport_size({"width": size["width"], "height": 260})
+    page.wait_for_function("() => innerHeight === 260")
+    p = port()
+    # The first search lays out every sheet
+    p.query("nowhere in it")
+    p.wait_for_count(0, 0)
+    page.set_viewport_size(size)
+    tab(page, "Table")
+    assert page.evaluate(count) == rows
+
+
 # ---------------------------------------------------------------------------
 # Cells: alignment, fonts, borders, text running on
 # ---------------------------------------------------------------------------

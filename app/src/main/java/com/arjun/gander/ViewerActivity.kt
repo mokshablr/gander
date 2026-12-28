@@ -256,7 +256,7 @@ open class ViewerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_viewer)
-        padForSystemBars(findViewById(R.id.root))
+        padForBarsAndKeyboard(findViewById(R.id.root))
         onBackPressedDispatcher.addCallback(this, search.backCallback)
         // After the search bar's, so it is asked first: what it closes is over the whole page
         onBackPressedDispatcher.addCallback(this, coverBackCallback)
@@ -1178,7 +1178,7 @@ open class ViewerActivity : AppCompatActivity() {
         if (PageChannel.handedTo(kind, pageSearches) && floats && !underFloorCard) {
             documentChrome = DocumentChrome(
                 this, nightChrome, ::touchExplorationOn, channel::tell, fastScroll::keepBelowBar,
-                ::padForSystemBars, ::keepOverDocumentClear,
+                ::padForBarsAndKeyboard, ::keepOverDocumentClear,
             ).apply { float() }
         }
         // Only where the page turns the WebView's own double tap off, or both would zoom

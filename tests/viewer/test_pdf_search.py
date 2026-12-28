@@ -11,6 +11,7 @@ cases, and nothing else in it matches.
 
 import io
 
+import pytest
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
@@ -20,13 +21,13 @@ from helpers import (
 )
 
 
-def open_and_attach(viewer, page, port, fixture="six-pages.pdf"):
+def open_and_attach(viewer, page, port, fixture="six-pages.pdf", **params):
     """
     The document open, its first page finished with its words in place, and the port
     attached. paint() puts a hit's highlight on before report() sends its count, so a
     count arriving means the highlights on the pages drawn by then are on as well.
     """
-    viewer("pdf.html", fixture)
+    viewer("pdf.html", fixture, **params)
     wait_for_pdf(page)
     wait_for_page(page, 0)
     return port()
@@ -265,7 +266,7 @@ def test_scrolling_on_with_a_search_open_stays_where_it_was_put(viewer, page, po
         assert abs(page.evaluate("scrollY") - y) < 2
 
 
-def pinched_on_the_first_of(viewer, page, port, made, hits, pages=8):
+def pinched_on_the_first_of(viewer, page, port, made, hits, pages=8, **params):
     """A search for heron at its first hit, [hits] being page: its places, then pinched in to 3x."""
     out = io.BytesIO()
     c = canvas.Canvas(out, pagesize=A4)
@@ -275,7 +276,7 @@ def pinched_on_the_first_of(viewer, page, port, made, hits, pages=8):
             c.drawString(x, y, "heron")
         c.showPage()
     c.save()
-    p = open_and_attach(viewer, page, port, made("birds.pdf", out.getvalue()))
+    p = open_and_attach(viewer, page, port, made("birds.pdf", out.getvalue()), **params)
     assert set_page_scale(page, 3) > 2
     p.query("heron")
     p.wait_for_count(1, sum(map(len, hits.values())))
@@ -313,6 +314,27 @@ def test_next_leaves_the_screen_alone_where_it_shows_the_hit_already(viewer, pag
     p.wait_for_count(2, 2)
     assert page.evaluate(HIT_INSIDE) >= 0
     assert page.evaluate(SCREEN) == before
+
+
+# The hit's middle, from the foot of the title bar down to the foot of the screen, 0 to 1
+HIT_DOWN = """() => { const v = visualViewport, bar = vwTopPx * v.width / innerWidth,
+  r = [...CSS.highlights.get('vw-find-active')][0].getBoundingClientRect();
+  return ((r.top + r.bottom) / 2 - v.offsetTop - bar) / (v.height - bar); }"""
+
+
+@pytest.mark.browser_context_args(
+    viewport={"width": 412, "height": 400}, device_scale_factor=2.625, is_mobile=True, has_touch=True)
+def test_a_hit_is_clear_of_the_bars_on_the_short_screen_a_keyboard_leaves(viewer, page, port, made):
+    """The bars are as tall on the screen however far in the reader is, and the screen is half gone"""
+    places = {2: [(72, 420)], 4: [(300, 420)], 6: [(72, 500)]}
+    p = pinched_on_the_first_of(viewer, page, port, made, places, top=140, foot=24)
+    for n in (1, 2, 3):
+        if n > 1:
+            p.next()
+            p.wait_for_count(n, 3)
+            page.wait_for_function("() => CSS.highlights.has('vw-find-active')")
+            wait_for_band(page)
+        assert 0.3 < page.evaluate(HIT_DOWN) < 0.7, f"hit {n} is not in the middle"
 
 
 def test_a_page_landing_leaves_a_reader_who_moved_while_pinched_in(viewer, page, port, made):

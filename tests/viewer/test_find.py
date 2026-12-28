@@ -12,7 +12,7 @@ import re
 
 import pytest
 
-from helpers import big_sheet, bring_row, highlight_count, hold_the_document, release
+from helpers import big_sheet, bring_row, highlight_count, hold_the_document, release, set_page_scale
 
 VW_TEXT_PAGE = 5 * 1024 * 1024
 
@@ -236,3 +236,35 @@ def test_a_query_asked_before_the_document_arrives_is_answered_once_it_has(viewe
     page.wait_for_function(DRAWN, arg="#content", timeout=40000)
     assert p.wait_for_count(1, occurrences(page, "#content", "willowmere"), done=True)
 
+
+
+# How far inside what the bars leave of the screen the active hit is, the least of the four
+CLEAR_BY = """() => { const v = visualViewport, across = v.width / innerWidth,
+  r = [...CSS.highlights.get('vw-find-active')][0].getBoundingClientRect();
+  return Math.min(r.top - v.offsetTop - vwTopPx * across,
+    v.offsetTop + v.height - vwFootPx * across - r.bottom,
+    r.left - v.offsetLeft, v.offsetLeft + v.width - r.right); }"""
+
+
+@pytest.mark.browser_context_args(
+    viewport={"width": 412, "height": 400}, device_scale_factor=2.625, is_mobile=True, has_touch=True)
+@pytest.mark.parametrize("html, fixture, root, word", [v for v in VIEWERS if v[0] != "xlsx.html"])
+def test_a_reader_who_is_pinched_in_is_shown_each_hit(viewer, page, port, html, fixture, root, word):
+    """On the short screen a keyboard leaves, with the title and search bars over the top of it"""
+    viewer(html, fixture, top=140, foot=24)
+    page.wait_for_function(DRAWN, arg=root, timeout=40000)
+    p = port()
+    fit = page.evaluate("() => visualViewport.scale")
+    assert set_page_scale(page, fit * 2.5) > fit * 2
+    p.query(word)
+    total = occurrences(page, root, word)
+    out = {}
+    for n in range(1, min(total, 6) + 1):
+        if n > 1:
+            p.next()
+        p.wait_for_count(n, total)
+        by = page.evaluate(CLEAR_BY)
+        # Where a scroll lands is rounded
+        if by < -1:
+            out[n] = by
+    assert out == {}

@@ -255,7 +255,8 @@ def test_a_reader_who_is_pinched_in_is_shown_each_hit(viewer, page, port, html, 
     page.wait_for_function(DRAWN, arg=root, timeout=40000)
     p = port()
     fit = page.evaluate("() => visualViewport.scale")
-    assert set_page_scale(page, fit * 2.5) > fit * 2
+    # No further in, or the notes' first word is wider than the screen in the fonts CI has
+    assert set_page_scale(page, fit * 2.2) > fit * 2
     p.query(word)
     total = occurrences(page, root, word)
     out = {}

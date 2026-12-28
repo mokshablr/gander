@@ -84,7 +84,7 @@ def test_the_paper_turns_black_and_the_ink_turns_white(viewer, page):
     assert INK_OVER in colours, f"body text did not turn over; saw {list(colours)[:6]}"
 
 
-def test_grey_stays_grey(viewer, page):
+def test_grey_stays_grey_and_a_photograph_as_it_was_printed(viewer, page):
     """
     The one that catches a wrong matrix.
 
@@ -93,9 +93,15 @@ def test_grey_stays_grey(viewer, page):
     neutral colours: body text comes back faintly tinted instead of white. It is
     subtle enough to ship and obvious enough to be reported, and on a page of
     prose it is most of the pixels. So the assertion is not "light" but "equal".
+
+    A photograph turned over with the page is the wart in every reader that
+    does this by inverting the whole of it.
     """
     night(viewer, page)
-    over = [c for c in page_colours(page) if c not in (CORNER_PHOTO, PHOTO)]
+    colours = page_colours(page)
+    assert PHOTO in colours, "the photograph was turned over with the page"
+    assert CORNER_PHOTO in colours
+    over = [c for c in colours if c not in (CORNER_PHOTO, PHOTO)]
     for colour in over:
         r, g, b = (int(v) for v in colour.split(","))
         if r == g == b:
@@ -127,14 +133,6 @@ def test_nothing_turns_over_unless_night_mode_is_asked_for(viewer, page):
 # ---------------------------------------------------------------------------
 # Photographs
 # ---------------------------------------------------------------------------
-
-def test_a_photograph_is_left_as_it_was_printed(viewer, page):
-    """The wart in every reader that does this by inverting the whole page."""
-    night(viewer, page)
-    colours = page_colours(page)
-    assert PHOTO in colours, "the photograph was turned over with the page"
-    assert CORNER_PHOTO in colours
-
 
 def test_a_scanned_page_turns_over_even_though_it_is_an_image(viewer, page):
     """

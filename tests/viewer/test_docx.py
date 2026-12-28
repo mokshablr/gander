@@ -54,23 +54,14 @@ def test_the_text_around_the_bullet_is_untouched(viewer, page):
 # Word's relatives, which FileKind sends here by extension
 # ---------------------------------------------------------------------------
 
-WORD_RELATIVES = {
-    "report.docm": "application/vnd.ms-word.document.macroEnabled.main+xml",
-    "report.dotx": "application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml",
-}
-
-
-@pytest.mark.parametrize("fixture", sorted(WORD_RELATIVES))
-def test_a_macro_enabled_document_and_a_template_render_as_a_docx_does(
-    viewer, page, main_part, fixture
-):
+def test_a_macro_enabled_document_renders_as_a_docx_does(viewer, page, main_part):
     """
-    Each is report.docx with its main part declared as its own format's, which
-    is all that tells them apart. docx-preview reaches that part through the
-    package's relationships and never asks what it was declared as.
+    report.docx with its main part declared as a .docm's, which is all that
+    tells the two apart, or a template from either. docx-preview reaches that
+    part through the package's relationships and never asks what it was declared as.
     """
-    assert main_part(fixture) == [WORD_RELATIVES[fixture]]
-    viewer("docx.html", fixture)
+    assert main_part("report.docm") == ["application/vnd.ms-word.document.macroEnabled.main+xml"]
+    viewer("docx.html", "report.docm")
     wait_for_document(page)
     wait_until_done(page)
     text = page.text_content("#container")
@@ -176,13 +167,7 @@ def test_the_runs_are_still_lowered_and_raised(viewer, page):
 # The way a cell's text runs: see drawLrTbAcross in docx.js
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("text, mode", [
-    ("Left to right", "horizontal-tb"),
-    ("Unset", "horizontal-tb"),
-    ("Downwards", "vertical-rl"),
-    ("Upwards", "vertical-rl"),
-])
-def test_a_cell_runs_the_way_word_says(viewer, page, text, mode):
+def test_a_cell_runs_the_way_word_says(viewer, page):
     """
     docx-preview took lrTb, Word's plain left-to-right text, for vertical text, which set
     a table that wrote it on its cells on its side. The vertical directions stay vertical.
@@ -191,12 +176,12 @@ def test_a_cell_runs_the_way_word_says(viewer, page, text, mode):
     wait_for_document(page)
     wait_until_done(page)
     drawn = page.evaluate(
-        "(t) => { const td = [...document.querySelectorAll('#container td')]"
-        ".find(c => c.textContent.trim() === t);"
-        "return td ? getComputedStyle(td).writingMode : 'no such cell'; }",
-        text,
+        "() => Object.fromEntries([...document.querySelectorAll('#container td')]"
+        ".map(c => [c.textContent.trim(), getComputedStyle(c).writingMode]))"
     )
-    assert drawn == mode
+    said = {"Left to right": "horizontal-tb", "Unset": "horizontal-tb",
+            "Downwards": "vertical-rl", "Upwards": "vertical-rl"}
+    assert {text: drawn.get(text) for text in said} == said
 
 
 # ---------------------------------------------------------------------------

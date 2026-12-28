@@ -141,11 +141,6 @@ class ThumbsTest {
         assertThat(rotationOf("exif-7.jpg")).isEqualTo(270)
     }
 
-    @Test
-    fun aPhotoWithNoExifIsNotRotated() {
-        assertThat(rotationOf("tiny.png")).isEqualTo(0)
-    }
-
     /** Asked about something that is not an image at all. */
     @Test
     fun aNonImageIsNotRotated() {

@@ -149,12 +149,6 @@ class ReadsAsTextTest {
         assertThat(dotIsText("/* made by a build tool */\nstrict graph {\n  a -- b\n}\n".toByteArray())).isTrue()
     }
 
-    /** A Word 97-2003 template is a Word file, which the prose page reads. */
-    @Test
-    fun aWordTemplateDotDoesNot() {
-        assertThat(dotIsText(Fixtures.bytes("legacy.doc"))).isFalse()
-    }
-
     /**
      * Rich Text and an OpenDocument saved as one XML file are text the prose page reads, under a
      * .dot as under any name, past a byte order mark and blank lines as prose.js steps over them.

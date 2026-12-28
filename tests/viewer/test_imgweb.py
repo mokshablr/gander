@@ -15,18 +15,13 @@ def test_a_gif_is_shown(viewer, page):
     viewer("imgweb.html", "anim.gif")
     wait_for_image(page)
     assert page.evaluate("() => document.getElementById('img').naturalWidth") == 48
+    # The only thing a screen reader can truthfully say about a photo
+    assert page.get_attribute("#img", "alt") == "anim.gif"
 
 
 def test_an_svg_is_shown(viewer, page):
     viewer("imgweb.html", "icon.svg")
     wait_for_image(page)
-
-
-def test_the_image_is_labelled_with_the_file_name(viewer, page):
-    """The only thing a screen reader can truthfully say about a photo."""
-    viewer("imgweb.html", "anim.gif")
-    wait_for_image(page)
-    assert page.get_attribute("#img", "alt") == "anim.gif"
 
 
 def test_something_that_will_not_decode_says_so(viewer, page):

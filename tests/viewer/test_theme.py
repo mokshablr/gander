@@ -92,18 +92,12 @@ def contrast(a, b):
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("html,fixture", THEMED, ids=[p[0] for p in THEMED])
-def test_a_reading_page_goes_dark_when_asked(viewer, page, html, fixture):
+def test_a_reading_page_goes_dark_when_asked_and_light_again(viewer, page, html, fixture):
     page.emulate_media(color_scheme="dark")
     viewer(html, fixture)
     loaded(page)
     assert ground(page) < 0.2, f"{html} stayed light under a dark colour scheme"
-
-
-@pytest.mark.parametrize("html,fixture", THEMED, ids=[p[0] for p in THEMED])
-def test_a_reading_page_is_light_by_default(viewer, page, html, fixture):
     page.emulate_media(color_scheme="light")
-    viewer(html, fixture)
-    loaded(page)
     assert ground(page) > 0.5, f"{html} was dark under a light colour scheme"
 
 
@@ -151,27 +145,16 @@ def test_a_sheet_goes_dark_with_night_mode_whatever_the_system_says(viewer, page
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("html,fixture", FIXED_GROUND, ids=[p[0] for p in FIXED_GROUND])
-def test_a_document_ground_is_dark_in_both_schemes(viewer, page, html, fixture):
+def test_a_document_ground_is_the_same_dark_in_both_schemes(viewer, page, html, fixture):
+    grounds = {}
     for scheme in ("light", "dark"):
         page.emulate_media(color_scheme=scheme)
         viewer(html, fixture)
         loaded(page)
-        assert ground(page) < 0.25, \
+        grounds[scheme] = ground(page)
+        assert grounds[scheme] < 0.25, \
             f"{html} ground went light under {scheme}; the paper would vanish into it"
-
-
-@pytest.mark.parametrize("html,fixture", FIXED_GROUND, ids=[p[0] for p in FIXED_GROUND])
-def test_a_document_ground_does_not_move_with_the_scheme(viewer, page, html, fixture):
-    page.emulate_media(color_scheme="light")
-    viewer(html, fixture)
-    loaded(page)
-    light = ground(page)
-
-    page.emulate_media(color_scheme="dark")
-    page.reload()
-    loaded(page)
-
-    assert abs(light - ground(page)) < 0.02, \
+    assert abs(grounds["light"] - grounds["dark"]) < 0.02, \
         f"{html} ground shifted with the scheme; it is meant to be fixed"
 
 

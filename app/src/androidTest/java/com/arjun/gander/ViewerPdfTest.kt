@@ -40,6 +40,9 @@ class ViewerPdfTest {
                 scenario, "document.querySelectorAll('#pages .pg').length"
             )
             assertThat(slots).isEqualTo("6")
+            // Through the asset loader's host, not a content URI the page can't fetch
+            assertThat(WebViewProbe.text(scenario, "location.origin"))
+                .isEqualTo("https://appassets.androidplatform.net")
         }
     }
 
@@ -106,20 +109,6 @@ class ViewerPdfTest {
                 scenario, "document.querySelector('.vw-error-title').textContent"
             )
             assertThat(said).contains("not a PDF")
-        }
-    }
-
-    /**
-     * The document is served by the activity out of shouldInterceptRequest,
-     * from a content URI, with no network permission anywhere. That whole path
-     * exists only on a device.
-     */
-    @Test
-    fun theDocumentReachesThePageThroughTheAssetHost() {
-        openFixture("six-pages.pdf").use { scenario ->
-            WebViewProbe.await(scenario, "$DRAWN >= 1", "the first page to be drawn")
-            val origin = WebViewProbe.text(scenario, "location.origin")
-            assertThat(origin).isEqualTo("https://appassets.androidplatform.net")
         }
     }
 

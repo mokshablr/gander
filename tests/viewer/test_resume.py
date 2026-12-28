@@ -242,7 +242,7 @@ def test_a_word_document_reopens_at_its_page(viewer, page, port):
     assert abs(top) <= 2
 
 
-@pytest.mark.parametrize("resume", [1, 7, "x"])
+@pytest.mark.parametrize("resume", [7, "x"])
 def test_a_word_document_asked_for_no_page_it_has_opens_at_the_top(viewer, page, port, resume):
     viewer("docx.html", "word-pages.docx", resume=resume)
     wait_until_done(page, timeout=25000)

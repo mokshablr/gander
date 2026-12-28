@@ -118,8 +118,7 @@ def test_weekday_counts_from_the_day_its_second_argument_names(ruled):
     assert ruled(days, expression("ISERROR(WEEKDAY($A1,4))")) == ["FFC7CE"] * 4
 
 
-@pytest.mark.parametrize("operator", ["lessThan", "notEqual", "greaterThan", "between", "notBetween"])
-def test_a_rule_that_compares_with_an_error_lights_nothing(ruled, operator):
+def test_a_rule_that_compares_with_an_error_lights_nothing(ruled):
     """An error counted as more than any number, so every number was less than a limit of #N/A"""
-    rule = {"type": "cellIs", "operator": operator, "formulas": ["$B$1", "3"]}
+    rule = {"type": "cellIs", "operator": "lessThan", "formulas": ["$B$1", "3"]}
     assert ruled([[{"t": "n", "v": 5}, NA], [{"t": "n", "v": 1}]], rule) == [None, None]

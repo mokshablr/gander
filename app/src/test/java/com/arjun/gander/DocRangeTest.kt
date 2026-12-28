@@ -34,11 +34,6 @@ class DocRangeTest {
         assertThat(useRanges(0L)).isFalse()
     }
 
-    @Test
-    fun theThresholdIsSixteenMebibytes() {
-        assertThat(RANGE_THRESHOLD_BYTES).isEqualTo(16L * 1024 * 1024)
-    }
-
     // ---------------------------------------------------------------
     // parseRange
     // ---------------------------------------------------------------

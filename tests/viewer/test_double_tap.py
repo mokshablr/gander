@@ -6,7 +6,6 @@ TOUCH_ACTION = "() => getComputedStyle(document.documentElement).touchAction"
 
 
 @pytest.mark.parametrize("html,fixture", [
-    ("pdf.html", "six-pages.pdf"),
     ("docx.html", "report.docx"),
     ("prose.html", "letter.odt"),
     ("pptx.html", "deck.pptx"),

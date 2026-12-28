@@ -20,6 +20,26 @@ def pytest_addoption(parser):
         default=False,
         help="Rewrite the reference screenshots instead of comparing against them.",
     )
+    parser.addoption(
+        "--shard",
+        metavar="N/OF",
+        help="Run one share of the tests, such as 2/6, for CI to run the shares side by side.",
+    )
+
+
+def pytest_collection_modifyitems(config, items):
+    """
+    Every OFth test from the Nth on, rather than a run of files: the slow tests sit together in a
+    few files, and dealt out one at a time the shares take about as long as each other.
+    """
+    shard = config.getoption("--shard")
+    if not shard:
+        return
+    n, of = (int(part) for part in shard.split("/"))
+    if not 1 <= n <= of:
+        raise pytest.UsageError(f"--shard {shard}: there is no such share")
+    config.hook.pytest_deselected(items=[t for i, t in enumerate(items) if i % of != n - 1])
+    items[:] = items[n - 1::of]
 
 
 def pytest_configure(config):

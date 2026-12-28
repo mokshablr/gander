@@ -133,8 +133,7 @@ DRAWN_SCRIPTS = f"""<?xml version="1.0" encoding="UTF-8"?>
 DANGEROUS = "script, iframe, frame, object, embed, form, button, input, meta, base, link, style"
 
 
-@pytest.mark.parametrize("chapter", [0, 1, 2])
-def test_no_script_in_a_book_runs_however_it_is_written(viewer, page, made, fixture_path, chapter):
+def test_no_script_in_a_book_runs_however_it_is_written(viewer, page, made, fixture_path):
     """
     A chapter that is sound XHTML, one that is read as HTML, and a drawing in the reading
     order, each with script in every place markup has for it. None of it may run, none of
@@ -157,27 +156,28 @@ def test_no_script_in_a_book_runs_however_it_is_written(viewer, page, made, fixt
         },
     )
     open_book(viewer, page, book)
-    if chapter:
-        go_to(page, chapter)
-    page.wait_for_function(
-        "() => document.querySelector('#book').shadowRoot.querySelector('.after')"
-    )
     here = page.url
-    assert tap_all(page, ".tap, a, summary, text") > 0
-    page.wait_for_timeout(400)
+    for chapter in (0, 1, 2):
+        if chapter:
+            go_to(page, chapter)
+        page.wait_for_function(
+            "() => document.querySelector('#book').shadowRoot.querySelector('.after')"
+        )
+        assert tap_all(page, ".tap, a, summary, text") > 0
+        page.wait_for_timeout(400)
 
-    assert page.evaluate("() => window.__xss") is None
-    assert page.url == here
-    assert len(page.frames) == 1
-    assert in_book(page, "return root.querySelector('.vw-page').querySelectorAll(arg).length", DANGEROUS) == 0
-    assert in_book(
-        page,
-        """return [...root.querySelector('.vw-page').querySelectorAll('*')].flatMap(el =>
-             [...el.attributes].filter(a => /^on/i.test(a.name) ||
-               /^[\\s\\u0000-\\u0020]*(javascript|vbscript|data:text)/i.test(a.value.replace(/[\\t\\n\\r]/g, '')))
-               .map(a => el.localName + ' ' + a.name));""",
-    ) == []
-    assert "Text beside the scripts." in in_book(page, "return root.querySelector('.after').textContent")
+        assert page.evaluate("() => window.__xss") is None
+        assert page.url == here
+        assert len(page.frames) == 1
+        assert in_book(page, "return root.querySelector('.vw-page').querySelectorAll(arg).length", DANGEROUS) == 0
+        assert in_book(
+            page,
+            """return [...root.querySelector('.vw-page').querySelectorAll('*')].flatMap(el =>
+                 [...el.attributes].filter(a => /^on/i.test(a.name) ||
+                   /^[\\s\\u0000-\\u0020]*(javascript|vbscript|data:text)/i.test(a.value.replace(/[\\t\\n\\r]/g, '')))
+                   .map(a => el.localName + ' ' + a.name));""",
+        ) == []
+        assert "Text beside the scripts." in in_book(page, "return root.querySelector('.after').textContent")
 
 
 # ---------------------------------------------------------------------------

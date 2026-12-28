@@ -62,23 +62,15 @@ def wait_for_pictures(page):
     page.wait_for_timeout(100)
 
 
-def test_the_paper_turns_black_and_the_ink_turns_white(viewer, page):
+def test_the_page_turns_over_and_its_colours_keep_their_hue(viewer, page):
     seen = look(open_word(viewer, page))
     assert seen["paper"] == PAPER_OVER
     assert seen["deflt"] == DEFAULT_OVER
     assert seen["ink"] == INK_OVER
-
-
-def test_a_colour_keeps_its_hue(viewer, page):
-    assert look(open_word(viewer, page))["heading"] == HEADING_OVER
-
-
-def test_a_colour_given_only_by_the_theme_turns_over_too(viewer, page):
-    assert look(open_word(viewer, page))["themed"] == THEMED_OVER
-
-
-def test_shading_and_rules_turn_over(viewer, page):
-    seen = look(open_word(viewer, page))
+    assert seen["heading"] == HEADING_OVER
+    # A colour given only by the theme
+    assert seen["themed"] == THEMED_OVER
+    # Shading, and a rule
     assert seen["cell"] == SHADED_OVER
     assert seen["rule"] == RULE_OVER
 
@@ -97,17 +89,11 @@ def test_the_ground_is_black_with_a_line_at_each_page_edge(viewer, page):
     assert edges == [1, 1, 1, 1, 1, 2]
 
 
-def test_a_photograph_is_left_as_it_was(viewer, page):
-    open_word(viewer, page)
-    wait_for_pictures(page)
-    assert look(page)["pictures"][0] == "none"
-
-
-def test_a_picture_that_reads_as_paper_turns_over(viewer, page):
+def test_a_picture_that_reads_as_paper_turns_over_and_a_photograph_does_not(viewer, page):
     """A white-backed figure, and ink drawn on nothing, which shows the page through it."""
     open_word(viewer, page)
     wait_for_pictures(page)
-    assert look(page)["pictures"][1:] == [INVERT, INVERT]
+    assert look(page)["pictures"] == ["none", INVERT, INVERT]
 
 
 def test_nothing_turns_over_unless_night_mode_is_asked_for(viewer, page):

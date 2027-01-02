@@ -1072,7 +1072,8 @@
                 if (type !== undefined) {
                     slideMasterSpNode = warpObj["slideMasterTables"]["typeTable"][type];
                 } else {
-                    slideMasterSpNode = warpObj["slideMasterTables"]["idxTable"][idx];
+                    // Gander: a master numbers its own, so its text and not what has the same number there
+                    slideMasterSpNode = warpObj["slideMasterTables"]["typeTable"]["body"];
                 }
             } else {
                 if (type !== undefined) {
@@ -1618,6 +1619,7 @@
                     getSize(slideXfrmNode, slideLayoutXfrmNode, slideMasterXfrmNode) +
                     getBorder(node, pNode, false, "shape", warpObj) +
                     getShapeFill(node, pNode, false, warpObj, source) +
+                    cellPicturePlace(node["p:spPr"]["a:blipFill"]) +
                     " z-index: " + order + ";" + textPlace.style +
                     "transform: rotate(" + ((txtRotate !== undefined) ? txtRotate : 0) + "deg);" +
                     "'>";
@@ -2003,7 +2005,10 @@
                 }
                 //rtlStr = "";//"dir='"+isRTL+"'";
                 var styleText = "";
-                var marginsVer = getVerticalMargins(pNode, textBodyNode, type, idx, warpObj);
+                // Gander: worked out in pptx-shapes.js, from the size of the paragraph's first words
+                var vwLevel = (parseInt(getTextByPathList(pNode, ["a:pPr", "attrs", "lvl"])) || 0) + 1;
+                var vwSize = parseFloat(getFontSize(rNode !== undefined ? rNode[0] : pNode, textBodyNode, pFontStyle, vwLevel, type, warpObj));
+                var marginsVer = vwParagraphSpacing(pNode, textBodyNode, spNode, slideLayoutSpNode, slideMasterTextStyles, vwLevel, vwSize);
                 if (marginsVer != "") {
                     styleText = marginsVer;
                 }
@@ -2036,6 +2041,10 @@
                 text += "<div style='display: flex;" + sld_prg_width + sld_prg_height + "' class='slide-prgrph " + getHorizontalAlign(pNode, textBodyNode, idx, type, prg_dir, warpObj) + " " +
                     prg_dir + " " + cssName + "' >";
                 var buText_ary = genBuChar(pNode, i, spNode, textBodyNode, pFontStyle, idx, type, warpObj);
+                // Gander: none beside hidden words, which PowerPoint leaves over a picture of the real ones
+                if (rNode !== undefined && rNode.every(function (r) { return getTextByPathList(r, ["a:rPr", "a:noFill"]) !== undefined; })) {
+                    buText_ary = [];
+                }
                 var isBullate = (buText_ary[0] !== undefined && buText_ary[0] !== null && buText_ary[0] != "" ) ? true : false;
                 var bu_width = (buText_ary[1] !== undefined && buText_ary[1] !== null && isBullate) ? buText_ary[1] + buText_ary[2] : 0;
                 text += (buText_ary[0] !== undefined) ? buText_ary[0]:"";
@@ -2056,7 +2065,7 @@
                     var prgr_text = genSpanElement(pNode, undefined, spNode, textBodyNode, pFontStyle, slideLayoutSpNode, idx, type, 1, warpObj, isBullate);
                     if (isBullate) {
                         var txt_obj = $(prgr_text)
-                            .css({ 'position': 'absolute', 'float': 'left', 'white-space': 'nowrap', 'visibility': 'hidden' })
+                            .css({ 'position': 'absolute', 'float': 'left', 'white-space': 'pre', 'visibility': 'hidden' })
                             .appendTo($('body'));
                         total_text_len += txt_obj.outerWidth();
                         txt_obj.remove();
@@ -2068,7 +2077,7 @@
                         var prgr_text = genSpanElement(rNode[j], j, pNode, textBodyNode, pFontStyle, slideLayoutSpNode, idx, type, rNode.length, warpObj, isBullate);
                         if (isBullate) {
                             var txt_obj = $(prgr_text)
-                                .css({ 'position': 'absolute', 'float': 'left', 'white-space': 'nowrap', 'visibility': 'hidden'})
+                                .css({ 'position': 'absolute', 'float': 'left', 'white-space': 'pre', 'visibility': 'hidden'})
                                 .appendTo($('body'));
                             total_text_len += txt_obj.outerWidth();
                             txt_obj.remove();
@@ -3133,6 +3142,15 @@
                 tbl_bgFillschemeClr = getTextByPathList(thisTblStyle, ["a:wholeTbl", "a:tcStyle", "a:fill", "a:solidFill"]);
                 tbl_bgcolor = getSolidFill(tbl_bgFillschemeClr, undefined, undefined, warpObj);
             }
+            // Gander: a cell with no fill, or a picture with clear parts, shows the slide through it, so
+            // where a table has one, its style's fills go on the other cells and not behind them all
+            var seeThrough = [].concat(tableNode["a:tr"]).some(function (tr) {
+                return [].concat(tr["a:tc"] || []).some(vwOwnGround);
+            });
+            var wholeFill = getSolidFill(getTextByPathList(thisTblStyle, ["a:wholeTbl", "a:tcStyle", "a:fill", "a:solidFill"]), undefined, undefined, warpObj);
+            if (seeThrough && getTextByPathList(thisTblStyle, ["a:tblBg", "a:fillRef"]) === undefined) {
+                tbl_bgcolor = "";
+            }
             if (tbl_bgcolor !== "") {
                 tbl_bgcolor = "background-color: #" + tbl_bgcolor + ";";
             }
@@ -3321,7 +3339,11 @@
                     rowsStyl += ((row_borders !== undefined) ? row_borders : "");
                     rowsStyl += ((fontClrPr !== undefined) ? " color: #" + fontClrPr + ";" : "");
                     rowsStyl += ((fontWeight != "") ? " font-weight:" + fontWeight + ";" : "");
-                    if (fillColor !== undefined && fillColor != "") {
+                    if (seeThrough) {
+                        [].concat(trNodes[i]["a:tc"] || []).forEach(function (tc) {
+                            tc["vwStyleFill"] = fillColor || wholeFill;
+                        });
+                    } else if (fillColor !== undefined && fillColor != "") {
                         //rowsStyl += "background-color: rgba(" + hexToRgbNew(fillColor) + "," + colorOpacity + ");";
                         rowsStyl += "background-color: #" + fillColor + ";";
                     }
@@ -3461,6 +3483,11 @@
         // table with formulas a second time as cells that share one picture of the whole table,
         // each placing it to show its own part (a:fillRect), and every one showed its top left
         // corner. Kept apart from the picture, which the cells share as one CSS class.
+        function vwOwnGround(tc) {
+            var tcPr = tc["a:tcPr"] || {};
+            return tcPr["a:noFill"] !== undefined || tcPr["a:blipFill"] !== undefined;
+        }
+
         function cellPicturePlace(fill) {
             if (fill === undefined || fill["a:stretch"] === undefined) return "";
             var edges = function (path) {
@@ -3605,7 +3632,8 @@
             }
 
             //cell fill color theme
-            if (celFillColor == "" || celFillColor == "background-color: inherit;") {
+            if (celFillColor == "" && !vwOwnGround(tcNodes)) {
+                if (tcNodes["vwStyleFill"]) celFillColor = " background-color: #" + tcNodes["vwStyleFill"] + ";";
                 var bgFillschemeClr;
                 if (cellSource !== undefined)
                     bgFillschemeClr = getTextByPathList(thisTblStyle, [cellSource, "a:tcStyle", "a:fill", "a:solidFill"]);
@@ -4252,220 +4280,6 @@
                 return (isNaN(w) || isNaN(h)) ? "" : "width:" + w + "px; height:" + h + "px;";
             }
 
-        }
-        function getVerticalMargins(pNode, textBodyNode, type, idx, warpObj) {
-            //margin-top ; 
-            //a:pPr => a:spcBef => a:spcPts (/100) | a:spcPct (/?)
-            //margin-bottom
-            //a:pPr => a:spcAft => a:spcPts (/100) | a:spcPct (/?)
-            //+
-            //a:pPr =>a:lnSpc => a:spcPts (/?) | a:spcPct (/?)
-            //console.log("getVerticalMargins ", pNode, type,idx, warpObj)
-            //var lstStyle = textBodyNode["a:lstStyle"];
-            var lvl = 1
-            var spcBefNode = getTextByPathList(pNode, ["a:pPr", "a:spcBef", "a:spcPts", "attrs", "val"]);
-            var spcAftNode = getTextByPathList(pNode, ["a:pPr", "a:spcAft", "a:spcPts", "attrs", "val"]);
-            var lnSpcNode = getTextByPathList(pNode, ["a:pPr", "a:lnSpc", "a:spcPct", "attrs", "val"]);
-            var lnSpcNodeType = "Pct";
-            if (lnSpcNode === undefined) {
-                lnSpcNode = getTextByPathList(pNode, ["a:pPr", "a:lnSpc", "a:spcPts", "attrs", "val"]);
-                if (lnSpcNode !== undefined) {
-                    lnSpcNodeType = "Pts";
-                }
-            }
-            var lvlNode = getTextByPathList(pNode, ["a:pPr", "attrs", "lvl"]);
-            if (lvlNode !== undefined) {
-                lvl = parseInt(lvlNode) + 1;
-            }
-            var fontSize;
-            if (getTextByPathList(pNode, ["a:r"]) !== undefined) {
-                var fontSizeStr = getFontSize(pNode["a:r"], textBodyNode,undefined, lvl, type, warpObj);
-                if (fontSizeStr != "inherit") {
-                    fontSize = parseInt(fontSizeStr, "px"); //pt
-                }
-            }
-            //var spcBef = "";
-            //console.log("getVerticalMargins 1", fontSizeStr, fontSize, lnSpcNode, parseInt(lnSpcNode) / 100000, spcBefNode, spcAftNode)
-            // if(spcBefNode !== undefined){
-            //     spcBef = "margin-top:" + parseInt(spcBefNode)/100 + "pt;"
-            // }
-            // else{
-            //    //i did not found case with percentage 
-            //     spcBefNode = getTextByPathList(pNode, ["a:pPr", "a:spcBef", "a:spcPct","attrs","val"]);
-            //     if(spcBefNode !== undefined){
-            //         spcBef = "margin-top:" + parseInt(spcBefNode)/100 + "%;"
-            //     }
-            // }
-            //var spcAft = "";
-            // if(spcAftNode !== undefined){
-            //     spcAft = "margin-bottom:" + parseInt(spcAftNode)/100 + "pt;"
-            // }
-            // else{
-            //    //i did not found case with percentage 
-            //     spcAftNode = getTextByPathList(pNode, ["a:pPr", "a:spcAft", "a:spcPct","attrs","val"]);
-            //     if(spcAftNode !== undefined){
-            //         spcBef = "margin-bottom:" + parseInt(spcAftNode)/100 + "%;"
-            //     }
-            // }
-            // if(spcAftNode !== undefined){
-            //     //check in layout and then in master
-            // }
-            var isInLayoutOrMaster = true;
-            if(type == "shape" || type == "textBox"){
-                isInLayoutOrMaster = false;
-            }
-            if (isInLayoutOrMaster && (spcBefNode === undefined || spcAftNode === undefined || lnSpcNode === undefined)) {
-                //check in layout
-                if (idx !== undefined) {
-                    var laypPrNode = getTextByPathList(warpObj, ["slideLayoutTables", "idxTable", idx, "p:txBody", "a:p", (lvl - 1), "a:pPr"]);
-
-                    if (spcBefNode === undefined) {
-                        spcBefNode = getTextByPathList(laypPrNode, ["a:spcBef", "a:spcPts", "attrs", "val"]);
-                        // if(spcBefNode !== undefined){
-                        //     spcBef = "margin-top:" + parseInt(spcBefNode)/100 + "pt;"
-                        // } 
-                        // else{
-                        //    //i did not found case with percentage 
-                        //     spcBefNode = getTextByPathList(laypPrNode, ["a:spcBef", "a:spcPct","attrs","val"]);
-                        //     if(spcBefNode !== undefined){
-                        //         spcBef = "margin-top:" + parseInt(spcBefNode)/100 + "%;"
-                        //     }
-                        // }
-                    }
-
-                    if (spcAftNode === undefined) {
-                        spcAftNode = getTextByPathList(laypPrNode, ["a:spcAft", "a:spcPts", "attrs", "val"]);
-                        // if(spcAftNode !== undefined){
-                        //     spcAft = "margin-bottom:" + parseInt(spcAftNode)/100 + "pt;"
-                        // }
-                        // else{
-                        //    //i did not found case with percentage 
-                        //     spcAftNode = getTextByPathList(laypPrNode, ["a:spcAft", "a:spcPct","attrs","val"]);
-                        //     if(spcAftNode !== undefined){
-                        //         spcBef = "margin-bottom:" + parseInt(spcAftNode)/100 + "%;"
-                        //     }
-                        // }
-                    }
-
-                    if (lnSpcNode === undefined) {
-                        lnSpcNode = getTextByPathList(laypPrNode, ["a:lnSpc", "a:spcPct", "attrs", "val"]);
-                        if (lnSpcNode === undefined) {
-                            lnSpcNode = getTextByPathList(laypPrNode, ["a:pPr", "a:lnSpc", "a:spcPts", "attrs", "val"]);
-                            if (lnSpcNode !== undefined) {
-                                lnSpcNodeType = "Pts";
-                            }
-                        }
-                    }
-                }
-
-            }
-            if (isInLayoutOrMaster && (spcBefNode === undefined || spcAftNode === undefined || lnSpcNode === undefined)) {
-                //check in master
-                //slideMasterTextStyles
-                var slideMasterTextStyles = warpObj["slideMasterTextStyles"];
-                var dirLoc = "";
-                var lvl = "a:lvl" + lvl + "pPr";
-                switch (type) {
-                    case "title":
-                    case "ctrTitle":
-                        dirLoc = "p:titleStyle";
-                        break;
-                    case "body":
-                    case "obj":
-                    case "dt":
-                    case "ftr":
-                    case "sldNum":
-                    case "textBox":
-                    // case "shape":
-                        dirLoc = "p:bodyStyle";
-                        break;
-                    case "shape":
-                    //case "textBox":
-                    default:
-                        dirLoc = "p:otherStyle";
-                }
-                // if (type == "shape" || type == "textBox") {
-                //     lvl = "a:lvl1pPr";
-                // }
-                var inLvlNode = getTextByPathList(slideMasterTextStyles, [dirLoc, lvl]);
-                if (inLvlNode !== undefined) {
-                    if (spcBefNode === undefined) {
-                        spcBefNode = getTextByPathList(inLvlNode, ["a:spcBef", "a:spcPts", "attrs", "val"]);
-                        // if(spcBefNode !== undefined){
-                        //     spcBef = "margin-top:" + parseInt(spcBefNode)/100 + "pt;"
-                        // } 
-                        // else{
-                        //    //i did not found case with percentage 
-                        //     spcBefNode = getTextByPathList(inLvlNode, ["a:spcBef", "a:spcPct","attrs","val"]);
-                        //     if(spcBefNode !== undefined){
-                        //         spcBef = "margin-top:" + parseInt(spcBefNode)/100 + "%;"
-                        //     }
-                        // }
-                    }
-
-                    if (spcAftNode === undefined) {
-                        spcAftNode = getTextByPathList(inLvlNode, ["a:spcAft", "a:spcPts", "attrs", "val"]);
-                        // if(spcAftNode !== undefined){
-                        //     spcAft = "margin-bottom:" + parseInt(spcAftNode)/100 + "pt;"
-                        // }
-                        // else{
-                        //    //i did not found case with percentage 
-                        //     spcAftNode = getTextByPathList(inLvlNode, ["a:spcAft", "a:spcPct","attrs","val"]);
-                        //     if(spcAftNode !== undefined){
-                        //         spcBef = "margin-bottom:" + parseInt(spcAftNode)/100 + "%;"
-                        //     }
-                        // }
-                    }
-
-                    if (lnSpcNode === undefined) {
-                        lnSpcNode = getTextByPathList(inLvlNode, ["a:lnSpc", "a:spcPct", "attrs", "val"]);
-                        if (lnSpcNode === undefined) {
-                            lnSpcNode = getTextByPathList(inLvlNode, ["a:pPr", "a:lnSpc", "a:spcPts", "attrs", "val"]);
-                            if (lnSpcNode !== undefined) {
-                                lnSpcNodeType = "Pts";
-                            }
-                        }
-                    }
-                }
-            }
-            var spcBefor = 0, spcAfter = 0, spcLines = 0;
-            var marginTopBottomStr = "";
-            if (spcBefNode !== undefined) {
-                spcBefor = parseInt(spcBefNode) / 100;
-            }
-            if (spcAftNode !== undefined) {
-                spcAfter = parseInt(spcAftNode) / 100;
-            }
-            
-            if (lnSpcNode !== undefined && fontSize !== undefined) {
-                if (lnSpcNodeType == "Pts") {
-                    marginTopBottomStr += "padding-top: " + ((parseInt(lnSpcNode) / 100) - fontSize) + "px;";//+ "pt;";
-                } else {
-                    var fct = parseInt(lnSpcNode) / 100000;
-                    spcLines = fontSize * (fct - 1) - fontSize;// fontSize *
-                    var pTop = (fct > 1) ? spcLines : 0;
-                    var pBottom = (fct > 1) ? fontSize : 0;
-                    // marginTopBottomStr += "padding-top: " + spcLines + "pt;";
-                    // marginTopBottomStr += "padding-bottom: " + pBottom + "pt;";
-                    marginTopBottomStr += "padding-top: " + pBottom + "px;";// + "pt;";
-                    marginTopBottomStr += "padding-bottom: " + spcLines + "px;";// + "pt;";
-                }
-            }
-
-            //if (spcBefNode !== undefined || lnSpcNode !== undefined) {
-            marginTopBottomStr += "margin-top: " + (spcBefor - 1) + "px;";// + "pt;"; //margin-top: + spcLines // minus 1 - to fix space
-            //}
-            if (spcAftNode !== undefined || lnSpcNode !== undefined) {
-                //marginTopBottomStr += "margin-bottom: " + ((spcAfter - fontSize < 0) ? 0 : (spcAfter - fontSize)) + "pt;"; //margin-bottom: + spcLines
-                //marginTopBottomStr += "margin-bottom: " + spcAfter * (1 / 4) + "px;";// + "pt;";
-                marginTopBottomStr += "margin-bottom: " + spcAfter  + "px;";// + "pt;";
-            }
-
-            //console.log("getVerticalMargins 2 fontSize:", fontSize, "lnSpcNode:", lnSpcNode, "spcLines:", spcLines, "spcBefor:", spcBefor, "spcAfter:", spcAfter)
-            //console.log("getVerticalMargins 3 ", marginTopBottomStr, pNode, warpObj)
-
-            //return spcAft + spcBef;
-            return marginTopBottomStr;
         }
         function getHorizontalAlign(node, textBodyNode, idx, type, prg_dir, warpObj) {
             var algn = getTextByPathList(node, ["a:pPr", "attrs", "algn"]);
@@ -5213,7 +5027,9 @@
             //var is_noFill = getTextByPathList(node, ["p:spPr", "a:noFill"]);
             var is_noFill = getTextByPathList(lineNode, ["a:noFill"]);
             if (is_noFill !== undefined) {
-                return "hidden";
+                // Gander: a whole declaration, where the word alone ran into the one after it and
+                // both were thrown away, so a placeholder filled with a picture came out empty
+                return bType == "shape" && !isSvgMode ? "border: none;" : "hidden";
             }
 
             //console.log("lineNode: ", lineNode)
@@ -5788,6 +5604,14 @@
                     rot = rot + 90;
                 }
                 bgcolor = "background: linear-gradient(" + rot + "deg,";
+                // Gander: one that goes out in circles, from the middle of the rectangle it names
+                if (getTextByPathList(grdFill, ["a:path", "attrs", "path"]) == "circle") {
+                    var focus = getTextByPathList(grdFill, ["a:path", "a:fillToRect", "attrs"]) || {};
+                    var middle = function (start, end) {
+                        return ((parseInt(focus[start]) || 0) + 100000 - (parseInt(focus[end]) || 0)) / 2000 + "%";
+                    };
+                    bgcolor = "background: radial-gradient(circle farthest-corner at " + middle("l", "r") + " " + middle("t", "b") + ",";
+                }
                 for (var i = 0; i < gsLst.length; i++) {
                     if (i == gsLst.length - 1) {
                         //if (phClr === undefined) {
@@ -6058,7 +5882,8 @@
                 if (isSvgMode) {
                     return "none";
                 } else {
-                    return "background-color: inherit;";
+                    // Gander: see-through, where the slide's own colour hid whatever lay behind the box
+                    return "";
                 }
 
             }
@@ -7574,8 +7399,14 @@
                 };
                 var cropW = 1 - cut("l") - cut("r"), cropH = 1 - cut("t") - cut("b");
                 if (cropW <= 0 || cropH <= 0) cropW = cropH = 1;
-                var place = cropW == 1 && cropH == 1 && cut("l") == 0 && cut("t") == 0 ? 'width="1" height="1"' :
-                    'x="' + (-cut("l") / cropW) + '" y="' + (-cut("t") / cropH) + '" width="' + 1 / cropW + '" height="' + 1 / cropH + '"';
+                // Gander: and where the deck stretches it to, which can be well past the shape's edges
+                var rect = getTextByPathList(blipFillNode, ["a:stretch", "a:fillRect", "attrs"]) || {};
+                var edge = function (name) {
+                    return (parseInt(rect[name]) || 0) / 100000;
+                };
+                var wide = (1 - edge("l") - edge("r")) / cropW, high = (1 - edge("t") - edge("b")) / cropH;
+                var place = 'x="' + (edge("l") - cut("l") * wide) + '" y="' + (edge("t") - cut("t") * high) +
+                    '" width="' + Math.max(0, wide) + '" height="' + Math.max(0, high) + '"';
                 ptrn += '<image  xlink:href="' + fill + '" preserveAspectRatio="none" ' + place + ' ' + imgOpacity + ' ' + filterUrl + '></image>';
             }
             ptrn += '</pattern>';

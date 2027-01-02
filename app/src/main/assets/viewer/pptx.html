@@ -59,6 +59,10 @@
    * ordinary white-space would fold it into one.
    */
   #result .text-block { white-space: pre-wrap; }
+
+  /* A tab goes to the next whole inch, PowerPoint's own stops. On the body, as PPTXjs measures
+     a bullet's text there before it goes in. */
+  body { tab-size: 96px; }
   #result .slide { margin: 14px auto; box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
 
   /* PowerPoint draws a slide with no background on white, and PPTXjs draws none for a

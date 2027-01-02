@@ -1,8 +1,11 @@
 """A slide's shapes, and where the text in them goes: pptx-shapes.js, with PPTXjs calling it."""
 
+import io
 import re
+import zipfile
 
 import pytest
+from PIL import Image
 
 from helpers import rewritten, status_text, wait_until_done
 
@@ -232,7 +235,8 @@ def test_a_cells_text_keeps_its_margins_and_its_place_down_the_cell(draw, page):
     for cell in cells:
         assert cell["cell"] == pytest.approx([200, 60], abs=1)
     assert [c["left"] for c in cells[:4]] == pytest.approx([9.6, 9.6, 9.6, 48], abs=1)
-    assert top["above"] == pytest.approx(4.8, abs=3)
+    # The margin, and the share of a line's height that stands above its letters
+    assert top["above"] == pytest.approx(4.8 + 2, abs=3)
     assert middle["above"] == pytest.approx(middle["below"], abs=3)
     assert foot["below"] == pytest.approx(4.8, abs=3)
     assert given["above"] == pytest.approx(top["above"] - 4.8, abs=0.5)
@@ -277,3 +281,182 @@ def test_a_cells_text_has_the_room_its_column_gives(draw, page):
     draw(table(("", "Plain"), ("", "Plain")))
     wide = page.evaluate("() => [...document.querySelectorAll('#result td .slide-prgrph > div')].map((t) => t.getBoundingClientRect().width)")
     assert wide == [pytest.approx(200 - 19.2, abs=0.1)] * 2
+
+
+PICTURE = "ppt/media/picture.png"
+
+
+def body_box(inside, paragraphs, lst=""):
+    """A body placeholder that says where it is but not its outline, as PowerPoint saves one."""
+    return ('<p:sp><p:nvSpPr><p:cNvPr id="91" name="Body"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="77"/></p:nvPr></p:nvSpPr>'
+            f'<p:spPr><a:xfrm><a:off x="{100 * PX}" y="{100 * PX}"/><a:ext cx="{400 * PX}" cy="{200 * PX}"/></a:xfrm>{inside}</p:spPr>'
+            f'<p:txBody><a:bodyPr/><a:lstStyle>{lst}</a:lstStyle>{paragraphs}</p:txBody></p:sp>')
+
+
+@pytest.fixture
+def draw_pictured(viewer, page, made, fixture_path):
+    """Opens deck.pptx with these shapes on its first slide and a picture, red over blue, as rIdPic."""
+    def opened(*shapes):
+        picture = Image.new("RGB", (400, 200), (200, 40, 40))
+        picture.paste((40, 80, 200), (0, 100, 400, 200))
+        png = io.BytesIO()
+        picture.save(png, "PNG")
+        deck = rewritten(fixture_path("deck.pptx"), {
+            SLIDE: lambda xml: xml.replace("</p:spTree>", "".join(shapes) + "</p:spTree>"),
+            "ppt/slides/_rels/slide1.xml.rels": lambda xml: xml.replace(
+                "</Relationships>", '<Relationship Id="rIdPic" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+                                    'relationships/image" Target="../media/picture.png"/></Relationships>')})
+        out = io.BytesIO(deck)
+        with zipfile.ZipFile(out, "a") as z:
+            z.writestr(PICTURE, png.getvalue())
+        viewer("pptx.html", made("pictured.pptx", out.getvalue()))
+        page.wait_for_function("() => document.querySelectorAll('#result .slide').length >= 3", timeout=40000)
+        wait_until_done(page)
+    return opened
+
+
+def seen_at(page, points):
+    """The colours of the first slide at each point, in the slide's pixels."""
+    slide = page.locator("#result .slide").first
+    shot = Image.open(io.BytesIO(slide.screenshot())).convert("RGB")
+    return [shot.getpixel(point) for point in points]
+
+
+def is_near(seen, colour):
+    return all(abs(a - b) < 30 for a, b in zip(seen, colour))
+
+
+def test_a_body_kept_as_a_picture_is_drawn(draw_pictured, page):
+    """
+    A body with a formula in it is saved a second time as a picture of itself, over words that are
+    hidden. Its border, which is none, ran into the fill after it and the slide was left empty.
+    """
+    draw_pictured(body_box(
+        '<a:blipFill><a:blip r:embed="rIdPic"/><a:stretch><a:fillRect t="-100000"/></a:stretch></a:blipFill><a:ln w="15875"><a:noFill/></a:ln>',
+        '<a:p><a:r><a:rPr lang="en-US"><a:noFill/></a:rPr><a:t> </a:t></a:r></a:p>',
+        '<a:lvl1pPr><a:buChar char="&#8226;"/></a:lvl1pPr>'))
+    # Stretched to twice the box's height from above it, so the box shows the picture's lower half alone
+    for colour in seen_at(page, [(120, 110), (300, 200), (480, 290)]):
+        assert is_near(colour, (40, 80, 200)), colour
+    assert page.evaluate("""() => document.querySelector('#result div.block[_name="Body"]').innerText.trim()""") == ""
+
+
+def test_a_shapes_picture_is_stretched_to_where_the_deck_says(draw_pictured, page):
+    fill = '<a:blipFill><a:blip r:embed="rIdPic"/><a:stretch><a:fillRect t="50000"/></a:stretch></a:blipFill>'
+    draw_pictured(shape("Drawn", "rect", 200, 100, fill=fill, x=600))
+    above, red, blue = seen_at(page, [(700, 125), (700, 160), (700, 190)])
+    assert is_near(red, (200, 40, 40)) and is_near(blue, (40, 80, 200)), (red, blue)
+    assert not is_near(above, (200, 40, 40)) and not is_near(above, (40, 80, 200)), above
+
+
+def test_a_box_with_no_fill_shows_what_is_behind_it(draw, page):
+    """It took the slide's own colour, and hid any picture or shape of the design behind it."""
+    draw(shape("Behind", "rect", 200, 100),
+         body_box("", '<a:p><a:r><a:rPr lang="en-US" sz="800"/><a:t>over</a:t></a:r></a:p>'))
+    assert is_near(seen_at(page, [(290, 190)])[0], (0x33, 0x66, 0x99))
+
+
+def styled_table(cells, style):
+    """A table of one row, 200 by 100 pixels a cell, in a style of the deck's own."""
+    tcs = "".join(f'<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="en-US"/></a:p></a:txBody><a:tcPr>{c}</a:tcPr></a:tc>'
+                  for c in cells)
+    return ('<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="92" name="Table"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>'
+            f'<p:xfrm><a:off x="{100 * PX}" y="{100 * PX}"/><a:ext cx="{200 * len(cells) * PX}" cy="{100 * PX}"/></p:xfrm>'
+            '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl>'
+            f'<a:tblPr firstRow="1"><a:tableStyleId>{style}</a:tableStyleId></a:tblPr><a:tblGrid>'
+            + f'<a:gridCol w="{200 * PX}"/>' * len(cells) + f'</a:tblGrid><a:tr h="{100 * PX}">{tcs}</a:tr></a:tbl>'
+            '</a:graphicData></a:graphic></p:graphicFrame>')
+
+
+def test_a_cell_with_no_fill_shows_the_slide_and_not_its_tables_style(viewer, page, made, fixture_path):
+    style = "{11111111-2222-3333-4444-555555555555}"
+    green = '<a:tcStyle><a:tcBdr/><a:fill><a:solidFill><a:srgbClr val="28A046"/></a:solidFill></a:fill></a:tcStyle>'
+    with zipfile.ZipFile(fixture_path("deck.pptx")) as z:
+        assert "ppt/tableStyles.xml" in z.namelist()
+    deck = rewritten(fixture_path("deck.pptx"), {
+        SLIDE: lambda xml: xml.replace("</p:spTree>", styled_table(["", "<a:noFill/>"], style) + "</p:spTree>"),
+        "ppt/tableStyles.xml": lambda xml: (
+            '<a:tblStyleLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" def="' + style + '">'
+            f'<a:tblStyle styleId="{style}" styleName="Ours"><a:wholeTbl>{green}</a:wholeTbl><a:firstRow>{green}</a:firstRow>'
+            '</a:tblStyle></a:tblStyleLst>')})
+    viewer("pptx.html", made("table.pptx", deck))
+    page.wait_for_function("() => document.querySelectorAll('#result .slide').length >= 3", timeout=40000)
+    wait_until_done(page)
+    styled, clear = seen_at(page, [(200, 150), (400, 150)])
+    assert is_near(styled, (0x28, 0xA0, 0x46)), styled
+    assert clear == (255, 255, 255)
+
+
+def line_tops(page, name):
+    """Where each run of the block called [name] starts, and how far in, in pixels."""
+    return page.evaluate("""(name) => {
+      const block = document.querySelector(`#result div.block[_name="${name}"]`), at = block.getBoundingClientRect();
+      return [...block.querySelectorAll('.text-block')].map((run) => {
+        const r = run.getClientRects()[0];
+        return r ? [r.top + r.height / 2 - at.top, r.left - at.left] : null;
+      });
+    }""", name)
+
+
+def paragraph(text, inside="", size=2000):
+    return f'<a:p><a:pPr>{inside}</a:pPr><a:r><a:rPr lang="en-US" sz="{size}"/><a:t>{text}</a:t></a:r></a:p>'
+
+
+@pytest.mark.parametrize("inside, apart", [
+    # 20 pt is drawn 25 px tall, and a line is 1.2 times that
+    pytest.param("", 30, id="single"),
+    pytest.param('<a:lnSpc><a:spcPct val="200000"/></a:lnSpc>', 60, id="double"),
+    pytest.param('<a:lnSpc><a:spcPts val="3600"/></a:lnSpc>', 48, id="36 points"),
+    pytest.param('<a:spcBef><a:spcPct val="50000"/></a:spcBef>', 45, id="half a line before"),
+    pytest.param('<a:spcAft><a:spcPts val="1500"/></a:spcAft>', 50, id="15 points after"),
+])
+def test_paragraphs_stand_as_far_apart_as_the_deck_says(draw, page, inside, apart):
+    lines = "".join(paragraph(word, inside) for word in ("one", "two", "three"))
+    words = f"<p:txBody><a:bodyPr/><a:lstStyle/>{lines}</p:txBody></p:sp>"
+    draw(shape("Spaced", "rect", 400, 300).replace("</p:sp>", words))
+    tops = [top for top, _ in line_tops(page, "Spaced")]
+    assert [b - a for a, b in zip(tops, tops[1:])] == [pytest.approx(apart, abs=1)] * 2
+
+
+def test_the_first_paragraph_has_no_room_above_it(draw, page):
+    """The space before a paragraph is from the one above, so a box's first starts at its top."""
+    before = '<a:spcBef><a:spcPct val="50000"/></a:spcBef>'
+    draw("".join(shape(name, "rect", 400, 100).replace("</p:sp>", "<p:txBody><a:bodyPr/><a:lstStyle/>" + words + "</p:txBody></p:sp>")
+                 for name, words in (("Plain", paragraph("one")), ("Spaced", paragraph("one", before)))))
+    assert line_tops(page, "Spaced")[0][0] == pytest.approx(line_tops(page, "Plain")[0][0], abs=0.5)
+
+
+def test_a_second_column_hangs_from_its_top_as_the_masters_text_does(draw, page):
+    """It is numbered 2, as the master's date is, and was centred up and down as the date is."""
+    draw(body_box("", paragraph("one")).replace('type="body" idx="77"', 'sz="half" idx="2"'))
+    assert line_tops(page, "Body")[0][0] < 40
+
+
+def test_spaces_and_tabs_of_their_own_keep_their_room(draw, page):
+    """Headings are set over columns with runs of nothing else, each of which came out as one space."""
+    run = '<a:r><a:rPr lang="en-US" sz="1000"/><a:t>{}</a:t></a:r>'
+    words = "".join(run.format(t) for t in ("          ", "first", "\t\t", "second"))
+    draw(shape("Columns", "rect", 600, 100).replace(
+        "</p:sp>", f'<p:txBody><a:bodyPr lIns="0"/><a:lstStyle/><a:p>{words}</a:p></p:txBody></p:sp>'))
+    first, second = (line_tops(page, "Columns")[n][1] for n in (1, 3))
+    assert first > 25
+    assert second == pytest.approx(192, abs=1)
+
+
+@pytest.mark.parametrize("rect, middle", [
+    ('l="50000" t="50000" r="50000" b="50000"', (0.5, 0.5)),
+    ('l="0" t="0" r="100000" b="100000"', (0, 0)),
+])
+def test_a_round_background_goes_out_from_its_middle(viewer, page, made, fixture_path, rect, middle):
+    ground = ('<p:bg><p:bgPr><a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="C82828"/></a:gs><a:gs pos="100000">'
+              f'<a:srgbClr val="2850C8"/></a:gs></a:gsLst><a:path path="circle"><a:fillToRect {rect}/></a:path></a:gradFill>'
+              '<a:effectLst/></p:bgPr></p:bg>')
+    deck = rewritten(fixture_path("deck.pptx"), {SLIDE: lambda xml: re.sub(
+        r"(<p:cSld\b[^>]*>)(?:<p:bg>.*?</p:bg>)?", lambda m: m.group(1) + ground, xml, count=1, flags=re.S)})
+    viewer("pptx.html", made("round.pptx", deck))
+    page.wait_for_function("() => document.querySelectorAll('#result .slide').length >= 3", timeout=40000)
+    wait_until_done(page)
+    wide, high = page.evaluate("() => { const s = document.querySelector('#result .slide'); return [s.offsetWidth, s.offsetHeight]; }")
+    at_middle, far = seen_at(page, [(int(20 + (wide - 40) * middle[0]), int(20 + (high - 40) * middle[1])), (wide - 20, high - 20)])
+    assert is_near(at_middle, (0xC8, 0x28, 0x28)), at_middle
+    assert is_near(far, (0x28, 0x50, 0xC8)), far

@@ -101,13 +101,15 @@ get pptx/nv.d3.min.js   "$P/js/nv.d3.min.js"
 get pptx/pptxjs.js      "$P/js/pptxjs.js"
 # PPTXjs's own drawing of each preset shape goes first, 6,700 lines that Gander draws from the
 # format's definitions instead (the fourteenth change), so that the patch need not carry them.
+# So does its spacing of paragraphs (the twentieth).
 PPTXJS="$LIB/pptx/pptxjs.js"
 LC_ALL=C sed -e '/^                switch (shapType) {/,/^                }/d' \
   -e '/^        function shapePie(/,/^        }/d' -e '/^        function shapeGear(/,/^        }/d' \
   -e '/^        function shapeSnipRoundRect(/,/^        }/d' -e '/^        function shapePolygon(/,/^        }/d' \
+  -e '/^        function getVerticalMargins(/,/^        }/d' \
   "$PPTXJS" > "$PPTXJS.cut"
 mv "$PPTXJS.cut" "$PPTXJS"
-# Gander's seventeen changes to PPTXjs, each told in docs/VENDORED.md.
+# Gander's twenty-one changes to PPTXjs, each told in docs/VENDORED.md.
 # patch stops this script if upstream's file has moved under it, rather than the change
 # going quietly: on a line of its own, since set -e lets a command fail unnoticed on the
 # left of &&.

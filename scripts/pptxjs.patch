@@ -1,5 +1,5 @@
 diff --git a/app/src/main/assets/viewer/lib/pptx/pptxjs.js b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-index 6d9dfd2..f6b8aa8 100644
+index eb535f6..7621dd6 100644
 --- a/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 +++ b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 @@ -32,6 +32,7 @@
@@ -246,7 +246,17 @@ index 6d9dfd2..f6b8aa8 100644
                      isUserDrawnBg = true;
                  } else {
                      isUserDrawnBg = false;
-@@ -983,6 +1131,10 @@
+@@ -924,7 +1072,8 @@
+                 if (type !== undefined) {
+                     slideMasterSpNode = warpObj["slideMasterTables"]["typeTable"][type];
+                 } else {
+-                    slideMasterSpNode = warpObj["slideMasterTables"]["idxTable"][idx];
++                    // Gander: a master numbers its own, so its text and not what has the same number there
++                    slideMasterSpNode = warpObj["slideMasterTables"]["typeTable"]["body"];
+                 }
+             } else {
+                 if (type !== undefined) {
+@@ -983,6 +1132,10 @@
              //custGeom - Amir
              var custShapType = getTextByPathList(node, ["p:spPr", "a:custGeom"]);
  
@@ -257,7 +267,7 @@ index 6d9dfd2..f6b8aa8 100644
              var isFlipV = false;
              var isFlipH = false;
              var flip = "";
-@@ -1007,12 +1159,11 @@
+@@ -1007,12 +1160,11 @@
              var txtRotate;
              var txtXframeNode = getTextByPathList(node, ["p:txXfrm"]);
              if (txtXframeNode !== undefined) {
@@ -274,7 +284,7 @@ index 6d9dfd2..f6b8aa8 100644
              }
              //////////////////////////////////////////////////
              if (shapType !== undefined || custShapType !== undefined /*&& slideXfrmNode !== undefined*/) {
-@@ -1161,17 +1312,20 @@
+@@ -1161,17 +1313,20 @@
  
                  } 
                  ////////////////////////////////////////////////////////////////////////////////////////
@@ -301,7 +311,7 @@ index 6d9dfd2..f6b8aa8 100644
                  result += "</svg>";
  
                  result += "<div class='block " + getVerticalAlign(node, slideLayoutSpNode, slideMasterSpNode, type) + //block content
-@@ -1180,7 +1334,7 @@
+@@ -1180,7 +1335,7 @@
                      "' style='" +
                      getPosition(slideXfrmNode, pNode, slideLayoutXfrmNode, slideMasterXfrmNode, sType) +
                      getSize(slideXfrmNode, slideLayoutXfrmNode, slideMasterXfrmNode) +
@@ -310,7 +320,7 @@ index 6d9dfd2..f6b8aa8 100644
                      "transform: rotate(" + ((txtRotate !== undefined) ? txtRotate : 0) + "deg);" +
                      "'>";
  
-@@ -1189,7 +1343,7 @@
+@@ -1189,7 +1344,7 @@
                      if (type != "diagram" && type != "textBox") {
                          type = "shape";
                      }
@@ -319,7 +329,7 @@ index 6d9dfd2..f6b8aa8 100644
                  }
                  result += "</div>";
              } else if (custShapType !== undefined) {
-@@ -1440,7 +1594,7 @@
+@@ -1440,7 +1595,7 @@
                      "' style='" +
                      getPosition(slideXfrmNode, pNode, slideLayoutXfrmNode, slideMasterXfrmNode, sType) +
                      getSize(slideXfrmNode, slideLayoutXfrmNode, slideMasterXfrmNode) +
@@ -328,7 +338,7 @@ index 6d9dfd2..f6b8aa8 100644
                      "transform: rotate(" + ((txtRotate !== undefined) ? txtRotate : 0) + "deg);" +
                      "'>";
  
-@@ -1449,7 +1603,7 @@
+@@ -1449,7 +1604,7 @@
                      if (type != "diagram" && type != "textBox") {
                          type = "shape";
                      }
@@ -337,11 +347,12 @@ index 6d9dfd2..f6b8aa8 100644
                  }
                  result += "</div>";
  
-@@ -1464,13 +1618,13 @@
+@@ -1464,13 +1619,14 @@
                      getSize(slideXfrmNode, slideLayoutXfrmNode, slideMasterXfrmNode) +
                      getBorder(node, pNode, false, "shape", warpObj) +
                      getShapeFill(node, pNode, false, warpObj, source) +
 -                    " z-index: " + order + ";" +
++                    cellPicturePlace(node["p:spPr"]["a:blipFill"]) +
 +                    " z-index: " + order + ";" + textPlace.style +
                      "transform: rotate(" + ((txtRotate !== undefined) ? txtRotate : 0) + "deg);" +
                      "'>";
@@ -353,7 +364,7 @@ index 6d9dfd2..f6b8aa8 100644
                  }
                  result += "</div>";
  
-@@ -1615,13 +1769,20 @@
+@@ -1615,13 +1771,20 @@
              //console.log(node)
              //////////////////////////////////////////////////////////////////////////
              mimeType = getMimeType(imgFileExt);
@@ -376,7 +387,7 @@ index 6d9dfd2..f6b8aa8 100644
              } else if ((vdoNode !== undefined || audioNode !== undefined) && mediaProcess && mediaSupportFlag) {
                  if (vdoNode !== undefined && !isVdeoLink) {
                      rtrnData += "<video  src='" + vdoBlob + "' controls style='width: 100%; height: 100%'>Your browser does not support the video tag.</video>";
-@@ -1645,6 +1806,50 @@
+@@ -1645,6 +1808,50 @@
              return rtrnData;
          }
  
@@ -427,7 +438,7 @@ index 6d9dfd2..f6b8aa8 100644
          function processGraphicFrameNode(node, warpObj, source, sType) {
  
              var result = "";
-@@ -1668,7 +1873,12 @@
+@@ -1668,7 +1875,12 @@
                          oleObjNode = getTextByPathList(node, ["a:graphic", "a:graphicData", "p:oleObj"]);
                      }
                      //console.log("node:", node, "oleObjNode:", oleObjNode)
@@ -441,7 +452,7 @@ index 6d9dfd2..f6b8aa8 100644
                          result = processGroupSpNode(oleObjNode, warpObj, source);
                      }
                      break;
-@@ -1678,6 +1888,45 @@
+@@ -1678,6 +1890,45 @@
              return result;
          }
  
@@ -487,7 +498,7 @@ index 6d9dfd2..f6b8aa8 100644
          function processSpPrNode(node, warpObj) {
  
              /*
-@@ -1700,7 +1949,7 @@
+@@ -1700,7 +1951,7 @@
          }
  
          var is_first_br = false;
@@ -496,7 +507,7 @@ index 6d9dfd2..f6b8aa8 100644
              var text = "";
              var slideMasterTextStyles = warpObj["slideMasterTextStyles"];
  
-@@ -1731,6 +1980,10 @@
+@@ -1731,6 +1982,10 @@
                  if (rNode !== undefined && fldNode !== undefined) {
                      fldNode = (fldNode.constructor === Array) ? fldNode : [fldNode];
                      rNode = rNode.concat(fldNode)
@@ -507,7 +518,19 @@ index 6d9dfd2..f6b8aa8 100644
                  }
                  if (rNode !== undefined && brNode !== undefined) {
                      is_first_br = true;
-@@ -1776,6 +2029,9 @@
+@@ -1750,7 +2005,10 @@
+                 }
+                 //rtlStr = "";//"dir='"+isRTL+"'";
+                 var styleText = "";
+-                var marginsVer = getVerticalMargins(pNode, textBodyNode, type, idx, warpObj);
++                // Gander: worked out in pptx-shapes.js, from the size of the paragraph's first words
++                var vwLevel = (parseInt(getTextByPathList(pNode, ["a:pPr", "attrs", "lvl"])) || 0) + 1;
++                var vwSize = parseFloat(getFontSize(rNode !== undefined ? rNode[0] : pNode, textBodyNode, pFontStyle, vwLevel, type, warpObj));
++                var marginsVer = vwParagraphSpacing(pNode, textBodyNode, spNode, slideLayoutSpNode, slideMasterTextStyles, vwLevel, vwSize);
+                 if (marginsVer != "") {
+                     styleText = marginsVer;
+                 }
+@@ -1776,10 +2034,17 @@
                  var prg_height_node;// = getTextByPathList(spNode, ["p:spPr", "a:xfrm", "a:ext", "attrs", "cy"]);
                  var sld_prg_width = ((prg_width_node !== undefined) ? ("width:" + (parseInt(prg_width_node) * slideFactor) + "px;") : "width:inherit;");
                  var sld_prg_height = ((prg_height_node !== undefined) ? ("height:" + (parseInt(prg_height_node) * slideFactor) + "px;") : "");
@@ -517,7 +540,33 @@ index 6d9dfd2..f6b8aa8 100644
                  var prg_dir = getPregraphDir(pNode, textBodyNode, idx, type, warpObj);
                  text += "<div style='display: flex;" + sld_prg_width + sld_prg_height + "' class='slide-prgrph " + getHorizontalAlign(pNode, textBodyNode, idx, type, prg_dir, warpObj) + " " +
                      prg_dir + " " + cssName + "' >";
-@@ -1821,6 +2077,7 @@
+                 var buText_ary = genBuChar(pNode, i, spNode, textBodyNode, pFontStyle, idx, type, warpObj);
++                // Gander: none beside hidden words, which PowerPoint leaves over a picture of the real ones
++                if (rNode !== undefined && rNode.every(function (r) { return getTextByPathList(r, ["a:rPr", "a:noFill"]) !== undefined; })) {
++                    buText_ary = [];
++                }
+                 var isBullate = (buText_ary[0] !== undefined && buText_ary[0] !== null && buText_ary[0] != "" ) ? true : false;
+                 var bu_width = (buText_ary[1] !== undefined && buText_ary[1] !== null && isBullate) ? buText_ary[1] + buText_ary[2] : 0;
+                 text += (buText_ary[0] !== undefined) ? buText_ary[0]:"";
+@@ -1800,7 +2065,7 @@
+                     var prgr_text = genSpanElement(pNode, undefined, spNode, textBodyNode, pFontStyle, slideLayoutSpNode, idx, type, 1, warpObj, isBullate);
+                     if (isBullate) {
+                         var txt_obj = $(prgr_text)
+-                            .css({ 'position': 'absolute', 'float': 'left', 'white-space': 'nowrap', 'visibility': 'hidden' })
++                            .css({ 'position': 'absolute', 'float': 'left', 'white-space': 'pre', 'visibility': 'hidden' })
+                             .appendTo($('body'));
+                         total_text_len += txt_obj.outerWidth();
+                         txt_obj.remove();
+@@ -1812,7 +2077,7 @@
+                         var prgr_text = genSpanElement(rNode[j], j, pNode, textBodyNode, pFontStyle, slideLayoutSpNode, idx, type, rNode.length, warpObj, isBullate);
+                         if (isBullate) {
+                             var txt_obj = $(prgr_text)
+-                                .css({ 'position': 'absolute', 'float': 'left', 'white-space': 'nowrap', 'visibility': 'hidden'})
++                                .css({ 'position': 'absolute', 'float': 'left', 'white-space': 'pre', 'visibility': 'hidden'})
+                                 .appendTo($('body'));
+                             total_text_len += txt_obj.outerWidth();
+                             txt_obj.remove();
+@@ -1821,6 +2086,7 @@
                      }
                  }
  
@@ -525,7 +574,7 @@ index 6d9dfd2..f6b8aa8 100644
                  prg_width_node = parseInt(prg_width_node) * slideFactor - bu_width - mrgin_val;
                  if (isBullate) {
                      //get prg_width_node if there is a bulltes
-@@ -1831,6 +2088,12 @@
+@@ -1831,6 +2097,12 @@
                      }
                  }
                  var prg_width = ((prg_width_node !== undefined) ? ("width:" + (prg_width_node )) + "px;" : "width:inherit;");
@@ -538,7 +587,7 @@ index 6d9dfd2..f6b8aa8 100644
                  text += "<div style='height: 100%;direction: initial;overflow-wrap:break-word;word-wrap: break-word;" + prg_width + margin + "' >";
                  text += prgrph_text;
                  text += "</div>";
-@@ -2434,6 +2697,12 @@
+@@ -2434,6 +2706,12 @@
  
                  is_first_br = true;
              }
@@ -551,7 +600,36 @@ index 6d9dfd2..f6b8aa8 100644
              if (typeof text !== 'string') {
                  text = getTextByPathList(node, ["a:fld", "a:t"]);
                  if (typeof text !== 'string') {
-@@ -3110,7 +3379,7 @@
+@@ -2864,6 +3142,15 @@
+                 tbl_bgFillschemeClr = getTextByPathList(thisTblStyle, ["a:wholeTbl", "a:tcStyle", "a:fill", "a:solidFill"]);
+                 tbl_bgcolor = getSolidFill(tbl_bgFillschemeClr, undefined, undefined, warpObj);
+             }
++            // Gander: a cell with no fill, or a picture with clear parts, shows the slide through it, so
++            // where a table has one, its style's fills go on the other cells and not behind them all
++            var seeThrough = [].concat(tableNode["a:tr"]).some(function (tr) {
++                return [].concat(tr["a:tc"] || []).some(vwOwnGround);
++            });
++            var wholeFill = getSolidFill(getTextByPathList(thisTblStyle, ["a:wholeTbl", "a:tcStyle", "a:fill", "a:solidFill"]), undefined, undefined, warpObj);
++            if (seeThrough && getTextByPathList(thisTblStyle, ["a:tblBg", "a:fillRef"]) === undefined) {
++                tbl_bgcolor = "";
++            }
+             if (tbl_bgcolor !== "") {
+                 tbl_bgcolor = "background-color: #" + tbl_bgcolor + ";";
+             }
+@@ -3052,7 +3339,11 @@
+                     rowsStyl += ((row_borders !== undefined) ? row_borders : "");
+                     rowsStyl += ((fontClrPr !== undefined) ? " color: #" + fontClrPr + ";" : "");
+                     rowsStyl += ((fontWeight != "") ? " font-weight:" + fontWeight + ";" : "");
+-                    if (fillColor !== undefined && fillColor != "") {
++                    if (seeThrough) {
++                        [].concat(trNodes[i]["a:tc"] || []).forEach(function (tc) {
++                            tc["vwStyleFill"] = fillColor || wholeFill;
++                        });
++                    } else if (fillColor !== undefined && fillColor != "") {
+                         //rowsStyl += "background-color: rgba(" + hexToRgbNew(fillColor) + "," + colorOpacity + ");";
+                         rowsStyl += "background-color: #" + fillColor + ";";
+                     }
+@@ -3110,7 +3401,7 @@
                                          }
                                      }
  
@@ -560,7 +638,7 @@ index 6d9dfd2..f6b8aa8 100644
                                      var text = cellParmAry[0];
                                      var colStyl = cellParmAry[1];
                                      var cssName = cellParmAry[2];
-@@ -3167,7 +3436,7 @@
+@@ -3167,7 +3458,7 @@
                              }
  
  
@@ -569,7 +647,7 @@ index 6d9dfd2..f6b8aa8 100644
                              var text = cellParmAry[0];
                              var colStyl = cellParmAry[1];
                              var cssName = cellParmAry[2];
-@@ -3188,7 +3457,35 @@
+@@ -3188,7 +3479,40 @@
              return tableHtml;
          }
          
@@ -578,6 +656,11 @@ index 6d9dfd2..f6b8aa8 100644
 +        // table with formulas a second time as cells that share one picture of the whole table,
 +        // each placing it to show its own part (a:fillRect), and every one showed its top left
 +        // corner. Kept apart from the picture, which the cells share as one CSS class.
++        function vwOwnGround(tc) {
++            var tcPr = tc["a:tcPr"] || {};
++            return tcPr["a:noFill"] !== undefined || tcPr["a:blipFill"] !== undefined;
++        }
++
 +        function cellPicturePlace(fill) {
 +            if (fill === undefined || fill["a:stretch"] === undefined) return "";
 +            var edges = function (path) {
@@ -606,7 +689,7 @@ index 6d9dfd2..f6b8aa8 100644
              //thisTblStyle["a:band1V"] => thisTblStyle[cellSource]
              //text, cell-width, cell-borders, 
              //var text = genTextBody(tcNodes["a:txBody"], tcNodes, undefined, undefined, undefined, undefined, warpObj);//tableStyles
-@@ -3220,7 +3517,16 @@
+@@ -3220,7 +3544,16 @@
              }
              
  
@@ -624,7 +707,7 @@ index 6d9dfd2..f6b8aa8 100644
  
              if (total_col_width != 0 /*&& row_idx == 0*/) {
                  colWidth = parseInt(total_col_width) * slideFactor;
-@@ -3295,6 +3601,7 @@
+@@ -3295,10 +3628,12 @@
                      "p:spPr": getCelFill
                  };
                  celFillColor = getShapeFill(cellObj, undefined, false, warpObj, "slide")
@@ -632,7 +715,13 @@ index 6d9dfd2..f6b8aa8 100644
              }
  
              //cell fill color theme
-@@ -3373,9 +3680,12 @@
+-            if (celFillColor == "" || celFillColor == "background-color: inherit;") {
++            if (celFillColor == "" && !vwOwnGround(tcNodes)) {
++                if (tcNodes["vwStyleFill"]) celFillColor = " background-color: #" + tcNodes["vwStyleFill"] + ";";
+                 var bgFillschemeClr;
+                 if (cellSource !== undefined)
+                     bgFillschemeClr = getTextByPathList(thisTblStyle, [cellSource, "a:tcStyle", "a:fill", "a:solidFill"]);
+@@ -3373,9 +3708,12 @@
              var plotArea = getTextByPathList(content, ["c:chartSpace", "c:chart", "c:plotArea"]);
  
              var chartData = null;
@@ -645,7 +734,7 @@ index 6d9dfd2..f6b8aa8 100644
                          chartData = {
                              "type": "createChart",
                              "data": {
-@@ -3385,15 +3695,27 @@
+@@ -3385,15 +3723,27 @@
                              }
                          };
                          break;
@@ -674,7 +763,7 @@ index 6d9dfd2..f6b8aa8 100644
                          break;
                      case "c:pieChart":
                          chartData = {
-@@ -3401,7 +3723,8 @@
+@@ -3401,7 +3751,8 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pieChart",
@@ -684,7 +773,7 @@ index 6d9dfd2..f6b8aa8 100644
                              }
                          };
                          break;
-@@ -3411,11 +3734,26 @@
+@@ -3411,11 +3762,26 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pie3DChart",
@@ -712,7 +801,7 @@ index 6d9dfd2..f6b8aa8 100644
                          chartData = {
                              "type": "createChart",
                              "data": {
-@@ -3443,6 +3781,57 @@
+@@ -3443,6 +3809,57 @@
                  }
              }
  
@@ -770,7 +859,7 @@ index 6d9dfd2..f6b8aa8 100644
              if (chartData !== null) {
                  MsgQueue.push(chartData);
              }
-@@ -3451,6 +3840,281 @@
+@@ -3451,6 +3868,281 @@
              return result;
          }
  
@@ -1052,7 +1141,7 @@ index 6d9dfd2..f6b8aa8 100644
          function genDiagram(node, warpObj, source, sType) {
              //console.log(warpObj)
              //readXmlFile(zip, sldFileName)
-@@ -4030,7 +4694,9 @@
+@@ -3816,7 +4508,9 @@
                  typeface = getTextByPathList(fontSchemeNode, [fontGrup, "a:latin", "attrs", "typeface"]);
              }
  
@@ -1063,7 +1152,43 @@ index 6d9dfd2..f6b8aa8 100644
          }
  
          function getFontColorPr(node, pNode, lstStyle, pFontStyle, lvl, idx, type, warpObj) {
-@@ -6323,6 +6989,12 @@
+@@ -4333,7 +5027,9 @@
+             //var is_noFill = getTextByPathList(node, ["p:spPr", "a:noFill"]);
+             var is_noFill = getTextByPathList(lineNode, ["a:noFill"]);
+             if (is_noFill !== undefined) {
+-                return "hidden";
++                // Gander: a whole declaration, where the word alone ran into the one after it and
++                // both were thrown away, so a placeholder filled with a picture came out empty
++                return bType == "shape" && !isSvgMode ? "border: none;" : "hidden";
+             }
+ 
+             //console.log("lineNode: ", lineNode)
+@@ -4908,6 +5604,14 @@
+                     rot = rot + 90;
+                 }
+                 bgcolor = "background: linear-gradient(" + rot + "deg,";
++                // Gander: one that goes out in circles, from the middle of the rectangle it names
++                if (getTextByPathList(grdFill, ["a:path", "attrs", "path"]) == "circle") {
++                    var focus = getTextByPathList(grdFill, ["a:path", "a:fillToRect", "attrs"]) || {};
++                    var middle = function (start, end) {
++                        return ((parseInt(focus[start]) || 0) + 100000 - (parseInt(focus[end]) || 0)) / 2000 + "%";
++                    };
++                    bgcolor = "background: radial-gradient(circle farthest-corner at " + middle("l", "r") + " " + middle("t", "b") + ",";
++                }
+                 for (var i = 0; i < gsLst.length; i++) {
+                     if (i == gsLst.length - 1) {
+                         //if (phClr === undefined) {
+@@ -5178,7 +5882,8 @@
+                 if (isSvgMode) {
+                     return "none";
+                 } else {
+-                    return "background-color: inherit;";
++                    // Gander: see-through, where the slide's own colour hid whatever lay behind the box
++                    return "";
+                 }
+ 
+             }
+@@ -6109,6 +6814,12 @@
              return color;
          }
  
@@ -1076,7 +1201,7 @@ index 6d9dfd2..f6b8aa8 100644
          function extractChartData(serNode) {
  
              var dataMat = new Array();
-@@ -6347,18 +7019,18 @@
+@@ -6133,18 +6844,18 @@
              } else {
                  eachElement(serNode, function (innerNode, index) {
                      var dataRow = new Array();
@@ -1098,7 +1223,7 @@ index 6d9dfd2..f6b8aa8 100644
                              return "";
                          });
                      }
-@@ -6882,12 +7554,29 @@
+@@ -6668,12 +7379,35 @@
  
                  ptrn += fillterNode;
              }
@@ -1123,13 +1248,19 @@ index 6d9dfd2..f6b8aa8 100644
 +                };
 +                var cropW = 1 - cut("l") - cut("r"), cropH = 1 - cut("t") - cut("b");
 +                if (cropW <= 0 || cropH <= 0) cropW = cropH = 1;
-+                var place = cropW == 1 && cropH == 1 && cut("l") == 0 && cut("t") == 0 ? 'width="1" height="1"' :
-+                    'x="' + (-cut("l") / cropW) + '" y="' + (-cut("t") / cropH) + '" width="' + 1 / cropW + '" height="' + 1 / cropH + '"';
++                // Gander: and where the deck stretches it to, which can be well past the shape's edges
++                var rect = getTextByPathList(blipFillNode, ["a:stretch", "a:fillRect", "attrs"]) || {};
++                var edge = function (name) {
++                    return (parseInt(rect[name]) || 0) / 100000;
++                };
++                var wide = (1 - edge("l") - edge("r")) / cropW, high = (1 - edge("t") - edge("b")) / cropH;
++                var place = 'x="' + (edge("l") - cut("l") * wide) + '" y="' + (edge("t") - cut("t") * high) +
++                    '" width="' + Math.max(0, wide) + '" height="' + Math.max(0, high) + '"';
 +                ptrn += '<image  xlink:href="' + fill + '" preserveAspectRatio="none" ' + place + ' ' + imgOpacity + ' ' + filterUrl + '></image>';
              }
              ptrn += '</pattern>';
  
-@@ -6916,7 +7605,15 @@
+@@ -6702,7 +7436,15 @@
  
          function processMsgQueue(queue) {
              for (var i = 0; i < queue.length; i++) {
@@ -1145,7 +1276,7 @@ index 6d9dfd2..f6b8aa8 100644
              }
          }
  
-@@ -6937,16 +7634,63 @@
+@@ -6723,16 +7465,63 @@
                      chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
                      break;
                  case "barChart":
@@ -1211,7 +1342,7 @@ index 6d9dfd2..f6b8aa8 100644
                      break;
                  case "areaChart":
                      data = chartData;
-@@ -6978,13 +7722,30 @@
+@@ -6764,13 +7553,30 @@
  
              if (chart !== null) {
  
@@ -1244,7 +1375,7 @@ index 6d9dfd2..f6b8aa8 100644
                  isDone = true;
              }
  
-@@ -7153,40 +7914,16 @@
+@@ -6939,40 +7745,16 @@
              }
              return aNum;
          }
@@ -1268,11 +1399,7 @@ index 6d9dfd2..f6b8aa8 100644
 -                c = (chunk & 4032) >> 6;
 -                d = chunk & 63;
 -                base64 += encodings[a] + encodings[b] + encodings[c] + encodings[d];
-+            var binary = [];
-+            // In 32 KB pieces, because apply passes each byte as an argument and engines cap how many.
-+            for (var i = 0; i < bytes.length; i += 0x8000) {
-+                binary.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)));
-             }
+-            }
 -
 -            if (byteRemainder == 1) {
 -                chunk = bytes[mainLength];
@@ -1288,6 +1415,11 @@ index 6d9dfd2..f6b8aa8 100644
 -            }
 -
 -            return base64;
++            var binary = [];
++            // In 32 KB pieces, because apply passes each byte as an argument and engines cap how many.
++            for (var i = 0; i < bytes.length; i += 0x8000) {
++                binary.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)));
++            }
 +            return btoa(binary.join(""));
          }
  

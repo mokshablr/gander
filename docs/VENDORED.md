@@ -28,7 +28,7 @@ commit.
 | `purify.min.js` | DOMPurify | 3.4.17 | Apache-2.0 or MPL-2.0 dual | https://github.com/cure53/DOMPurify |
 | `katex/katex.min.js`, `katex/katex.min.css` | KaTeX | 0.19.1 | MIT | https://github.com/KaTeX/KaTeX |
 | `katex/fonts/` (12 of 20 files) | KaTeX fonts | 0.19.1 | SIL OFL 1.1 | https://github.com/KaTeX/katex-fonts |
-| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with seventeen changes (below) | MIT | https://github.com/meshesha/PPTXjs |
+| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with twenty-one changes (below) | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/presets.js` | Apache POI (its copy of ECMA-376's preset shapes, packed by `scripts/make-pptx-presets.py`) | 6.0.1 | Apache-2.0 | https://github.com/apache/poi |
 | `pptx/filereader.js` | FileReader.js (PPTXjs bundle) | 0.99 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/jquery.min.js` | jQuery | 1.11.3 | MIT | https://github.com/jquery/jquery |
@@ -255,10 +255,10 @@ an older engine's parser never reaches `window.onerror`, where its complaint wou
 error card up over the deck. Below 80 the import fails, and the pictures keep their boxes.
 `test_pptx.py` checks both.
 
-## PPTXjs's seventeen changes
+## PPTXjs's twenty-one changes
 
-`pptx/pptxjs.js` is upstream's 1.21.1 with seventeen changes, all but a cut the fourteenth
-describes in `scripts/pptxjs.patch`, which `fetch-viewer-libs.sh` applies after each fetch,
+`pptx/pptxjs.js` is upstream's 1.21.1 with twenty-one changes, all but the cuts the fourteenth
+and the twentieth describe in `scripts/pptxjs.patch`, which `fetch-viewer-libs.sh` applies after each fetch,
 stopping if upstream's file has moved under it. Everything else is still put right from outside,
 in `pptx.js`, as the package opens.
 
@@ -440,6 +440,36 @@ margins, its text at the top unless its `anchor` says otherwise, and its own `ve
 text set down the page. Text without a bullet fills the room it is drawn in, as a table can be
 drawn wider than its columns add up to, and a word too long for its line by up to 15%, or 20
 pixels, runs on whole, since a phone's fonts can be wider than the deck's. `test_pptx_shapes.py` checks each.
+
+The eighteenth, marked `Gander:`, is what hid things on a slide. `getBorder` gave the one word
+`hidden` for a shape with no line, which ran into the fill written after it in the same `style`,
+and the browser threw both away. A placeholder that names its place but not its outline is drawn
+that way, and PowerPoint saves a body with formulas as such a placeholder filled with a picture of
+itself, so those slides were blank under their titles. The picture is now placed by
+`cellPicturePlace`, as a cell's is, and a bullet beside words that are all hidden is left out. A
+box with no fill took the slide's own colour and covered whatever lay behind it; it is now
+see-through. A shape's picture fill is stretched to its `a:fillRect`, in `getSvgImagePattern`.
+A placeholder with no type takes
+what its layout leaves out from the master's body, in `processSpNode`, not from whatever the master
+gives the same number: a second column was centred as the master's date is. `test_pptx_shapes.py`
+checks each.
+
+The nineteenth, marked `Gander:`, is in `genTable` and `getTableCellParams`. Upstream painted a
+table style's fills on the table and its rows, where they showed through a cell that says it has
+no fill, or has a picture with clear parts. In a table with such a cell the fills now go on the
+other cells alone. `test_pptx_shapes.py` checks one.
+
+The twentieth, marked `Gander:`, is the room between lines and paragraphs, in `genTextBody`.
+Upstream set lines as close as their type is tall, turned a line spacing into padding around the
+paragraph, and read no spacing given as a share. `vwParagraphSpacing`, in `pptx-shapes.js`, gives
+each paragraph a line of 1.2 times its type, by the deck's own spacing, and the room before and
+after it, from the paragraph, its shape, its layout or its master. A text's first paragraph has no
+room before it, as PowerPoint draws it; LibreOffice gives a placeholder's some. `getVerticalMargins`, which
+nothing calls any more, is cut out with `sed` as the shapes are. `test_pptx_shapes.py` checks it.
+
+The twenty-first, marked `Gander:`, is in `getBgGradientFill`: a background whose colours go out in
+circles is drawn so, where it was drawn from side to side. `test_pptx_shapes.py` checks where its
+middle is.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's

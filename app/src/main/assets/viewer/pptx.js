@@ -51,7 +51,7 @@ JSZip.prototype.load = function () {
   });
   zip.file(/^ppt\/(slides|slideLayouts|slideMasters)\/[^/]+\.xml$/).forEach(function (part) {
     var xml = part.asText();
-    var marked = placeTheDesignGives(zip, part.name, linesLeftWhole(zip, part.name, xml, designs), designs);
+    var marked = blanksPptxjsKeeps(placeTheDesignGives(zip, part.name, linesLeftWhole(zip, part.name, xml, designs), designs));
     if (marked !== xml) zip.file(part.name, marked);
   });
   return zip;
@@ -172,6 +172,20 @@ function breaksPptxjsKeeps(xml) {
     }
   }
   return changed ? new XMLSerializer().serializeToString(doc) : xml;
+}
+
+/*
+ * A run of nothing but spaces or tabs was drawn as one space: PPTXjs's reader drops text that
+ * is all blank. Headings set over their columns with such runs were drawn side by side. Each
+ * blank is written as its number, which the reader takes for text, and every tab too, so that
+ * it stays one and goes to the next stop (pptx.html) rather than coming out as four spaces.
+ * This has to come last, as a part written out again after it would have plain blanks back.
+ */
+function blanksPptxjsKeeps(xml) {
+  return xml.replace(/(<a:t(?:\s[^>]*)?>)([^<]*[ \t\r\n\u00a0][^<]*)(?=<\/a:t>)/g, function (all, open, text) {
+    text = text.replace(/\t/g, "&#9;");
+    return open + (/[^ \r\n\u00a0]/.test(text) ? text : text.replace(/[ \r\n\u00a0]/g, "&#160;"));
+  });
 }
 
 /*

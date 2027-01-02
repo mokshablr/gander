@@ -11,6 +11,15 @@
 - Text in a slide's shapes, text boxes and tables keeps its margins, and fits inside a diamond or an
   oval. It used to start at the very edge.
 - Text that a slide turns to run up or down the page does, in shapes and in table cells.
+- A slide whose text has formulas in it shows that text. Some came out blank under their title.
+- Pictures and shapes behind an empty part of a text box on a slide show through it, where the box
+  hid them.
+- Lines and paragraphs on a slide stand as far apart as the presentation says. They were packed
+  tight, so text could end up behind a table or picture placed below it.
+- Spaces and tabs used to line up words on a slide keep their width. A run of them came out as one
+  space.
+- A table cell with no fill on a slide shows the slide behind it, and a round gradient background is
+  drawn round.
 
 ## 2.16 (2026-12-28)
 

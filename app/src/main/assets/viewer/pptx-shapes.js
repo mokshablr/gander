@@ -418,3 +418,43 @@ function vwCellPlace(cell, width, height) {
     " vertical-align: " + (said.anchor === "ctr" ? "middle" : said.anchor === "b" ? "bottom" : "top") + ";";
   return place;
 }
+
+/*
+ * The room above and below a paragraph and between its lines, as CSS. Each is the
+ * paragraph's own, or else its shape's list style's, its layout's or its master's. A share
+ * is of a line, which is 1.2 times the size of its type in PowerPoint's fonts, near enough.
+ * PPTXjs set lines as close as their type is tall, and read no room given as a share.
+ */
+var VW_LINE = 1.2;
+
+function vwParagraphSpacing(p, body, node, layout, styles, level, size) {
+  var name = "a:lvl" + level + "pPr";
+  var ph = vwDown(node, "p:nvSpPr", "p:nvPr", "p:ph");
+  var type = vwAttrs(ph).type || vwAttrs(vwDown(layout, "p:nvSpPr", "p:nvPr", "p:ph")).type || "body";
+  var style = !ph || /^(dt|ftr|sldNum|hdr)$/.test(type) ? "p:otherStyle" : /itle$/.test(type) && type !== "subTitle" ? "p:titleStyle" : "p:bodyStyle";
+  var said = [vwDown(p, "a:pPr"), vwDown(body, "a:lstStyle", name),
+    ph && vwDown(layout, "p:txBody", "a:lstStyle", name), vwDown(styles, style, name)];
+  function spacing(kind) {
+    for (var i = 0; i < said.length; i++) {
+      var points = parseInt(vwAttrs(vwDown(said[i], kind, "a:spcPts")).val, 10);
+      if (!isNaN(points)) return { px: points / 75 };
+      var share = parseInt(vwAttrs(vwDown(said[i], kind, "a:spcPct")).val, 10);
+      if (!isNaN(share)) return { share: share / 100000 };
+    }
+    return {};
+  }
+  function room(kind) {
+    var given = spacing(kind);
+    return Math.max(0, given.px || (given.share || 0) * VW_LINE * (size || 0));
+  }
+  // The space before is from the paragraph above, so a text's first has none
+  var first = [].concat(vwDown(body, "a:p"))[0] === p;
+  var line = spacing("a:lnSpc");
+  // Text shrunk to fit its box has its lines drawn in by a share too
+  var less = parseInt(vwAttrs(vwDown(body, "a:bodyPr", "a:normAutofit")).lnSpcReduction, 10) / 100000 || 0;
+  // As a number, which each run takes of its own type: a length would be the paragraph's too, whose
+  // type is of no size (genTextBody), and the two would not line up
+  var high = line.px && size ? line.px / size : Math.max(0.1, (line.share || 1) - less) * VW_LINE;
+  return "line-height: " + +high.toFixed(3) +
+    ";margin-top: " + (first ? 0 : room("a:spcBef")) + "px;margin-bottom: " + room("a:spcAft") + "px;";
+}

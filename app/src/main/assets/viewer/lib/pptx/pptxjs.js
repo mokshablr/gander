@@ -10314,6 +10314,34 @@
             return tableHtml;
         }
         
+        // Gander: where a cell's picture lies in it, which upstream left out. PowerPoint saves a
+        // table with formulas a second time as cells that share one picture of the whole table,
+        // each placing it to show its own part (a:fillRect), and every one showed its top left
+        // corner. Kept apart from the picture, which the cells share as one CSS class.
+        function cellPicturePlace(fill) {
+            if (fill === undefined || fill["a:stretch"] === undefined) return "";
+            var edges = function (path) {
+                var rect = getTextByPathList(fill, path) || {};
+                return ["l", "t", "r", "b"].map(function (name) {
+                    return (parseInt(rect[name]) || 0) / 100000;
+                });
+            };
+            var place = edges(["a:stretch", "a:fillRect", "attrs"]), crop = edges(["a:srcRect", "attrs"]);
+            // Across, then down: the whole picture's size, and how far its start is into the cell
+            var sizes = [], starts = [];
+            [0, 1].forEach(function (i) {
+                var kept = 1 - crop[i] - crop[i + 2];
+                var size = (1 - place[i] - place[i + 2]) / (kept > 0 ? kept : 1);
+                var start = place[i] - (kept > 0 ? crop[i] * size : 0);
+                // CSS counts the start in shares of the room left over, so there has to be some
+                if (Math.abs(1 - size) < 0.0001) size = 1.0001;
+                sizes.push(size * 100 + "%");
+                starts.push(start / (1 - size) * 100 + "%");
+            });
+            return "background-repeat: no-repeat; background-size: " + sizes.join(" ") +
+                "; background-position: " + starts.join(" ") + ";";
+        }
+
         function getTableCellParams(tcNodes, getColsGrid , row_idx , col_idx , thisTblStyle, cellSource, warpObj) {
             //thisTblStyle["a:band1V"] => thisTblStyle[cellSource]
             //text, cell-width, cell-borders, 
@@ -10421,6 +10449,7 @@
                     "p:spPr": getCelFill
                 };
                 celFillColor = getShapeFill(cellObj, undefined, false, warpObj, "slide")
+                colStyl += cellPicturePlace(getCelFill["a:blipFill"]);
             }
 
             //cell fill color theme

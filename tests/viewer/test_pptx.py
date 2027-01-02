@@ -963,6 +963,91 @@ def test_a_cropped_picture_shows_only_the_part_kept_and_fills_its_frame(viewer, 
             assert near(colour, (40, 80, 200)), (fx, fy, colour)
 
 
+CELL_COLOURS = [(200, 40, 40), (40, 160, 70), (40, 80, 200), (230, 190, 40), (130, 50, 160), (40, 180, 190)]
+
+
+def table_of_pictures(made, fixture_path, fill):
+    """
+    deck.pptx with a table of 2 columns and 3 rows of unlike sizes on its first slide, in the
+    fallback PowerPoint saves beside a table with formulas. The cells share one picture, which
+    has a colour for each of them, and [fill] gives what follows a:blip for a column and a row.
+    """
+    widths, heights = [2000000, 4000000], [400000, 800000, 600000]
+    picture = Image.new("RGB", (600, 180))
+    lefts, tops = [0, 200, 600], [0, 40, 120, 180]
+    for n, colour in enumerate(CELL_COLOURS):
+        row, col = divmod(n, 2)
+        picture.paste(colour, (lefts[col], tops[row], lefts[col + 1], tops[row + 1]))
+    png = io.BytesIO()
+    picture.save(png, "PNG")
+
+    def cell(row, col):
+        return ('<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="800"/><a:t> </a:t></a:r></a:p>'
+                '</a:txBody><a:tcPr><a:blipFill><a:blip r:embed="rIdCells"/>'
+                f'{fill(widths, heights, row, col)}</a:blipFill></a:tcPr></a:tc>')
+
+    rows = "".join(f'<a:tr h="{h}">{cell(r, 0)}{cell(r, 1)}</a:tr>' for r, h in enumerate(heights))
+    frame = ('<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">'
+             '<mc:Choice xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main" Requires="a14"/>'
+             '<mc:Fallback><p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="90" name="Steps"/><p:cNvGraphicFramePr/>'
+             '<p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="1000000" y="3000000"/><a:ext cx="6000000" cy="1800000"/></p:xfrm>'
+             '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr/>'
+             f'<a:tblGrid><a:gridCol w="{widths[0]}"/><a:gridCol w="{widths[1]}"/></a:tblGrid>{rows}</a:tbl>'
+             '</a:graphicData></a:graphic></p:graphicFrame></mc:Fallback></mc:AlternateContent>')
+    with zipfile.ZipFile(fixture_path("deck.pptx")) as z:
+        parts = {part: z.read(part) for part in z.namelist()}
+    slide, rels = "ppt/slides/slide1.xml", "ppt/slides/_rels/slide1.xml.rels"
+    parts[slide] = parts[slide].replace(b"</p:spTree>", frame.encode() + b"</p:spTree>")
+    parts[rels] = parts[rels].replace(
+        b"</Relationships>", b'<Relationship Id="rIdCells" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+                             b'relationships/image" Target="../media/cells.png"/></Relationships>')
+    parts["ppt/media/cells.png"] = png.getvalue()
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for part, data in parts.items():
+            z.writestr(part, data)
+    return made("cells.pptx", out.getvalue())
+
+
+def share(part):
+    """A share of a cell in the thousandths of a percent the format counts in."""
+    return round(part * 100000)
+
+
+def picture_over_the_table(widths, heights, row, col):
+    """The picture laid over the whole table, as its edges lie from those of one cell."""
+    w, h = widths[col], heights[row]
+    return (f'<a:stretch><a:fillRect l="{share(-sum(widths[:col]) / w)}" t="{share(-sum(heights[:row]) / h)}" '
+            f'r="{share(-sum(widths[col + 1:]) / w)}" b="{share(-sum(heights[row + 1:]) / h)}"/></a:stretch>')
+
+
+def own_part_cropped(widths, heights, row, col):
+    """The picture cropped to one cell's part of it, which fills the cell."""
+    w, h = sum(widths), sum(heights)
+    return (f'<a:srcRect l="{share(sum(widths[:col]) / w)}" t="{share(sum(heights[:row]) / h)}" '
+            f'r="{share(sum(widths[col + 1:]) / w)}" b="{share(sum(heights[row + 1:]) / h)}"/>'
+            '<a:stretch><a:fillRect/></a:stretch>')
+
+
+@pytest.mark.parametrize("fill", [picture_over_the_table, own_part_cropped])
+def test_each_cell_of_a_table_shows_its_own_part_of_a_shared_picture(viewer, page, made, fixture_path, fill):
+    """
+    PowerPoint saves a table with formulas a second time for programs that cannot draw them, its
+    cells filled with one picture of the whole table, each placed to show its own part. PPTXjs
+    left the place out, so every such cell showed the picture's top left corner at full size.
+    """
+    viewer("pptx.html", table_of_pictures(made, fixture_path, fill))
+    wait_for_deck(page, 3)
+    cells = page.query_selector_all("#result table td")
+    assert len(cells) == 6
+    for cell, colour in zip(cells, CELL_COLOURS):
+        cell.scroll_into_view_if_needed()
+        shot = Image.open(io.BytesIO(cell.screenshot())).convert("RGB")
+        for fx, fy in ((0.08, 0.15), (0.5, 0.5), (0.92, 0.85)):
+            seen = shot.getpixel((int(shot.width * fx), int(shot.height * fy)))
+            assert near(seen, colour), (CELL_COLOURS.index(colour), fx, fy, seen)
+
+
 def test_a_groups_members_are_placed_in_its_own_units_and_no_group_is_outlined(viewer, page):
     """
     A group's members are placed in the group's own units, which PowerPoint maps onto the

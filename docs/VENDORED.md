@@ -254,9 +254,9 @@ an older engine's parser never reaches `window.onerror`, where its complaint wou
 error card up over the deck. Below 80 the import fails, and the pictures keep their boxes.
 `test_pptx.py` checks both.
 
-## PPTXjs's fifteen changes
+## PPTXjs's sixteen changes
 
-`pptx/pptxjs.js` is upstream's 1.21.1 with fifteen changes, all in `scripts/pptxjs.patch`, which
+`pptx/pptxjs.js` is upstream's 1.21.1 with sixteen changes, all in `scripts/pptxjs.patch`, which
 `fetch-viewer-libs.sh` applies after each fetch, stopping if upstream's file has moved under
 it. Everything else is still put right from outside, in `pptx.js`, as the package opens.
 
@@ -408,6 +408,13 @@ drawn, unless it is a placeholder's prompt or the slide hides its design's shape
 `showMasterSp`. Upstream still draws those shapes themselves on such a slide. A shape or group
 the layout or master itself hides, with `hidden`, is left out whole, where upstream drew it.
 `test_pptx.py` checks each.
+
+The sixteenth, marked `Gander:`, is in `getTableCellParams`. Upstream drew a table cell's picture
+at its full size from the cell's top left corner, whatever its `a:fillRect` or `a:srcRect` said.
+PowerPoint saves a table with formulas a second time, for programs that cannot draw them, with
+one picture of the whole table in the formulas' cells, each placed to show its own part, so
+every such cell showed the table's first words. `cellPicturePlace` gives the picture its size
+and place in the cell. A tiled picture is drawn as before. `test_pptx.py` checks both.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's

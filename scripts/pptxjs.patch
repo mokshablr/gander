@@ -1,5 +1,5 @@
 diff --git a/app/src/main/assets/viewer/lib/pptx/pptxjs.js b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-index e17e480..6986edd 100644
+index e17e480..f3cf4f1 100644
 --- a/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 +++ b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 @@ -32,6 +32,7 @@
@@ -447,7 +447,50 @@ index e17e480..6986edd 100644
              if (typeof text !== 'string') {
                  text = getTextByPathList(node, ["a:fld", "a:t"]);
                  if (typeof text !== 'string') {
-@@ -10239,9 +10499,12 @@
+@@ -10054,6 +10314,34 @@
+             return tableHtml;
+         }
+         
++        // Gander: where a cell's picture lies in it, which upstream left out. PowerPoint saves a
++        // table with formulas a second time as cells that share one picture of the whole table,
++        // each placing it to show its own part (a:fillRect), and every one showed its top left
++        // corner. Kept apart from the picture, which the cells share as one CSS class.
++        function cellPicturePlace(fill) {
++            if (fill === undefined || fill["a:stretch"] === undefined) return "";
++            var edges = function (path) {
++                var rect = getTextByPathList(fill, path) || {};
++                return ["l", "t", "r", "b"].map(function (name) {
++                    return (parseInt(rect[name]) || 0) / 100000;
++                });
++            };
++            var place = edges(["a:stretch", "a:fillRect", "attrs"]), crop = edges(["a:srcRect", "attrs"]);
++            // Across, then down: the whole picture's size, and how far its start is into the cell
++            var sizes = [], starts = [];
++            [0, 1].forEach(function (i) {
++                var kept = 1 - crop[i] - crop[i + 2];
++                var size = (1 - place[i] - place[i + 2]) / (kept > 0 ? kept : 1);
++                var start = place[i] - (kept > 0 ? crop[i] * size : 0);
++                // CSS counts the start in shares of the room left over, so there has to be some
++                if (Math.abs(1 - size) < 0.0001) size = 1.0001;
++                sizes.push(size * 100 + "%");
++                starts.push(start / (1 - size) * 100 + "%");
++            });
++            return "background-repeat: no-repeat; background-size: " + sizes.join(" ") +
++                "; background-position: " + starts.join(" ") + ";";
++        }
++
+         function getTableCellParams(tcNodes, getColsGrid , row_idx , col_idx , thisTblStyle, cellSource, warpObj) {
+             //thisTblStyle["a:band1V"] => thisTblStyle[cellSource]
+             //text, cell-width, cell-borders, 
+@@ -10161,6 +10449,7 @@
+                     "p:spPr": getCelFill
+                 };
+                 celFillColor = getShapeFill(cellObj, undefined, false, warpObj, "slide")
++                colStyl += cellPicturePlace(getCelFill["a:blipFill"]);
+             }
+ 
+             //cell fill color theme
+@@ -10239,9 +10528,12 @@
              var plotArea = getTextByPathList(content, ["c:chartSpace", "c:chart", "c:plotArea"]);
  
              var chartData = null;
@@ -460,7 +503,7 @@ index e17e480..6986edd 100644
                          chartData = {
                              "type": "createChart",
                              "data": {
-@@ -10251,15 +10514,27 @@
+@@ -10251,15 +10543,27 @@
                              }
                          };
                          break;
@@ -489,7 +532,7 @@ index e17e480..6986edd 100644
                          break;
                      case "c:pieChart":
                          chartData = {
-@@ -10267,7 +10542,8 @@
+@@ -10267,7 +10571,8 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pieChart",
@@ -499,16 +542,16 @@ index e17e480..6986edd 100644
                              }
                          };
                          break;
-@@ -10277,11 +10553,26 @@
+@@ -10277,11 +10582,26 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pie3DChart",
 -                                "chartData": extractChartData(plotArea[key]["c:ser"])
 +                                "chartData": extractChartData(plotArea[key]["c:ser"]),
 +                                "slices": vwSlices(plotArea[key], warpObj)
-                             }
-                         };
-                         break;
++                            }
++                        };
++                        break;
 +                    // Gander, #86: a doughnut is drawn as nv.d3's pie with its hole
 +                    case "c:doughnutChart":
 +                        chartData = {
@@ -519,15 +562,15 @@ index e17e480..6986edd 100644
 +                                "chartData": extractChartData(plotArea[key]["c:ser"]),
 +                                "slices": vwSlices(plotArea[key], warpObj),
 +                                "hole": parseInt(getTextByPathList(plotArea[key], ["c:holeSize", "attrs", "val"])) || 50
-+                            }
-+                        };
-+                        break;
+                             }
+                         };
+                         break;
                      case "c:areaChart":
 +                        eachElement(plotArea[key], function (group) { overGroups.push({ group: group, area: true }); return ""; });
                          chartData = {
                              "type": "createChart",
                              "data": {
-@@ -10309,12 +10600,338 @@
+@@ -10309,6 +10629,57 @@
                  }
              }
  
@@ -585,11 +628,10 @@ index e17e480..6986edd 100644
              if (chartData !== null) {
                  MsgQueue.push(chartData);
              }
- 
-             chartID++;
+@@ -10317,6 +10688,281 @@
              return result;
-+        }
-+
+         }
+ 
 +        // Gander: a combo chart's lines and areas, drawn with its columns once nv.d3 has placed
 +        // them, and again each time it draws them anew, as on a resize or a tap on the legend.
 +        // nv.d3's own chart of bars and lines puts the bars on a scale of their own, so its
@@ -863,10 +905,12 @@ index e17e480..6986edd 100644
 +            var shown = function (name) { return getTextByPathList(lbls, [name, "attrs", "val"]) === "1"; };
 +            var label = shown("c:showPercent") ? "percent" : shown("c:showVal") ? "value" : shown("c:showCatName") ? "key" : "";
 +            return { colors: colors, label: label };
-         }
- 
++        }
++
          function genDiagram(node, warpObj, source, sType) {
-@@ -10896,7 +11513,9 @@
+             //console.log(warpObj)
+             //readXmlFile(zip, sldFileName)
+@@ -10896,7 +11542,9 @@
                  typeface = getTextByPathList(fontSchemeNode, [fontGrup, "a:latin", "attrs", "typeface"]);
              }
  
@@ -877,7 +921,7 @@ index e17e480..6986edd 100644
          }
  
          function getFontColorPr(node, pNode, lstStyle, pFontStyle, lvl, idx, type, warpObj) {
-@@ -13189,6 +13808,12 @@
+@@ -13189,6 +13837,12 @@
              return color;
          }
  
@@ -890,7 +934,7 @@ index e17e480..6986edd 100644
          function extractChartData(serNode) {
  
              var dataMat = new Array();
-@@ -13213,18 +13838,18 @@
+@@ -13213,18 +13867,18 @@
              } else {
                  eachElement(serNode, function (innerNode, index) {
                      var dataRow = new Array();
@@ -912,7 +956,7 @@ index e17e480..6986edd 100644
                              return "";
                          });
                      }
-@@ -13748,12 +14373,29 @@
+@@ -13748,12 +14402,29 @@
  
                  ptrn += fillterNode;
              }
@@ -943,7 +987,7 @@ index e17e480..6986edd 100644
              }
              ptrn += '</pattern>';
  
-@@ -13782,7 +14424,15 @@
+@@ -13782,7 +14453,15 @@
  
          function processMsgQueue(queue) {
              for (var i = 0; i < queue.length; i++) {
@@ -959,7 +1003,7 @@ index e17e480..6986edd 100644
              }
          }
  
-@@ -13803,16 +14453,63 @@
+@@ -13803,16 +14482,63 @@
                      chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
                      break;
                  case "barChart":
@@ -1025,7 +1069,7 @@ index e17e480..6986edd 100644
                      break;
                  case "areaChart":
                      data = chartData;
-@@ -13844,13 +14541,30 @@
+@@ -13844,13 +14570,30 @@
  
              if (chart !== null) {
  
@@ -1058,7 +1102,7 @@ index e17e480..6986edd 100644
                  isDone = true;
              }
  
-@@ -14019,40 +14733,16 @@
+@@ -14019,40 +14762,16 @@
              }
              return aNum;
          }

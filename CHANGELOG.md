@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A slide's table with formulas shows each cell's own words. Every cell with a formula showed the
+  top of the same picture, cut off.
+
 ## 2.16 (2026-12-28)
 
 - Slides come in the order the presentation gives them. A deck whose slides had been moved could

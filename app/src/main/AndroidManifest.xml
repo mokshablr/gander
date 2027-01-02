@@ -197,11 +197,19 @@
              only Gander can start it, which is how the viewer tells a file Gander chose from
              one another app handed it: see ViewerActivity.INTERNAL_VIEWER for why that
              matters. A subclass rather than an alias, so a file opened inside Gander stays in
-             Gander's card in the recent apps screen. -->
+             Gander's card in the recent apps screen. Only one opened beside another gets a card
+             of its own (#110), which goes like the viewer's above. -->
         <activity
             android:name=".InternalViewer"
             android:exported="false"
+            android:autoRemoveFromRecents="true"
+            android:persistableMode="persistNever"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+
+        <!-- Gander's list over a file, to pick another to open beside it. See OpenFiles. -->
+        <activity
+            android:name=".FilePicker"
+            android:exported="false" />
 
         <!-- Serves a file inside a zip to the viewers, read straight out of the archive, issue
              #30. Not exported: Share hands one file's URI on with a one-off read grant, the

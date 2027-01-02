@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Several files open at once**: tap a file's name in the title bar to open another beside it, from
+  the recent files or a folder. The same list then goes from one open file to the next, each as it
+  was left, and closes one or all of them. Back goes to the file looked at before.
 - A slide's table with formulas shows each cell's own words. Every cell with a formula showed the
   top of the same picture, cut off.
 - A slide's shapes are drawn as PowerPoint defines them. Triangles, arrows, braces, pies and others

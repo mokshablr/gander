@@ -2015,6 +2015,8 @@ class ViewerActivityTest {
         viewer.tap(R.id.action_select)
 
         assertThat(viewer.title()).isEqualTo(context.getString(R.string.select_photos))
+        // Nor is the title a file's name to open others from
+        assertThat(viewer.name().isClickable).isFalse()
         assertThat(viewer.offered()).containsExactly(R.id.action_pick, R.id.action_delete)
         assertThat(viewer.bar().navigationContentDescription).isEqualTo(context.getString(R.string.stop_selecting))
         // Delete has nothing to ask about yet, and asks nothing
@@ -2027,6 +2029,8 @@ class ViewerActivityTest {
 
         assertThat(viewer.get().isFinishing).isFalse()
         assertThat(viewer.title()).isEqualTo("b.jpg")
+        assertThat(viewer.name().isClickable).isTrue()
+        assertThat(viewer.name().contentDescription).isEqualTo("b.jpg, open another file")
         assertThat(viewer.offered()).isEqualTo(before)
         assertThat(viewer.deleteItem().isEnabled).isTrue()
         assertThat(viewer.bar().navigationContentDescription).isEqualTo(context.getString(R.string.back))
@@ -2784,6 +2788,12 @@ class ViewerActivityTest {
         return started.also { shadowOf(Looper.getMainLooper()).idle() }
     }
 
+    /** The file's name in the title bar, which is the way in to the list of open files. */
+    private fun ActivityController<ViewerActivity>.name(): TextView =
+        get().findViewById<MaterialToolbar>(R.id.toolbar).let { bar ->
+            bar.children.filterIsInstance<TextView>().first { it.text.toString() == bar.title.toString() }
+        }
+
     private fun ActivityController<ViewerActivity>.list(): RecyclerView =
         container().children.filterIsInstance<RecyclerView>().single()
 
@@ -2823,6 +2833,9 @@ class ViewerActivityTest {
         controller.tap("reports")
         assertThat(controller.titles()).containsExactly("notes.md", "six-pages.pdf").inOrder()
         assertThat(controller.title()).isEqualTo("reports")
+        assertThat(controller.name().contentDescription).isEqualTo("reports, open another file")
+        // Text Android took for text to edit, which a description hides from a screen reader
+        assertThat(controller.name().text).isNotInstanceOf(android.text.Editable::class.java)
 
         controller.get().onBackPressedDispatcher.onBackPressed()
         assertThat(controller.titles()).contains("reports")

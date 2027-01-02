@@ -38,7 +38,10 @@ import com.google.android.material.snackbar.Snackbar
 import java.io.File
 import java.util.concurrent.Executors
 
-class MainActivity : AppCompatActivity() {
+open class MainActivity : AppCompatActivity() {
+
+    /** Whether this is the list over a file, to pick another to open beside it. See [FilePicker]. */
+    private val adding get() = this is FilePicker
 
     /**
      * What one pass over a location produced: the rows to draw, and whether this is a
@@ -195,7 +198,7 @@ class MainActivity : AppCompatActivity() {
 
         toolbar = findViewById(R.id.toolbar)
         lockup = findViewById(R.id.lockup)
-        toolbar.setNavigationOnClickListener { backCallback.handleOnBackPressed() }
+        toolbar.setNavigationOnClickListener { if (adding) finish() else backCallback.handleOnBackPressed() }
         // render() rewrites the title and navigation icon on every resume and on
         // every folder change, but never touches the menu, so inflating once here
         // survives all of it.
@@ -254,7 +257,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.addFolderButton).setOnClickListener { openTree.launch(null) }
 
         setUpSearch()
-        restoreStack(savedInstanceState)
+        restoreStack(savedInstanceState ?: intent.getBundleExtra(EXTRA_PLACE).takeIf { adding })
+        if (adding) OpenFiles.picking(this)
+        OpenFiles.tidy(this)
         restoreFilters(savedInstanceState)
         savedInstanceState?.getString(STATE_QUERY)?.let { saved ->
             query = saved
@@ -283,13 +288,17 @@ class MainActivity : AppCompatActivity() {
      */
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putStringArrayList(STATE_TREE_URIS, ArrayList(stack.map { it.treeUri.toString() }))
-        outState.putStringArrayList(STATE_DOC_IDS, ArrayList(stack.map { it.docId }))
-        outState.putStringArrayList(STATE_LABELS, ArrayList(stack.map { it.label }))
+        saveStack(outState)
         outState.putStringArrayList(STATE_ACTIVE_FILTERS, ArrayList(activeFilters))
         query?.let { outState.putString(STATE_QUERY, it) }
         picked?.let { outState.putStringArrayList(STATE_PICKED, ArrayList(it)) }
         bin.save(outState)
+    }
+
+    private fun saveStack(to: Bundle) {
+        to.putStringArrayList(STATE_TREE_URIS, ArrayList(stack.map { it.treeUri.toString() }))
+        to.putStringArrayList(STATE_DOC_IDS, ArrayList(stack.map { it.docId }))
+        to.putStringArrayList(STATE_LABELS, ArrayList(stack.map { it.label }))
     }
 
     private fun restoreFilters(state: Bundle?) {
@@ -342,6 +351,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openInViewer(uri: Uri, folder: String? = null) {
+        // Where the reader is, for Browse files to come back to
+        val place = Bundle().also(::saveStack)
+        if (adding) {
+            OpenFiles.open(this, uri, folder, place)
+            return finish()
+        }
+        if (OpenFiles.goTo(this, uri)) return
         // By the viewer's internal name, which is what lets it trust the URI and file it
         // in Recents. See ViewerActivity.INTERNAL_VIEWER.
         startActivity(
@@ -349,6 +365,7 @@ class MainActivity : AppCompatActivity() {
                 .setClassName(this, ViewerActivity.INTERNAL_VIEWER)
                 .setData(uri)
                 .putExtra(ViewerActivity.EXTRA_FOLDER, folder)
+                .putExtra(EXTRA_PLACE, place)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         )
     }
@@ -525,6 +542,7 @@ class MainActivity : AppCompatActivity() {
         val hidden = pending?.uris.orEmpty()
         val filters = activeFilters.toSet()
         val named = query.orEmpty()
+        val open = if (adding) OpenFiles.all(this) else emptyList()
         val read = reread || readOwed
         readOwed = read
 
@@ -544,10 +562,10 @@ class MainActivity : AppCompatActivity() {
                 // moved on cannot put the welcome block back over a folder they are in.
                 welcome.visibility = if (screen.welcome) View.VISIBLE else View.GONE
                 list.visibility = if (screen.welcome) View.GONE else View.VISIBLE
-                adapter.submit(screen.rows)
+                adapter.submit(if (adding) screen.rows.map { toAdd(it, open) } else screen.rows)
                 // A search narrows from the top of the list, where its first match is
                 if (fromTop) list.scrollToPosition(0)
-                pickableIn = here.takeIf { screen.canPick }
+                pickableIn = here.takeIf { screen.canPick && !adding }
                 // A photo picked and since gone from the folder is picked no longer, and with
                 // no photo left to pick there is nothing to go on picking
                 picked?.retainAll(adapter.pickable)
@@ -558,6 +576,20 @@ class MainActivity : AppCompatActivity() {
                 drawBar()
             }
         }
+    }
+
+    /**
+     * [row] in the list a file is added from, which only opens files: nothing is removed from it or
+     * picked to delete, and a file already open says so.
+     */
+    private fun toAdd(row: Row, open: List<OpenFiles.OpenFile>): Row = when (row) {
+        is Row.Header -> row.copy(action = null)
+        is Row.Item -> row.copy(
+            onRemove = null,
+            pickKey = null,
+            subtitle = if (row.uri != null && OpenFiles.isOpen(this, row.uri, open)) getString(R.string.open_now) else row.subtitle
+        )
+        is Row.Hint -> row
     }
 
     /**
@@ -573,18 +605,25 @@ class MainActivity : AppCompatActivity() {
         // and a folder name is a location, so these are two kinds of content sharing a slot
         // rather than one element that moves.
         toolbar.title = when {
+            adding -> getString(R.string.open_another_file)
             picking == null -> here?.label.orEmpty()
             picking.isEmpty() -> getString(selectWord())
             else -> resources.getQuantityString(R.plurals.photos_selected, picking.size, picking.size)
         }
-        lockup.visibility = if (here == null) View.VISIBLE else View.GONE
+        lockup.visibility = if (here == null && !adding) View.VISIBLE else View.GONE
         toolbar.navigationIcon =
-            if (here == null) null
+            if (here == null && !adding) null
             else androidx.appcompat.content.res.AppCompatResources.getDrawable(
-                this, if (picking != null) R.drawable.ic_close else R.drawable.ic_back
+                this, if (picking != null || adding) R.drawable.ic_close else R.drawable.ic_back
             )
         toolbar.navigationContentDescription =
-            getString(if (picking != null) R.string.stop_selecting else R.string.back)
+            getString(
+                when {
+                    adding -> android.R.string.cancel
+                    picking != null -> R.string.stop_selecting
+                    else -> R.string.back
+                }
+            )
 
         val inFolder = here != null
         // The search bar stays up while photos are picked, so the reader can see what narrowed
@@ -611,9 +650,9 @@ class MainActivity : AppCompatActivity() {
             isEnabled = !picking.isNullOrEmpty()
             showDelete(this@MainActivity)
         }
-        toolbar.menu.findItem(R.id.action_play)?.isVisible = !inFolder
-        toolbar.menu.findItem(R.id.action_share_app)?.isVisible = !inFolder
-        toolbar.menu.findItem(R.id.action_about)?.isVisible = !inFolder
+        toolbar.menu.findItem(R.id.action_play)?.isVisible = !inFolder && !adding
+        toolbar.menu.findItem(R.id.action_share_app)?.isVisible = !inFolder && !adding
+        toolbar.menu.findItem(R.id.action_about)?.isVisible = !inFolder && !adding
 
         val filterSummary = if (inFolder && activeFilters.isNotEmpty()) {
             SUPPORTED_FILTER_TYPES
@@ -623,7 +662,11 @@ class MainActivity : AppCompatActivity() {
         } else {
             null
         }
-        toolbar.subtitle = if (filterSummary != null) getString(R.string.filter_subtitle, filterSummary) else null
+        // The title says what the list is for while a file is being added, so the folder goes under it
+        toolbar.subtitle = listOfNotNull(
+            here?.label.takeIf { adding },
+            filterSummary?.let { getString(R.string.filter_subtitle, it) }
+        ).joinToString(" · ").ifEmpty { null }
     }
 
     /** Select photos where only photos can be picked here, and Select files where videos or audio can too. */
@@ -828,7 +871,8 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                     },
-                    thumb = if (Thumbs.supported(kind, ext)) Row.Thumb(uri, kind) else null
+                    thumb = if (Thumbs.supported(kind, ext)) Row.Thumb(uri, kind) else null,
+                    uri = uri
                 )
             }
         }
@@ -909,7 +953,8 @@ class MainActivity : AppCompatActivity() {
                 onClick = { openInViewer(fileUri, crumb.docId) },
                 thumb = if (Thumbs.supported(kind, ext, f.mime)) Row.Thumb(fileUri, kind, f.modified) else null,
                 // A photo, video or audio file Android can move to its bin, which is what picking is for
-                pickKey = fileUri.toString().takeIf { binnedAs(f.name, f.mime) != null && mayTrash(fileUri) }
+                pickKey = fileUri.toString().takeIf { binnedAs(f.name, f.mime) != null && mayTrash(fileUri) },
+                uri = fileUri
             )
         }
         if (rows.isEmpty()) {
@@ -1083,10 +1128,14 @@ class MainActivity : AppCompatActivity() {
         // Anything already queued still runs to completion and the thread ends with it,
         // rather than outliving the activity it was drawing.
         loader.shutdown()
+        OpenFiles.gone(this)
         super.onDestroy()
     }
 
-    private companion object {
+    internal companion object {
+        /** The folder a file was opened from, and those above it, as [saveStack] writes them. */
+        const val EXTRA_PLACE = "place"
+
         const val LICENCES_ASSET = "licences.md"
 
         /** Every extension Gander opens, by kind. FileKindTest holds it to the extension table. */

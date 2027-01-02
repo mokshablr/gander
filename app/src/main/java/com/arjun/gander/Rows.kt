@@ -55,7 +55,9 @@ internal sealed interface Row {
          * What the row goes by while rows are picked to delete together, issue #75: the address
          * of a photo, video or audio file. Null for a row that can't be picked.
          */
-        val pickKey: String? = null
+        val pickKey: String? = null,
+        /** The file the row opens, or null for a folder. */
+        val uri: Uri? = null
     ) : Row
 
     /**

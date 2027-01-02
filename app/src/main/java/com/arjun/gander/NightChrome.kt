@@ -22,7 +22,9 @@ import androidx.appcompat.view.ContextThemeWrapper
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.children
 import androidx.core.view.forEach
+import androidx.core.widget.TextViewCompat
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -128,6 +130,10 @@ internal class NightChrome(private val activity: AppCompatActivity) {
         toolbar.background = if (night) toolbarAtNight else toolbarAsPhone
         toolbar.setTitleTextColor(p.text)
         toolbar.setNavigationIconTint(p.onSurface)
+        // The arrow after the file's name
+        toolbar.children.filterIsInstance<TextView>().forEach {
+            TextViewCompat.setCompoundDrawableTintList(it, ColorStateList.valueOf(p.onSurfaceVariant))
+        }
         // Named rather than cleared on the way back: a cleared tint is no tint, and these
         // icons are black paths that the tint in their own XML colours
         val icons = ColorStateList.valueOf(p.onSurface)

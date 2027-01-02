@@ -50,6 +50,9 @@ internal class FolderPhotos(
         /** Share, Save a copy and the rest, pointed at the photo on show. */
         fun pointActionsAt(toolbar: MaterialToolbar, uri: Uri, name: String, ext: String, mime: String?)
 
+        /** The title bar has been given another title. */
+        fun titled()
+
         /** Whether a copy is being saved, whose bar the one under the title bar is first. */
         fun copying(): Boolean
     }
@@ -248,6 +251,7 @@ internal class FolderPhotos(
         toolbar.title =
             if (picking.isEmpty()) activity.getString(R.string.select_photos)
             else activity.resources.getQuantityString(R.plurals.photos_selected, picking.size, picking.size)
+        host.titled()
         toolbar.setNavigationIcon(R.drawable.ic_close)
         toolbar.setNavigationContentDescription(R.string.stop_selecting)
         toolbar.menu.forEach { it.isVisible = it.itemId == R.id.action_pick || it.itemId == R.id.action_delete }
@@ -404,6 +408,7 @@ internal class FolderPhotos(
         override fun shown(photo: ChildDoc, uri: Uri, at: Int, of: Int) {
             val toolbar = activity.findViewById<MaterialToolbar>(R.id.toolbar)
             toolbar.title = photo.name
+            host.titled()
             val ext = photo.name.substringAfterLast('.', "").lowercase()
             host.pointActionsAt(toolbar, uri, photo.name, ext, photo.mime.ifEmpty { null })
             updateRotate()

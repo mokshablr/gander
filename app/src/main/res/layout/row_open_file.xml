@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A file open now: a mark on the one on screen, a row_item put in after it, and a cross, whose
+     description OpenFilesList gives it, with the file's name. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:baselineAligned="false"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <View
+        android:id="@+id/openFileMark"
+        android:layout_width="3dp"
+        android:layout_height="match_parent"
+        android:background="?attr/colorPrimary" />
+
+    <ImageButton
+        android:id="@+id/openFileClose"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginEnd="4dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:src="@drawable/ic_close"
+        tools:ignore="ContentDescription" />
+</LinearLayout>

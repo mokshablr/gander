@@ -215,7 +215,7 @@ open class ViewerActivity : AppCompatActivity() {
     }
 
     /** A picture, or a folder's photos, with Rotate and Delete. See [FolderPhotos]. */
-    private val photos = FolderPhotos(this, object : FolderPhotos.Host {
+    private val photos: FolderPhotos = FolderPhotos(this, object : FolderPhotos.Host {
         override val readout get() = this@ViewerActivity.readout
         override val nightChrome get() = this@ViewerActivity.nightChrome
 
@@ -232,6 +232,8 @@ open class ViewerActivity : AppCompatActivity() {
 
         override fun pointActionsAt(toolbar: MaterialToolbar, uri: Uri, name: String, ext: String, mime: String?) =
             this@ViewerActivity.pointActionsAt(toolbar, uri, name, ext, mime)
+
+        override fun titled() = openFiles.refresh()
 
         override fun copying() = copier.saving
     })
@@ -250,6 +252,7 @@ open class ViewerActivity : AppCompatActivity() {
         playerScreen?.save(outState)
         outState.putBoolean(STATE_SIMPLE_VIEW, simpleAsked)
         outState.putBoolean(STATE_AS_TEXT, asTextAsked)
+        OpenFiles.save(this, outState)
         photos.save(outState)
     }
 
@@ -257,6 +260,12 @@ open class ViewerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_viewer)
         padForBarsAndKeyboard(findViewById(R.id.root))
+        if (!OpenFiles.created(this, savedInstanceState)) {
+            finish()
+            return
+        }
+        // Before the rest, so it is asked last: it leaves the viewer
+        onBackPressedDispatcher.addCallback(this, leaveBackCallback)
         onBackPressedDispatcher.addCallback(this, search.backCallback)
         // After the search bar's, so it is asked first: what it closes is over the whole page
         onBackPressedDispatcher.addCallback(this, coverBackCallback)
@@ -270,7 +279,7 @@ open class ViewerActivity : AppCompatActivity() {
 
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         // The cross it shows while photos are picked ends the picking, and the arrow leaves
-        toolbar.setNavigationOnClickListener { if (photos.picking) photos.stopPicking() else finish() }
+        toolbar.setNavigationOnClickListener { if (photos.picking) photos.stopPicking() else OpenFiles.leave(this) }
         val container = findViewById<FrameLayout>(R.id.container)
 
         // Files arrive via VIEW (data), the share sheet (EXTRA_STREAM), a plain path extra
@@ -297,6 +306,7 @@ open class ViewerActivity : AppCompatActivity() {
 
         val name = resolveDisplayName(uri)
         toolbar.title = name
+        openFiles.attach()
         val ext = name.substringAfterLast('.', "").lowercase()
         val mime = runCatching { contentResolver.getType(uri) }.getOrNull() ?: intent.type
 
@@ -554,6 +564,8 @@ open class ViewerActivity : AppCompatActivity() {
             true
         }
 
+        OpenFiles.shows(this, uri, name)
+
         val folder = containingFolder(uri)
         toolbar.menu.findItem(R.id.action_open_folder).apply {
             isVisible = folder != null
@@ -670,8 +682,9 @@ open class ViewerActivity : AppCompatActivity() {
         // A second tap lands before this viewer has gone, and would open a second one over the first
         if (isFinishing) return
         val target = runCatching { DocumentsContract.buildDocumentUriUsingTree(from, to.docId) }.getOrNull() ?: return
+        if (OpenFiles.goTo(this, target)) return
         startActivity(
-            Intent()
+            OpenFiles.carry(this, Intent())
                 .setClassName(this, INTERNAL_VIEWER)
                 .setData(target)
                 .putExtra(EXTRA_FOLDER, intent.getStringExtra(EXTRA_FOLDER))
@@ -830,6 +843,18 @@ open class ViewerActivity : AppCompatActivity() {
      */
     @androidx.annotation.VisibleForTesting
     internal var documentLoader: java.util.concurrent.Executor? = null
+
+    /** The list of open files under the file's name. See [OpenFilesList]. Read by tests. */
+    @androidx.annotation.VisibleForTesting
+    internal val openFiles by lazy { OpenFilesList(this, nightChrome) { photos.picking } }
+
+    /** Back from one of several open files goes to the one before it: see [OpenFiles.leave]. */
+    private val leaveBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = OpenFiles.leave(this@ViewerActivity)
+    }
+
+    /** Set when the page's renderer went while the viewer was behind another: see [onStart]. */
+    private var pageGoneBehind = false
 
     /** The viewer's own parts, dark with a document in night mode. See [NightChrome]. */
     private val nightChrome by lazy { NightChrome(this) }
@@ -996,6 +1021,7 @@ open class ViewerActivity : AppCompatActivity() {
             // list that the home screen's does for a folder
             progress = findViewById(R.id.saveProgress),
             saving = { copier.saving },
+            titled = { openFiles.refresh() },
             archive = uri,
             archiveName = name,
             restoredFolder = state?.getString(STATE_ARCHIVE_FOLDER),
@@ -1316,6 +1342,7 @@ open class ViewerActivity : AppCompatActivity() {
      */
     private fun dropPage(container: FrameLayout, didCrash: Boolean) {
         if (webView == null) return
+        pageGoneBehind = !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         dropWeb()
         showRendererGone(container, didCrash)
     }
@@ -1444,6 +1471,7 @@ open class ViewerActivity : AppCompatActivity() {
         super.onWindowFocusChanged(hasFocus)
         playerScreen?.videoChrome?.focusChanged(hasFocus)
         documentChrome?.focusChanged(hasFocus)
+        if (hasFocus && OpenFiles.listWanted(this)) openFiles.open()
     }
 
     // A mouse wheel or a touchpad scrolling a document moves its title bar as a finger does. Seen
@@ -1461,6 +1489,16 @@ open class ViewerActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Every open file is drawn by one renderer, so when it goes they all lose their page. One the
+        // reader never saw go is brought back, rather than its card shown.
+        if (pageGoneBehind) {
+            pageGoneBehind = false
+            recreate()
+            return
+        }
+        OpenFiles.shown(this)
+        leaveBackCallback.isEnabled = OpenFiles.joined(this)
+        openFiles.refresh()
         playerScreen?.started()
         // Delete for good is set in a folder's menu, which may have been changed while this was behind it
         findViewById<MaterialToolbar>(R.id.toolbar)?.menu?.findItem(R.id.action_delete)?.showDelete(this)
@@ -1474,6 +1512,8 @@ open class ViewerActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        OpenFiles.gone(this)
+        openFiles.dismiss()
         playerScreen?.release()
         doubleTapZoom?.cancel()
         webView?.destroy()

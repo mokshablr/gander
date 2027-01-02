@@ -146,6 +146,8 @@ internal class ArchiveBrowser(
     private val progress: LinearProgressIndicator,
     /** Whether Save a copy is reporting on [progress], which is then left to it. */
     private val saving: () -> Boolean,
+    /** Told when the title bar has been given another title. */
+    private val titled: () -> Unit,
     private val archive: Uri,
     private val archiveName: String,
     /** Where the reader was before a configuration change, or null for the top. */
@@ -268,6 +270,7 @@ internal class ArchiveBrowser(
                         folder = ""
                         back.isEnabled = false
                         toolbar.title = archiveName
+                        titled()
                         adapter.submit(listOf(Row.Hint(activity.getString(result.message))))
                     }
                 }
@@ -333,6 +336,7 @@ internal class ArchiveBrowser(
         folder = to
         back.isEnabled = to.isNotEmpty()
         toolbar.title = if (to.isEmpty()) archiveName else to.substringAfterLast('/')
+        titled()
 
         val (dirs, files) = tree.list(to)
         val rows = mutableListOf<Row>()
@@ -395,7 +399,7 @@ internal class ArchiveBrowser(
 
     private fun view(entry: ArchiveEntry) {
         activity.startActivity(
-            Intent()
+            OpenFiles.carry(activity, Intent())
                 .setClassName(activity, ViewerActivity.INTERNAL_VIEWER)
                 .setData(ArchiveProvider.uriFor(activity, archive, entry))
         )

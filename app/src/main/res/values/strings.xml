@@ -322,4 +322,17 @@
     <!-- Searching a folder's names, issue #80 -->
     <string name="search_folder">Search this folder</string>
     <string name="search_empty">Nothing here has “%1$s” in its name.</string>
+    <!-- Several files open at once, from the list under the file's name, issue #110 -->
+    <string name="open_files">Open files</string>
+    <string name="open_now">Open now</string>
+    <string name="open_another_file">Open another file</string>
+    <string name="browse_files">Browse files</string>
+    <string name="close_all">Close all</string>
+    <string name="close_file">Close %1$s</string>
+    <!-- What a screen reader says for the file's name in the title bar -->
+    <string name="name_open_another">%1$s, open another file</string>
+    <plurals name="name_files_open">
+        <item quantity="one">%1$s, %2$d file open</item>
+        <item quantity="other">%1$s, %2$d files open</item>
+    </plurals>
 </resources>

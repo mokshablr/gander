@@ -1,5 +1,5 @@
 diff --git a/app/src/main/assets/viewer/lib/pptx/pptxjs.js b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-index e17e480..f3cf4f1 100644
+index 6d9dfd2..652d72d 100644
 --- a/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 +++ b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 @@ -32,6 +32,7 @@
@@ -246,50 +246,114 @@ index e17e480..f3cf4f1 100644
                      isUserDrawnBg = true;
                  } else {
                      isUserDrawnBg = false;
-@@ -2010,8 +2158,10 @@
-                                 }
-                             }
-                         }
--                        var d_val = "M0," + h + " L" + w + "," + h + " L" + w + "," + (h / 2) * sAdj2_val +
--                            " L" + (w / 2 + (w / 2) * (1 - sAdj2_val)) + ",0 L" + (w / 2) * sAdj1_val + ",0 Q0,0 0," + (h / 2) * sAdj1_val + " z";
-+                        // Gander: corners as in shapeSnipRoundRect
-+                        var rnd = Math.min(w, h) / 2 * Math.min(sAdj1_val, 1), snp = Math.min(w, h) / 2 * Math.min(sAdj2_val, 1);
-+                        var d_val = "M0," + h + " L" + w + "," + h + " L" + w + "," + snp + " L" + (w - snp) + ",0 L" + rnd +
-+                            ",0 A" + rnd + "," + rnd + " 0 0 0 0," + rnd + " z";
+@@ -983,6 +1131,10 @@
+             //custGeom - Amir
+             var custShapType = getTextByPathList(node, ["p:spPr", "a:custGeom"]);
  
-                         result += "<path   d='" + d_val + "'  fill='" + (!imgFillFlg ? (grndFillFlg ? "url(#linGrd_" + shpId + ")" : fillColor) : "url(#imgPtrn_" + shpId + ")") +
-                             "' stroke='" + border.color + "' stroke-width='" + border.width + "' stroke-dasharray='" + border.strokeDasharray + "' />";
-@@ -8347,17 +8497,22 @@
-                 adjC = adj1;
-                 adjD = adj2;
++            // Gander: where the text goes in the shape, which upstream gave its whole box (pptx-shapes.js)
++            var textPlace = vwTextPlace(node, slideLayoutSpNode, slideMasterSpNode,
++                getVerticalAlign(node, slideLayoutSpNode, slideMasterSpNode, type));
++
+             var isFlipV = false;
+             var isFlipH = false;
+             var flip = "";
+@@ -1007,12 +1159,11 @@
+             var txtRotate;
+             var txtXframeNode = getTextByPathList(node, ["p:txXfrm"]);
+             if (txtXframeNode !== undefined) {
+-                var txtXframeRot = getTextByPathList(txtXframeNode, ["attrs", "rot"]);
+-                if (txtXframeRot !== undefined) {
+-                    txtRotate = angleToDegrees(txtXframeRot) + 90;
+-                }
++                // Gander: on top of the shape's own turn, where upstream took every shape for one turned a quarter
++                txtRotate = rotate + angleToDegrees(getTextByPathList(txtXframeNode, ["attrs", "rot"]));
+             } else {
+-                txtRotate = rotate;
++                // Gander: a shape turned over by flipV has its text upside down, as in PowerPoint
++                txtRotate = rotate + (isFlipV ? 180 : 0);
              }
-+            // Gander: a corner is a share of the shape's shorter side, the same across as down, where
-+            // upstream took a share of each side and stretched the corners of a wide or tall shape.
-+            var side = Math.min(w, h) / 2;
-+            var a = side * Math.min(adjA, 1), b = side * Math.min(adjB, 1);
-+            var c = side * Math.min(adjC, 1), e = side * Math.min(adjD, 1);
-+            var arc = function (r, x, y) {
-+                return " A" + r + "," + r + " 0 0 1 " + x + "," + y;
-+            };
-             //d is a string that describes the path of the slice.
-             var d;
-             if (shapeType == "round") {
--                d = "M0" + "," + (h / 2 + (1 - adjB) * (h / 2)) + " Q" + 0 + "," + h + " " + adjB * (w / 2) + "," + h + " L" + (w / 2 + (1 - adjC) * (w / 2)) + "," + h +
--                    " Q" + w + "," + h + " " + w + "," + (h / 2 + (h / 2) * (1 - adjC)) + "L" + w + "," + (h / 2) * adjD +
--                    " Q" + w + "," + 0 + " " + (w / 2 + (w / 2) * (1 - adjD)) + ",0 L" + (w / 2) * adjA + ",0" +
--                    " Q" + 0 + "," + 0 + " 0," + (h / 2) * (adjA) + " z";
-+                d = "M0," + a + arc(a, a, 0) + " L" + (w - e) + ",0" + arc(e, w, e) +
-+                    " L" + w + "," + (h - c) + arc(c, w - c, h) + " L" + b + "," + h + arc(b, 0, h - b) + " z";
-             } else if (shapeType == "snip") {
--                d = "M0" + "," + adjA * (h / 2) + " L0" + "," + (h / 2 + (h / 2) * (1 - adjB)) + "L" + adjB * (w / 2) + "," + h +
--                    " L" + (w / 2 + (w / 2) * (1 - adjC)) + "," + h + "L" + w + "," + (h / 2 + (h / 2) * (1 - adjC)) +
--                    " L" + w + "," + adjD * (h / 2) + "L" + (w / 2 + (w / 2) * (1 - adjD)) + ",0 L" + ((w / 2) * adjA) + ",0 z";
-+                d = "M0," + a + " L" + a + ",0 L" + (w - e) + ",0 L" + w + "," + e +
-+                    " L" + w + "," + (h - c) + " L" + (w - c) + "," + h + " L" + b + "," + h + " L0," + (h - b) + " z";
+             //////////////////////////////////////////////////
+             if (shapType !== undefined || custShapType !== undefined /*&& slideXfrmNode !== undefined*/) {
+@@ -1161,17 +1312,20 @@
+ 
+                 } 
+                 ////////////////////////////////////////////////////////////////////////////////////////
+-                if ((headEndNodeAttrs !== undefined && (headEndNodeAttrs["type"] === "triangle" || headEndNodeAttrs["type"] === "arrow")) ||
+-                    (tailEndNodeAttrs !== undefined && (tailEndNodeAttrs["type"] === "triangle" || tailEndNodeAttrs["type"] === "arrow"))) {
+-                    var triangleMarker = "<marker id='markerTriangle_" + shpId + "' viewBox='0 0 10 10' refX='1' refY='5' markerWidth='5' markerHeight='5' stroke='" + border.color + "' fill='" + border.color +
+-                        "' orient='auto-start-reverse' markerUnits='strokeWidth'><path d='M 0 0 L 10 5 L 0 10 z' /></marker>";
+-                    result += triangleMarker;
+-                }
+                 result += '</defs>'
              }
-             return d;
-         }
-@@ -8481,13 +8636,20 @@
+             if (shapType !== undefined && custShapType === undefined) {
+                 //console.log("shapType: ", shapType)
+ 
++                // Gander: drawn from the format's own definition (pptx-shapes.js), in place of upstream's code for each
++                var presetSvg = vwPresetSvg(shapType, getTextByPathList(node, ["p:spPr", "a:prstGeom", "a:avLst"]), w, h,
++                    imgFillFlg ? "url(#imgPtrn_" + shpId + ")" : grndFillFlg ? "url(#linGrd_" + shpId + ")" : fillColor,
++                    { color: border.color, width: border.width, dashes: border.strokeDasharray, head: headEndNodeAttrs, tail: tailEndNodeAttrs });
++                if (presetSvg === undefined) {
++                    console.warn("Undefine shape type.(" + shapType + ")");
++                } else {
++                    result += presetSvg;
++                }
+                 result += "</svg>";
+ 
+                 result += "<div class='block " + getVerticalAlign(node, slideLayoutSpNode, slideMasterSpNode, type) + //block content
+@@ -1180,7 +1334,7 @@
+                     "' style='" +
+                     getPosition(slideXfrmNode, pNode, slideLayoutXfrmNode, slideMasterXfrmNode, sType) +
+                     getSize(slideXfrmNode, slideLayoutXfrmNode, slideMasterXfrmNode) +
+-                    " z-index: " + order + ";" +
++                    " z-index: " + order + ";" + textPlace.style +
+                     "transform: rotate(" + ((txtRotate !== undefined) ? txtRotate : 0) + "deg);" +
+                     "'>";
+ 
+@@ -1189,7 +1343,7 @@
+                     if (type != "diagram" && type != "textBox") {
+                         type = "shape";
+                     }
+-                    result += genTextBody(node["p:txBody"], node, slideLayoutSpNode, slideMasterSpNode, type, idx, warpObj); //type='shape'
++                    result += textPlace.open + genTextBody(node["p:txBody"], node, slideLayoutSpNode, slideMasterSpNode, type, idx, warpObj, undefined, textPlace.width) + textPlace.close; //type='shape'
+                 }
+                 result += "</div>";
+             } else if (custShapType !== undefined) {
+@@ -1440,7 +1594,7 @@
+                     "' style='" +
+                     getPosition(slideXfrmNode, pNode, slideLayoutXfrmNode, slideMasterXfrmNode, sType) +
+                     getSize(slideXfrmNode, slideLayoutXfrmNode, slideMasterXfrmNode) +
+-                    " z-index: " + order + ";" +
++                    " z-index: " + order + ";" + textPlace.style +
+                     "transform: rotate(" + ((txtRotate !== undefined) ? txtRotate : 0) + "deg);" +
+                     "'>";
+ 
+@@ -1449,7 +1603,7 @@
+                     if (type != "diagram" && type != "textBox") {
+                         type = "shape";
+                     }
+-                    result += genTextBody(node["p:txBody"], node, slideLayoutSpNode, slideMasterSpNode, type, idx, warpObj); //type=shape
++                    result += textPlace.open + genTextBody(node["p:txBody"], node, slideLayoutSpNode, slideMasterSpNode, type, idx, warpObj, undefined, textPlace.width) + textPlace.close; //type=shape
+                 }
+                 result += "</div>";
+ 
+@@ -1464,13 +1618,13 @@
+                     getSize(slideXfrmNode, slideLayoutXfrmNode, slideMasterXfrmNode) +
+                     getBorder(node, pNode, false, "shape", warpObj) +
+                     getShapeFill(node, pNode, false, warpObj, source) +
+-                    " z-index: " + order + ";" +
++                    " z-index: " + order + ";" + textPlace.style +
+                     "transform: rotate(" + ((txtRotate !== undefined) ? txtRotate : 0) + "deg);" +
+                     "'>";
+ 
+                 // TextBody
+                 if (node["p:txBody"] !== undefined && (isUserDrawnBg === undefined || isUserDrawnBg === true)) {
+-                    result += genTextBody(node["p:txBody"], node, slideLayoutSpNode, slideMasterSpNode, type, idx, warpObj);
++                    result += textPlace.open + genTextBody(node["p:txBody"], node, slideLayoutSpNode, slideMasterSpNode, type, idx, warpObj, undefined, textPlace.width) + textPlace.close;
+                 }
+                 result += "</div>";
+ 
+@@ -1615,13 +1769,20 @@
              //console.log(node)
              //////////////////////////////////////////////////////////////////////////
              mimeType = getMimeType(imgFileExt);
@@ -312,7 +376,7 @@ index e17e480..f3cf4f1 100644
              } else if ((vdoNode !== undefined || audioNode !== undefined) && mediaProcess && mediaSupportFlag) {
                  if (vdoNode !== undefined && !isVdeoLink) {
                      rtrnData += "<video  src='" + vdoBlob + "' controls style='width: 100%; height: 100%'>Your browser does not support the video tag.</video>";
-@@ -8511,6 +8673,50 @@
+@@ -1645,6 +1806,50 @@
              return rtrnData;
          }
  
@@ -363,7 +427,7 @@ index e17e480..f3cf4f1 100644
          function processGraphicFrameNode(node, warpObj, source, sType) {
  
              var result = "";
-@@ -8534,7 +8740,12 @@
+@@ -1668,7 +1873,12 @@
                          oleObjNode = getTextByPathList(node, ["a:graphic", "a:graphicData", "p:oleObj"]);
                      }
                      //console.log("node:", node, "oleObjNode:", oleObjNode)
@@ -377,7 +441,7 @@ index e17e480..f3cf4f1 100644
                          result = processGroupSpNode(oleObjNode, warpObj, source);
                      }
                      break;
-@@ -8544,6 +8755,45 @@
+@@ -1678,6 +1888,45 @@
              return result;
          }
  
@@ -423,7 +487,16 @@ index e17e480..f3cf4f1 100644
          function processSpPrNode(node, warpObj) {
  
              /*
-@@ -8597,6 +8847,10 @@
+@@ -1700,7 +1949,7 @@
+         }
+ 
+         var is_first_br = false;
+-        function genTextBody(textBodyNode, spNode, slideLayoutSpNode, slideMasterSpNode, type, idx, warpObj, tbl_col_width) {
++        function genTextBody(textBodyNode, spNode, slideLayoutSpNode, slideMasterSpNode, type, idx, warpObj, tbl_col_width, room) {
+             var text = "";
+             var slideMasterTextStyles = warpObj["slideMasterTextStyles"];
+ 
+@@ -1731,6 +1980,10 @@
                  if (rNode !== undefined && fldNode !== undefined) {
                      fldNode = (fldNode.constructor === Array) ? fldNode : [fldNode];
                      rNode = rNode.concat(fldNode)
@@ -434,7 +507,24 @@ index e17e480..f3cf4f1 100644
                  }
                  if (rNode !== undefined && brNode !== undefined) {
                      is_first_br = true;
-@@ -9300,6 +9554,12 @@
+@@ -1776,6 +2029,8 @@
+                 var prg_height_node;// = getTextByPathList(spNode, ["p:spPr", "a:xfrm", "a:ext", "attrs", "cy"]);
+                 var sld_prg_width = ((prg_width_node !== undefined) ? ("width:" + (parseInt(prg_width_node) * slideFactor) + "px;") : "width:inherit;");
+                 var sld_prg_height = ((prg_height_node !== undefined) ? ("height:" + (parseInt(prg_height_node) * slideFactor) + "px;") : "");
++                // Gander: a line is as wide as the room the text has, in pixels, rather than the shape
++                if (room !== undefined) sld_prg_width = "width:100%;";
+                 var prg_dir = getPregraphDir(pNode, textBodyNode, idx, type, warpObj);
+                 text += "<div style='display: flex;" + sld_prg_width + sld_prg_height + "' class='slide-prgrph " + getHorizontalAlign(pNode, textBodyNode, idx, type, prg_dir, warpObj) + " " +
+                     prg_dir + " " + cssName + "' >";
+@@ -1821,6 +2076,7 @@
+                     }
+                 }
+ 
++                if (room !== undefined && prg_width_node !== undefined) prg_width_node = room / slideFactor;
+                 prg_width_node = parseInt(prg_width_node) * slideFactor - bu_width - mrgin_val;
+                 if (isBullate) {
+                     //get prg_width_node if there is a bulltes
+@@ -2434,6 +2690,12 @@
  
                  is_first_br = true;
              }
@@ -447,10 +537,29 @@ index e17e480..f3cf4f1 100644
              if (typeof text !== 'string') {
                  text = getTextByPathList(node, ["a:fld", "a:t"]);
                  if (typeof text !== 'string') {
-@@ -10054,6 +10314,34 @@
+@@ -3110,7 +3372,7 @@
+                                         }
+                                     }
+ 
+-                                    var cellParmAry = getTableCellParams(tcNodes[j], getColsGrid, i , j , thisTblStyle, a_sorce, warpObj)
++                                    var cellParmAry = getTableCellParams(tcNodes[j], getColsGrid, i , j , thisTblStyle, a_sorce, warpObj, trNodes)
+                                     var text = cellParmAry[0];
+                                     var colStyl = cellParmAry[1];
+                                     var cssName = cellParmAry[2];
+@@ -3167,7 +3429,7 @@
+                             }
+ 
+ 
+-                            var cellParmAry = getTableCellParams(tcNodes, getColsGrid , i , undefined , thisTblStyle, a_sorce, warpObj)
++                            var cellParmAry = getTableCellParams(tcNodes, getColsGrid , i , undefined , thisTblStyle, a_sorce, warpObj, trNodes)
+                             var text = cellParmAry[0];
+                             var colStyl = cellParmAry[1];
+                             var cssName = cellParmAry[2];
+@@ -3188,7 +3450,35 @@
              return tableHtml;
          }
          
+-        function getTableCellParams(tcNodes, getColsGrid , row_idx , col_idx , thisTblStyle, cellSource, warpObj) {
 +        // Gander: where a cell's picture lies in it, which upstream left out. PowerPoint saves a
 +        // table with formulas a second time as cells that share one picture of the whole table,
 +        // each placing it to show its own part (a:fillRect), and every one showed its top left
@@ -479,10 +588,29 @@ index e17e480..f3cf4f1 100644
 +                "; background-position: " + starts.join(" ") + ";";
 +        }
 +
-         function getTableCellParams(tcNodes, getColsGrid , row_idx , col_idx , thisTblStyle, cellSource, warpObj) {
++        function getTableCellParams(tcNodes, getColsGrid , row_idx , col_idx , thisTblStyle, cellSource, warpObj, trNodes) {
              //thisTblStyle["a:band1V"] => thisTblStyle[cellSource]
              //text, cell-width, cell-borders, 
-@@ -10161,6 +10449,7 @@
+             //var text = genTextBody(tcNodes["a:txBody"], tcNodes, undefined, undefined, undefined, undefined, warpObj);//tableStyles
+@@ -3220,7 +3510,16 @@
+             }
+             
+ 
+-            var text = genTextBody(tcNodes["a:txBody"], tcNodes, undefined, undefined, undefined, undefined, warpObj, total_col_width);//tableStyles
++            // Gander: the cell's margins, its text's place down it and its turn, which upstream left out (pptx-shapes.js)
++            var cellHeight = 0;
++            for (var r = row_idx; r < row_idx + (parseInt(rowSpan) || 1) && trNodes[r] !== undefined; r++) {
++                cellHeight += (parseInt(trNodes[r]["attrs"]["h"]) || 0) * slideFactor;
++            }
++            var cellPlace = vwCellPlace(tcNodes, parseInt(total_col_width) * slideFactor, cellHeight);
++            colStyl += cellPlace.style;
++            var text = cellPlace.open +
++                genTextBody(tcNodes["a:txBody"], tcNodes, undefined, undefined, undefined, undefined, warpObj, total_col_width, cellPlace.width) +
++                cellPlace.close;
+ 
+             if (total_col_width != 0 /*&& row_idx == 0*/) {
+                 colWidth = parseInt(total_col_width) * slideFactor;
+@@ -3295,6 +3594,7 @@
                      "p:spPr": getCelFill
                  };
                  celFillColor = getShapeFill(cellObj, undefined, false, warpObj, "slide")
@@ -490,7 +618,7 @@ index e17e480..f3cf4f1 100644
              }
  
              //cell fill color theme
-@@ -10239,9 +10528,12 @@
+@@ -3373,9 +3673,12 @@
              var plotArea = getTextByPathList(content, ["c:chartSpace", "c:chart", "c:plotArea"]);
  
              var chartData = null;
@@ -503,7 +631,7 @@ index e17e480..f3cf4f1 100644
                          chartData = {
                              "type": "createChart",
                              "data": {
-@@ -10251,15 +10543,27 @@
+@@ -3385,15 +3688,27 @@
                              }
                          };
                          break;
@@ -532,7 +660,7 @@ index e17e480..f3cf4f1 100644
                          break;
                      case "c:pieChart":
                          chartData = {
-@@ -10267,7 +10571,8 @@
+@@ -3401,7 +3716,8 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pieChart",
@@ -542,7 +670,7 @@ index e17e480..f3cf4f1 100644
                              }
                          };
                          break;
-@@ -10277,11 +10582,26 @@
+@@ -3411,11 +3727,26 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pie3DChart",
@@ -570,7 +698,7 @@ index e17e480..f3cf4f1 100644
                          chartData = {
                              "type": "createChart",
                              "data": {
-@@ -10309,6 +10629,57 @@
+@@ -3443,6 +3774,57 @@
                  }
              }
  
@@ -628,7 +756,7 @@ index e17e480..f3cf4f1 100644
              if (chartData !== null) {
                  MsgQueue.push(chartData);
              }
-@@ -10317,6 +10688,281 @@
+@@ -3451,6 +3833,281 @@
              return result;
          }
  
@@ -910,7 +1038,7 @@ index e17e480..f3cf4f1 100644
          function genDiagram(node, warpObj, source, sType) {
              //console.log(warpObj)
              //readXmlFile(zip, sldFileName)
-@@ -10896,7 +11542,9 @@
+@@ -4030,7 +4687,9 @@
                  typeface = getTextByPathList(fontSchemeNode, [fontGrup, "a:latin", "attrs", "typeface"]);
              }
  
@@ -921,7 +1049,7 @@ index e17e480..f3cf4f1 100644
          }
  
          function getFontColorPr(node, pNode, lstStyle, pFontStyle, lvl, idx, type, warpObj) {
-@@ -13189,6 +13837,12 @@
+@@ -6323,6 +6982,12 @@
              return color;
          }
  
@@ -934,7 +1062,7 @@ index e17e480..f3cf4f1 100644
          function extractChartData(serNode) {
  
              var dataMat = new Array();
-@@ -13213,18 +13867,18 @@
+@@ -6347,18 +7012,18 @@
              } else {
                  eachElement(serNode, function (innerNode, index) {
                      var dataRow = new Array();
@@ -956,7 +1084,7 @@ index e17e480..f3cf4f1 100644
                              return "";
                          });
                      }
-@@ -13748,12 +14402,29 @@
+@@ -6882,12 +7547,29 @@
  
                  ptrn += fillterNode;
              }
@@ -987,7 +1115,7 @@ index e17e480..f3cf4f1 100644
              }
              ptrn += '</pattern>';
  
-@@ -13782,7 +14453,15 @@
+@@ -6916,7 +7598,15 @@
  
          function processMsgQueue(queue) {
              for (var i = 0; i < queue.length; i++) {
@@ -1003,7 +1131,7 @@ index e17e480..f3cf4f1 100644
              }
          }
  
-@@ -13803,16 +14482,63 @@
+@@ -6937,16 +7627,63 @@
                      chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
                      break;
                  case "barChart":
@@ -1069,7 +1197,7 @@ index e17e480..f3cf4f1 100644
                      break;
                  case "areaChart":
                      data = chartData;
-@@ -13844,13 +14570,30 @@
+@@ -6978,13 +7715,30 @@
  
              if (chart !== null) {
  
@@ -1102,7 +1230,7 @@ index e17e480..f3cf4f1 100644
                  isDone = true;
              }
  
-@@ -14019,40 +14762,16 @@
+@@ -7153,40 +7907,16 @@
              }
              return aNum;
          }

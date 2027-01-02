@@ -28,7 +28,8 @@ commit.
 | `purify.min.js` | DOMPurify | 3.4.17 | Apache-2.0 or MPL-2.0 dual | https://github.com/cure53/DOMPurify |
 | `katex/katex.min.js`, `katex/katex.min.css` | KaTeX | 0.19.1 | MIT | https://github.com/KaTeX/KaTeX |
 | `katex/fonts/` (12 of 20 files) | KaTeX fonts | 0.19.1 | SIL OFL 1.1 | https://github.com/KaTeX/katex-fonts |
-| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with twelve changes (below) | MIT | https://github.com/meshesha/PPTXjs |
+| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with seventeen changes (below) | MIT | https://github.com/meshesha/PPTXjs |
+| `pptx/presets.js` | Apache POI (its copy of ECMA-376's preset shapes, packed by `scripts/make-pptx-presets.py`) | 6.0.1 | Apache-2.0 | https://github.com/apache/poi |
 | `pptx/filereader.js` | FileReader.js (PPTXjs bundle) | 0.99 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/jquery.min.js` | jQuery | 1.11.3 | MIT | https://github.com/jquery/jquery |
 | `pptx/jszip2.min.js` | JSZip 2 (PPTXjs bundle) | 2.4.0 | MIT or GPL-3.0 dual | https://github.com/meshesha/PPTXjs |
@@ -254,11 +255,12 @@ an older engine's parser never reaches `window.onerror`, where its complaint wou
 error card up over the deck. Below 80 the import fails, and the pictures keep their boxes.
 `test_pptx.py` checks both.
 
-## PPTXjs's sixteen changes
+## PPTXjs's seventeen changes
 
-`pptx/pptxjs.js` is upstream's 1.21.1 with sixteen changes, all in `scripts/pptxjs.patch`, which
-`fetch-viewer-libs.sh` applies after each fetch, stopping if upstream's file has moved under
-it. Everything else is still put right from outside, in `pptx.js`, as the package opens.
+`pptx/pptxjs.js` is upstream's 1.21.1 with seventeen changes, all but a cut the fourteenth
+describes in `scripts/pptxjs.patch`, which `fetch-viewer-libs.sh` applies after each fetch,
+stopping if upstream's file has moved under it. Everything else is still put right from outside,
+in `pptx.js`, as the package opens.
 
 The first is two catches added for issue #48, each marked `Gander, #48`. One is in
 `processNodesInSlide`, which every shape comes through, a group's members and a layout's or
@@ -395,11 +397,21 @@ saved with its field, which is an old number once slides are moved: in one deck 
 It is now the slide's place in the deck, counted from `firstSlideNum` in `ppt/presentation.xml`,
 as PowerPoint draws it. `test_pptx.py` checks `slide-numbers.pptx` with its slides moved.
 
-The fourteenth, marked `Gander:`, is in `shapeSnipRoundRect`, and in `genShape` for
-`snipRoundRect`. A round or snipped corner is a share of the shape's shorter side, the same across
-as down, where upstream took a share of the width and of the height, so a wide bar's corners were
-stretched along it. Round corners are arcs, where upstream drew a flatter curve. `test_pptx.py`
-checks where the outline of a wide shape leaves its edges.
+The fourteenth, marked `Gander:`, is in `genShape`: every preset shape is drawn from the format's
+own definition of it. Upstream drew each from code of its own, 6,700 lines in one `switch`, which
+left 13 of the 187 out, drew the curved connectors and two of the bent ones as straight lines and
+another turned half round, and bent or stretched some 20 more, such as a triangle whose tip had
+been moved. `vwPresetSvg`, in Gander's `pptx-shapes.js`, works the definitions in
+`pptx/presets.js` out instead: guides, which are sums over the shape's size and its adjustments,
+and paths through them. It draws the heads of lines too, all five kinds, where upstream drew one
+and let it run past the line's end. `fetch-viewer-libs.sh` takes the `switch` and the four
+functions only it used out of upstream's file with `sed`, by their first and last lines, before
+it applies the patch, which would otherwise carry every line of them. LibreOffice 25.2's drawing
+matches within 6% on all 177 presets python-pptx knows, upright and turned. It is no reference
+for `bentConnector2`, `bentConnector4`, `curvedConnector2` and `curvedConnector4`, some of which
+it turns or draws as the three-part kind. `test_pptx_shapes.py`
+checks outlines, connectors and heads, and `test_pptx.py` where a wide shape's round and snipped
+corners leave its edges.
 
 The fifteenth, marked `Gander:`, is in `processSpNode` and `processNodesInSlide`. Upstream drew
 the text of a layout's or master's own shape only if the shape was marked `userDrawn`, which
@@ -415,6 +427,17 @@ PowerPoint saves a table with formulas a second time, for programs that cannot d
 one picture of the whole table in the formulas' cells, each placed to show its own part, so
 every such cell showed the table's first words. `cellPicturePlace` gives the picture its size
 and place in the cell. A tiled picture is drawn as before. `test_pptx.py` checks both.
+
+The seventeenth, marked `Gander:`, is where text goes, in `genShape`, `genTextBody` and
+`getTableCellParams`. Upstream gave text the whole of its shape's box, to the edges. It now keeps
+the margins of the box (`lIns` and its kin, or a tenth of an inch at the sides and half that
+above and below), which a placeholder takes from its layout or master, and the part of the shape
+the format gives to text: a diamond's middle half, an oval's inscribed box. Text set to run up or
+down (`vert`) does, text in a shape turned over by `flipV` is upside down as PowerPoint has it,
+and SmartArt's text goes in the place the diagram gives it (`txXfrm`). A table cell has its
+margins, its text at the top unless its `anchor` says otherwise, and its own `vert`.
+`vwTextPlace` and `vwCellPlace` in `pptx-shapes.js` work these out, and `pptx.html` styles the
+text set down the page. `test_pptx_shapes.py` checks each.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's

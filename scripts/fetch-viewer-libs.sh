@@ -99,12 +99,27 @@ get pptx/filereader.js  "$P/js/filereader.js"
 get pptx/d3.min.js      "$P/js/d3.min.js"
 get pptx/nv.d3.min.js   "$P/js/nv.d3.min.js"
 get pptx/pptxjs.js      "$P/js/pptxjs.js"
-# Gander's sixteen changes to PPTXjs, each told in docs/VENDORED.md.
+# PPTXjs's own drawing of each preset shape goes first, 6,700 lines that Gander draws from the
+# format's definitions instead (the fourteenth change), so that the patch need not carry them.
+PPTXJS="$LIB/pptx/pptxjs.js"
+LC_ALL=C sed -e '/^                switch (shapType) {/,/^                }/d' \
+  -e '/^        function shapePie(/,/^        }/d' -e '/^        function shapeGear(/,/^        }/d' \
+  -e '/^        function shapeSnipRoundRect(/,/^        }/d' -e '/^        function shapePolygon(/,/^        }/d' \
+  "$PPTXJS" > "$PPTXJS.cut"
+mv "$PPTXJS.cut" "$PPTXJS"
+# Gander's seventeen changes to PPTXjs, each told in docs/VENDORED.md.
 # patch stops this script if upstream's file has moved under it, rather than the change
 # going quietly: on a line of its own, since set -e lets a command fail unnoticed on the
 # left of &&.
-patch -s "$LIB/pptx/pptxjs.js" < "$(dirname "$0")/pptxjs.patch"
+patch -s "$PPTXJS" < "$(dirname "$0")/pptxjs.patch"
 echo "patched pptx/pptxjs.js"
+# The format's own definitions of its preset shapes, which pptx-shapes.js draws them from.
+POI_VER="REL_6_0_1"
+PRESETS="$(mktemp)"
+curl -sfL --retry 2 -o "$PRESETS" \
+  "https://raw.githubusercontent.com/apache/poi/$POI_VER/poi/src/main/resources/org/apache/poi/sl/draw/geom/presetShapeDefinitions.xml"
+python3 "$(dirname "$0")/make-pptx-presets.py" "$PRESETS" "$LIB/pptx/presets.js"
+rm "$PRESETS"
 # Not upstream's dingbat.js: pptx.js makes PPTXjs's Wingdings 2 and 3 table itself (docs/VENDORED.md).
 get pptx/pptxjs.css     "$P/css/pptxjs.css"
 get pptx/nv.d3.min.css  "$P/css/nv.d3.min.css"

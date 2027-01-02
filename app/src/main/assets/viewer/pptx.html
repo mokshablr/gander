@@ -77,6 +77,20 @@
   #result div.block[_id^="nowrap-"] .slide-prgrph > div:last-child { min-width: max-content; }
 
   /*
+   * Text set down the page (pptx-shapes.js): in columns from the right, or from the left for
+   * Mongolian and one kind of WordArt, whose letters stand upright one over another. A
+   * paragraph's width is then its column's, and its length the room the box has.
+   */
+  #result .vw-eaVert, #result .vw-wordArtVertRtl { writing-mode: vertical-rl; }
+  #result .vw-mongolianVert, #result .vw-wordArtVert { writing-mode: vertical-lr; }
+  #result .vw-wordArtVert, #result .vw-wordArtVertRtl { text-orientation: upright; }
+  #result :-webkit-any(.vw-eaVert, .vw-mongolianVert, .vw-wordArtVert, .vw-wordArtVertRtl) .slide-prgrph,
+  #result :-webkit-any(.vw-eaVert, .vw-mongolianVert, .vw-wordArtVert, .vw-wordArtVertRtl) .slide-prgrph > div {
+    width: auto !important;
+    height: 100%;
+  }
+
+  /*
    * A bullet sits on its text's first line, as PowerPoint draws it, a character on the line.
    * PPTXjs lines it up with the paragraph's top, middle or bottom by how the text is aligned,
    * so it sat above the line's middle, or halfway down a paragraph of several lines.
@@ -127,6 +141,8 @@
 <script src="lib/pptx/filereader.js"></script>
 <script src="lib/pptx/d3.min.js"></script>
 <script src="lib/pptx/nv.d3.min.js"></script>
+<script src="lib/pptx/presets.js"></script>
+<script src="pptx-shapes.js"></script>
 <script src="lib/pptx/pptxjs.js"></script>
 </head>
 <body>

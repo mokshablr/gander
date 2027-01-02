@@ -1,0 +1,239 @@
+"""A slide's shapes, and where the text in them goes: pptx-shapes.js, with PPTXjs calling it."""
+
+import re
+
+import pytest
+
+from helpers import rewritten, status_text, wait_until_done
+
+SLIDE = "ppt/slides/slide1.xml"
+PX = 9525  # EMU
+
+
+def shape(name, prst, w=200, h=100, guides=None, flips="", fill='<a:solidFill><a:srgbClr val="336699"/></a:solidFill>',
+          ends="", body="", text=None, width=1, x=100, y=100):
+    """A shape or connector [w] by [h] pixels, its guides as {name: value} and its text one paragraph."""
+    given = "".join(f'<a:gd name="{k}" fmla="val {v}"/>' for k, v in (guides or {}).items())
+    words = "" if text is None else (
+        f'<p:txBody><a:bodyPr {body}/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="1000"/><a:t>{text}</a:t></a:r></a:p></p:txBody>')
+    return (f'<p:sp><p:nvSpPr><p:cNvPr id="90" name="{name}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm {flips}>'
+            f'<a:off x="{x * PX}" y="{y * PX}"/><a:ext cx="{w * PX}" cy="{h * PX}"/></a:xfrm>'
+            f'<a:prstGeom prst="{prst}"><a:avLst>{given}</a:avLst></a:prstGeom>{fill}'
+            f'<a:ln w="{width * 12700}"><a:solidFill><a:srgbClr val="000000"/></a:solidFill>{ends}</a:ln></p:spPr>{words}</p:sp>')
+
+
+@pytest.fixture
+def draw(viewer, page, made, fixture_path):
+    """Opens deck.pptx with these shapes added to its first slide."""
+    def opened(*shapes):
+        deck = rewritten(fixture_path("deck.pptx"), {
+            SLIDE: lambda xml: xml.replace("</p:spTree>", "".join(shapes) + "</p:spTree>")})
+        viewer("pptx.html", made("shapes.pptx", deck))
+        page.wait_for_function(
+            "() => document.querySelectorAll('#result .slide').length >= 3 || document.querySelector('.vw-error')", timeout=40000)
+        assert page.query_selector(".vw-error") is None, status_text(page)
+        wait_until_done(page)
+    return opened
+
+
+def filled_at(page, name, points):
+    """Whether the shape called [name] is filled at each point, given in shares of its box."""
+    return page.evaluate(
+        """([name, points]) => {
+             const svg = document.querySelector(`#result svg[_name="${name}"]`);
+             const paths = [...svg.querySelectorAll('path')].filter((p) => p.getAttribute('fill') !== 'none');
+             const w = parseFloat(svg.style.width), h = parseFloat(svg.style.height);
+             // isPointInFill takes a point from before the path's own turn
+             const back = (p) => p.getScreenCTM().inverse().multiply(svg.getScreenCTM());
+             return points.map(([x, y]) => paths.some((p) =>
+               p.isPointInFill(new DOMPoint(x * w, y * h).matrixTransform(back(p)))));
+           }""", [name, points])
+
+
+def corners(page, name):
+    """The points the line called [name] goes through, the ends of its steps, in whole pixels."""
+    d = page.evaluate("""(name) => document.querySelector(`#result svg[_name="${name}"] path`).getAttribute('d')""", name)
+    steps = re.findall(r"([MLCQA])([^MLCQAZ]*)", d)
+    return [tuple(round(float(v)) for v in numbers.split()[-2:]) for _, numbers in steps]
+
+
+@pytest.mark.parametrize("prst, guides, size, inside, outside", [
+    # An adjustment is a share, which PPTXjs took for a distance
+    pytest.param("triangle", {"adj": 25000}, (200, 100), [(0.25, 0.05), (0.03, 0.97)], [(0.5, 0.05), (0.05, 0.5)], id="triangle"),
+    pytest.param("trapezoid", {"adj": 50000}, (200, 100), [(0.27, 0.03), (0.73, 0.03)], [(0.22, 0.03), (0.78, 0.03)], id="trapezoid"),
+    # A head's length goes by the shorter side
+    pytest.param("upDownArrow", {}, (200, 400), [(0.5, 0.02), (0.05, 0.24), (0.3, 0.5)], [(0.05, 0.3), (0.2, 0.5)], id="upDownArrow"),
+    pytest.param("rightArrow", {}, (400, 100), [(0.9, 0.3), (0.5, 0.3)], [(0.85, 0.2), (0.5, 0.2)], id="rightArrow"),
+    pytest.param("plus", {}, (400, 100), [(0.03, 0.5), (0.08, 0.1)], [(0.05, 0.1)], id="plus"),
+    pytest.param("pie", {}, (200, 100), [(0.25, 0.5), (0.5, 0.75), (0.25, 0.25)], [(0.75, 0.25), (0.02, 0.02)], id="pie"),
+    pytest.param("flowChartMagneticDrum", {}, (100, 200), [(0.98, 0.5), (0.5, 0.02), (0.02, 0.5)], [(0.98, 0.03), (0.02, 0.03)], id="drum"),
+    pytest.param("bracketPair", {}, (200, 100), [(0.5, 0.5), (0.02, 0.5)], [(0.002, 0.005)], id="bracketPair"),
+    # Shapes PPTXjs did not draw
+    pytest.param("flowChartOfflineStorage", {}, (200, 100), [(0.5, 0.95), (0.1, 0.05)], [(0.1, 0.5)], id="offline storage"),
+    pytest.param("upDownArrowCallout", {}, (200, 200), [(0.5, 0.02), (0.05, 0.5), (0.5, 0.98)], [(0.05, 0.1)], id="two-way callout"),
+])
+def test_a_shape_has_the_outline_the_format_gives_it(draw, page, prst, guides, size, inside, outside):
+    draw(shape("Drawn", prst, *size, guides=guides))
+    assert filled_at(page, "Drawn", inside) == [True] * len(inside)
+    assert filled_at(page, "Drawn", outside) == [False] * len(outside)
+
+
+def test_every_shape_of_the_format_is_drawn(draw, page):
+    """PPTXjs left a dozen out. Each is drawn upright and with no height, which divides by nothing."""
+    draw(shape("Any", "rect"))
+    drawn = page.evaluate(
+        """() => Object.keys(VW_PRESETS).map((name) => {
+             const svg = (h) => vwPresetSvg(name, undefined, 120, h, '#336699', { color: '#000', width: 1, dashes: '0' });
+             return [name, / d='M/.test(svg(80)), /NaN|undefined|Infinity/.test(svg(80) + svg(0))];
+           })""")
+    assert len(drawn) == 187
+    assert [name for name, outline, broken in drawn if broken or not outline] == []
+
+
+def test_a_line_whose_width_is_not_given_is_still_drawn(draw, page):
+    draw(shape("Plain", "ellipse").replace('<a:ln w="12700">', "<a:ln>"))
+    assert page.get_attribute('#result svg[_name="Plain"] path', "stroke-width") == "1"
+
+
+@pytest.mark.parametrize("prst, guides, points", [
+    ("bentConnector2", {}, [(0, 0), (200, 0), (200, 100)]),
+    ("bentConnector3", {}, [(0, 0), (100, 0), (100, 100), (200, 100)]),
+    ("bentConnector3", {"adj1": 25000}, [(0, 0), (50, 0), (50, 100), (200, 100)]),
+    ("bentConnector4", {"adj2": 25000}, [(0, 0), (100, 0), (100, 25), (200, 25), (200, 100)]),
+    ("bentConnector5", {}, [(0, 0), (100, 0), (100, 50), (100, 50), (100, 100), (200, 100)]),
+    ("curvedConnector2", {}, [(0, 0), (200, 100)]),
+    ("curvedConnector3", {}, [(0, 0), (100, 50), (200, 100)]),
+])
+def test_a_connector_turns_where_the_format_says(draw, page, prst, guides, points):
+    """PPTXjs drew one turned half round, one only if its guide was written, and the rest as straight lines."""
+    draw(shape("Joins", prst, guides=guides, fill=""))
+    assert corners(page, "Joins") == points
+
+
+@pytest.mark.parametrize("kind", ["triangle", "arrow", "stealth", "diamond", "oval"])
+def test_a_lines_head_ends_where_the_line_does(draw, page, kind):
+    """A head went past the line's end, and three of the five kinds were not drawn."""
+    draw(shape("Line", "straightConnector1", 200, 0, fill="", width=6, ends=f'<a:headEnd type="{kind}"/><a:tailEnd type="{kind}"/>'))
+    ends = page.evaluate(
+        """() => { const svg = document.querySelector('#result svg[_name="Line"]');
+                   const at = svg.getBoundingClientRect().left, zoom = svg.getScreenCTM().a;
+                   return [...svg.querySelectorAll('.vw-head')].map((p) => {
+                     const b = p.getBoundingClientRect(); return [(b.left - at) / zoom, (b.right - at) / zoom]; }); }""")
+    left, right = min(e[0] for e in ends), max(e[1] for e in ends)
+    assert len(ends) == 2
+    # A diamond and an oval sit on the end, and the corner of an open head's stroke is not in its box
+    past = {"diamond": 9, "oval": 9, "arrow": -6.7}.get(kind, 0)
+    assert left == pytest.approx(-past, abs=0.5)
+    assert right == pytest.approx(200 + past, abs=0.5)
+    if kind == "triangle":
+        line = corners(page, "Line")
+        assert 0 < line[0][0] < 18 and 182 < line[1][0] < 200, "the line's square end shows round the tip"
+
+
+def words_in(page, name):
+    """Where the words of the shape called [name] are in its box, in pixels: left, top, right, bottom."""
+    return page.evaluate(
+        """(name) => {
+             const block = document.querySelector(`#result div.block[_name="${name}"]`);
+             const range = document.createRange(); range.selectNodeContents(block.querySelector('.text-block'));
+             const r = range.getBoundingClientRect(), b = block.getBoundingClientRect();
+             return [r.left - b.left, r.top - b.top, r.right - b.left, r.bottom - b.top, b.width, b.height];
+           }""", name)
+
+
+@pytest.mark.parametrize("body, left, top", [
+    pytest.param("", 9.6, 4.8, id="standard"),
+    pytest.param('lIns="457200" tIns="228600"', 48, 24, id="given"),
+    pytest.param('lIns="0" tIns="0"', 0, 0, id="none"),
+])
+def test_text_keeps_its_boxs_margins(draw, page, body, left, top):
+    draw(shape("Box", "rect", body=body, text="Words"))
+    x, *_ = words_in(page, "Box")
+    assert x == pytest.approx(left, abs=1)
+    # Down the page it is the line that is measured, since some fonts' letters stand out of theirs
+    y = page.evaluate("""() => {
+      const block = document.querySelector('#result div.block[_name="Box"]');
+      return block.querySelector('.slide-prgrph').getBoundingClientRect().top - block.getBoundingClientRect().top;
+    }""")
+    assert y == pytest.approx(top, abs=1.5)  # PPTXjs draws each paragraph up by 1
+
+
+@pytest.mark.parametrize("prst, widest", [("rect", 180.8), ("ellipse", 200 * 0.7071 - 19.2), ("flowChartDecision", 80.8)])
+def test_text_wraps_in_the_part_of_a_shape_that_is_for_text(draw, page, prst, widest):
+    """A diamond's text belongs in its middle half, and PPTXjs ran it from corner to corner."""
+    draw(shape("Shape", prst, 200, 200, body='anchor="ctr"', text="one two three four five six seven eight nine ten eleven"))
+    left, _, right, *_ = words_in(page, "Shape")
+    assert right - left <= widest + 1
+    assert left >= (200 - widest) / 2 - 1
+
+
+def test_text_follows_a_flipped_shapes_body(draw, page):
+    """The box of this callout is its top two thirds, and its bottom two once it is turned over, text and all."""
+    draw(shape("Down", "downArrowCallout", 200, 150, body='anchor="ctr"', text="Words"),
+         shape("Over", "downArrowCallout", 200, 150, body='anchor="ctr"', text="Words", flips='flipV="1"', y=300))
+    _, top, _, bottom, _, _ = words_in(page, "Down")
+    assert (top + bottom) / 2 == pytest.approx(150 * 0.325, abs=3)
+    _, top, _, bottom, _, _ = words_in(page, "Over")
+    assert (top + bottom) / 2 == pytest.approx(150 * 0.675, abs=3)
+    assert "rotate(180deg)" in page.get_attribute('#result div.block[_name="Over"]', "style")
+
+
+def test_smartart_text_goes_where_the_diagram_puts_it(draw, page):
+    """A bar drawn as an upright shape turned a quarter has its text across the bar, in a place of its own."""
+    draw(shape("Any", "rect"))
+    place = page.evaluate(
+        """() => {
+             const at = (x, y, cx, cy) => ({ 'a:off': { attrs: { x, y } }, 'a:ext': { attrs: { cx, cy } } });
+             const px = 9525;
+             return vwTextPlace({ 'p:spPr': { 'a:xfrm': at(300 * px, 0, 50 * px, 400 * px) },
+                                  'p:txXfrm': at(125 * px, 175 * px, 400 * px, 50 * px) }, undefined, undefined, 'v-mid');
+           }""")
+    assert "margin: 175px 0 0 -175px; width: 400px; height: 50px" in place["style"]
+    assert place["width"] == pytest.approx(400 - 19.2)
+
+
+@pytest.mark.parametrize("vert, side", [("vert", "right"), ("vert270", "left"), ("eaVert", "right"), ("wordArtVert", "left")])
+def test_turned_text_runs_along_the_side_it_starts_from(draw, page, vert, side):
+    draw(shape("Turned", "rect", 200, 200, body=f'vert="{vert}"', text="A few words"))
+    left, top, right, bottom, width, _ = words_in(page, "Turned")
+    assert bottom - top > 2 * (right - left)
+    assert (left if side == "left" else width - right) == pytest.approx(9.6, abs=8)
+
+
+def test_a_box_set_not_to_wrap_still_runs_past_its_sides(draw, page):
+    draw(shape("Whole", "rect", 60, 60, body='wrap="none" anchor="ctr"', text="A line too long for it"))
+    left, top, right, bottom, width, _ = words_in(page, "Whole")
+    assert right > width and bottom - top < 30
+
+
+def table(*cells):
+    """A table of one row 60 pixels high, a column of 200 for each (a:tcPr's attributes, text)."""
+    row = "".join(
+        f'<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="1000"/><a:t>{text}</a:t></a:r></a:p></a:txBody>'
+        f'<a:tcPr {given}/></a:tc>' for given, text in cells)
+    return ('<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="91" name="Table"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>'
+            f'<p:xfrm><a:off x="{50 * PX}" y="{300 * PX}"/><a:ext cx="{200 * len(cells) * PX}" cy="{60 * PX}"/></p:xfrm><a:graphic>'
+            '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr/><a:tblGrid>'
+            + f'<a:gridCol w="{200 * PX}"/>' * len(cells) +
+            f'</a:tblGrid><a:tr h="{60 * PX}">{row}</a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>')
+
+
+def test_a_cells_text_keeps_its_margins_and_its_place_down_the_cell(draw, page):
+    """PPTXjs put every cell's text at the cell's edge, halfway down it."""
+    draw(table(("", "Top"), ('anchor="ctr"', "Middle"), ('anchor="b"', "Foot"), ('marL="457200" marT="0"', "Given"),
+               ('vert="vert270"', "Up it")))
+    cells = page.evaluate(
+        """() => [...document.querySelectorAll('#result td')].map((td) => {
+             const range = document.createRange(); range.selectNodeContents(td.querySelector('.text-block'));
+             const r = range.getBoundingClientRect(), b = td.getBoundingClientRect();
+             return { left: r.left - b.left, above: r.top - b.top, below: b.bottom - r.bottom, wide: r.width, high: r.height,
+                      cell: [b.width, b.height] }; })""")
+    top, middle, foot, given, up = cells
+    for cell in cells:
+        assert cell["cell"] == pytest.approx([200, 60], abs=1)
+    assert [c["left"] for c in cells[:4]] == pytest.approx([9.6, 9.6, 9.6, 48], abs=1)
+    assert top["above"] == pytest.approx(4.8, abs=3)
+    assert middle["above"] == pytest.approx(middle["below"], abs=3)
+    assert foot["below"] == pytest.approx(4.8, abs=3)
+    assert given["above"] == pytest.approx(top["above"] - 4.8, abs=0.5)
+    assert up["high"] > up["wide"]

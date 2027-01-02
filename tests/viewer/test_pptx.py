@@ -396,7 +396,7 @@ def test_a_wide_shapes_corners_are_as_long_across_as_down(viewer, page, made, fi
     wait_for_deck(page, 2)
     inside = page.evaluate(
         """([reach, meets]) => {
-             const path = document.querySelector('#result .slide svg path');
+             const path = document.querySelector('#result .slide svg[_name="Numbered"] path');
              const box = path.getBBox(), side = Math.min(box.width, box.height);
              const at = (x, y) => path.isPointInFill(new DOMPoint(box.x + x * side, box.y + y * side));
              return { wide: box.width / box.height,

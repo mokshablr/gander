@@ -4,6 +4,13 @@
 
 - A slide's table with formulas shows each cell's own words. Every cell with a formula showed the
   top of the same picture, cut off.
+- A slide's shapes are drawn as PowerPoint defines them. Triangles, arrows, braces, pies and others
+  could come out bent or stretched, and 13 kinds, such as a funnel, were left out.
+- Connectors in a flowchart turn and curve where they should, and a line's arrowhead ends where the
+  line does. Curved ones were drawn straight, and some corners turned the wrong way.
+- Text in a slide's shapes, text boxes and tables keeps its margins, and fits inside a diamond or an
+  oval. It used to start at the very edge.
+- Text that a slide turns to run up or down the page does, in shapes and in table cells.
 
 ## 2.16 (2026-12-28)
 

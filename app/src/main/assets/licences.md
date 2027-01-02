@@ -39,10 +39,16 @@ Released under the MIT Licence, the full text of which appears below.
 | PDFium's JBIG2 decoder (bundled with pdf.js) | via pdf.js 6.5.438 | BSD-3-Clause and Apache-2.0 |
 | KaTeX fonts (bundled with KaTeX) | 0.19.1 | SIL OFL 1.1 |
 | emf-converter | 5.0.16 | Apache-2.0 |
+| Apache POI (its definitions of PowerPoint's preset shapes, repacked) | 6.0.1 | Apache-2.0 |
 
 The minified files are unmodified upstream distribution artifacts.
 `docs/VENDORED.md` in the repository records where each one came from, and
 `scripts/fetch-viewer-libs.sh` re-downloads them.
+
+## Apache POI's notice
+
+Apache POI, Copyright 2003-2026 The Apache Software Foundation. This product includes software
+developed at The Apache Software Foundation (https://www.apache.org/).
 
 ## emf-converter's bundled code
 

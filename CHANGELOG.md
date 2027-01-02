@@ -14,6 +14,8 @@
 - A slide whose text has formulas in it shows that text. Some came out blank under their title.
 - Pictures and shapes behind an empty part of a text box on a slide show through it, where the box
   hid them.
+- Slides laid out by PowerPoint's Designer have their own background. Many were painted over in one
+  of the theme's bright colours.
 - Lines and paragraphs on a slide stand as far apart as the presentation says. They were packed
   tight, so text could end up behind a table or picture placed below it.
 - Spaces and tabs used to line up words on a slide keep their width. A run of them came out as one

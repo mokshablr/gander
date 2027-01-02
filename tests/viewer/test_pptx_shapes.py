@@ -283,6 +283,12 @@ def test_a_cells_text_has_the_room_its_column_gives(draw, page):
     assert wide == [pytest.approx(200 - 19.2, abs=0.1)] * 2
 
 
+def test_an_address_with_nowhere_to_break_does_not_widen_its_table(draw, page):
+    """It breaks where the column ends. It pushed the table's other side off the slide."""
+    draw(table(("", "Name"), ("", "https://www.example.org/a/long/address/of/a/page/that-has/nowhere_to_break_at_all.html")))
+    assert page.evaluate("() => document.querySelector('#result table').offsetWidth") == pytest.approx(400, abs=25)
+
+
 PICTURE = "ppt/media/picture.png"
 
 
@@ -424,6 +430,29 @@ def test_the_first_paragraph_has_no_room_above_it(draw, page):
     draw("".join(shape(name, "rect", 400, 100).replace("</p:sp>", "<p:txBody><a:bodyPr/><a:lstStyle/>" + words + "</p:txBody></p:sp>")
                  for name, words in (("Plain", paragraph("one")), ("Spaced", paragraph("one", before)))))
     assert line_tops(page, "Spaced")[0][0] == pytest.approx(line_tops(page, "Plain")[0][0], abs=0.5)
+
+
+@pytest.mark.parametrize("ground", [
+    '<a:solidFill><a:srgbClr val="2850C8"/></a:solidFill>',
+    '<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="2850C8"/></a:gs><a:gs pos="100000"><a:srgbClr val="2850C8"/></a:gs>'
+    '</a:gsLst><a:lin ang="0"/></a:gradFill>',
+], ids=["a colour", "a gradient"])
+def test_a_shape_filled_with_the_slides_background_is(viewer, page, made, fixture_path, ground):
+    """PowerPoint's Designer lays one over the whole slide, which was painted in the theme's accent under dark words."""
+    panel = shape("Panel", "rect", 400, 200, fill="").replace("<p:sp>", '<p:sp useBgFill="1">').replace(
+        "</p:spPr>", '</p:spPr><p:style><a:lnRef idx="0"><a:schemeClr val="accent1"/></a:lnRef><a:fillRef idx="1">'
+                     '<a:srgbClr val="E07020"/></a:fillRef><a:effectRef idx="0"><a:schemeClr val="accent1"/></a:effectRef>'
+                     '<a:fontRef idx="minor"/></p:style>')
+    assert "useBgFill" in panel and "E07020" in panel
+    deck = rewritten(fixture_path("deck.pptx"), {SLIDE: lambda xml: re.sub(
+        r"<p:cSld([^>]*)>(<p:bg>.*?</p:bg>)?", lambda m: f"<p:cSld{m[1]}><p:bg><p:bgPr>{ground}<a:effectLst/></p:bgPr></p:bg>", xml,
+        count=1, flags=re.S).replace("</p:spTree>", panel + "</p:spTree>")})
+    viewer("pptx.html", made("panel.pptx", deck))
+    page.wait_for_function("() => document.querySelectorAll('#result .slide').length >= 3", timeout=40000)
+    wait_until_done(page)
+    box = page.evaluate("""() => { const s = document.querySelector('#result .slide').getBoundingClientRect(),
+      b = document.querySelector('#result [_name="Panel"]').getBoundingClientRect(); return [b.x - s.x + 20, b.y - s.y + 20]; }""")
+    assert is_near(seen_at(page, [tuple(map(int, box))])[0], (40, 80, 200))
 
 
 def test_a_second_column_hangs_from_its_top_as_the_masters_text_does(draw, page):

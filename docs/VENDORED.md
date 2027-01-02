@@ -451,8 +451,10 @@ box with no fill took the slide's own colour and covered whatever lay behind it;
 see-through. A shape's picture fill is stretched to its `a:fillRect`, in `getSvgImagePattern`.
 A placeholder with no type takes
 what its layout leaves out from the master's body, in `processSpNode`, not from whatever the master
-gives the same number: a second column was centred as the master's date is. `test_pptx_shapes.py`
-checks each.
+gives the same number: a second column was centred as the master's date is. A shape with
+`useBgFill`, which PowerPoint's Designer lays over whole slides, is filled with the slide's
+background in `getShapeFill`: it was painted in its style's accent, and only the boxes' old ground
+kept the words on it readable. `test_pptx_shapes.py` checks each.
 
 The nineteenth, marked `Gander:`, is in `genTable` and `getTableCellParams`. Upstream painted a
 table style's fills on the table and its rows, where they showed through a cell that says it has

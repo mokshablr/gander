@@ -2101,7 +2101,10 @@
                 // word a little too long for it, as in a phone's wider font, runs on rather than breaking. A little
                 // is a share of the room, since a box can be narrow to set a word's letters one under another
                 if (room !== undefined && !isBullate) {
-                    prg_width = "width:min-content;min-width:calc(100% - " + (mrgin_val || 0) + "px);max-width:calc(100% + " + Math.min(20, room * 0.15) + "px);flex-shrink:0;";
+                    // In a cell the most is in pixels: a table takes no account of a share as it sets its
+                    // columns, and a long address made its own as wide as itself
+                    var most = (tbl_col_width !== undefined ? room + "px" : "100%") + " + " + Math.min(20, room * 0.15) + "px";
+                    prg_width = "width:min-content;min-width:calc(100% - " + (mrgin_val || 0) + "px);max-width:calc(" + most + ");flex-shrink:0;";
                 }
                 text += "<div style='height: 100%;direction: initial;overflow-wrap:break-word;word-wrap: break-word;" + prg_width + margin + "' >";
                 text += prgrph_text;
@@ -5794,6 +5797,16 @@
 
             // 2. drawingML namespace
             if (fillColor === undefined) {
+                // Gander: a shape filled with the slide's background, not with its style's colour. Over
+                // a picture or a gradient it is left see-through, so that the slide's own shows
+                if (/^(1|true)$/.test(getTextByPathList(node, ["attrs", "useBgFill"]))) {
+                    if (warpObj["vwGround"] === undefined) {
+                        warpObj["vwGround"] = getSlideBackgroundFill(warpObj) || "background: #FFFFFF;";
+                    }
+                    var plain = /^background: (#[0-9a-f]{6});$/i.exec(warpObj["vwGround"]);
+                    if (isSvgMode) return plain ? plain[1] : "none";
+                    return plain ? "background-color: " + plain[1] + ";" : "";
+                }
                 var clrName = getTextByPathList(node, ["p:style", "a:fillRef"]);
                 var idx = parseInt(getTextByPathList(node, ["p:style", "a:fillRef", "attrs", "idx"]));
                 if (idx == 0 || idx == 1000) {

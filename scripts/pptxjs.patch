@@ -1,5 +1,5 @@
 diff --git a/app/src/main/assets/viewer/lib/pptx/pptxjs.js b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-index eb535f6..7621dd6 100644
+index eb535f6..1acd119 100644
 --- a/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 +++ b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 @@ -32,6 +32,7 @@
@@ -574,7 +574,7 @@ index eb535f6..7621dd6 100644
                  prg_width_node = parseInt(prg_width_node) * slideFactor - bu_width - mrgin_val;
                  if (isBullate) {
                      //get prg_width_node if there is a bulltes
-@@ -1831,6 +2097,12 @@
+@@ -1831,6 +2097,15 @@
                      }
                  }
                  var prg_width = ((prg_width_node !== undefined) ? ("width:" + (prg_width_node )) + "px;" : "width:inherit;");
@@ -582,12 +582,15 @@ index eb535f6..7621dd6 100644
 +                // word a little too long for it, as in a phone's wider font, runs on rather than breaking. A little
 +                // is a share of the room, since a box can be narrow to set a word's letters one under another
 +                if (room !== undefined && !isBullate) {
-+                    prg_width = "width:min-content;min-width:calc(100% - " + (mrgin_val || 0) + "px);max-width:calc(100% + " + Math.min(20, room * 0.15) + "px);flex-shrink:0;";
++                    // In a cell the most is in pixels: a table takes no account of a share as it sets its
++                    // columns, and a long address made its own as wide as itself
++                    var most = (tbl_col_width !== undefined ? room + "px" : "100%") + " + " + Math.min(20, room * 0.15) + "px";
++                    prg_width = "width:min-content;min-width:calc(100% - " + (mrgin_val || 0) + "px);max-width:calc(" + most + ");flex-shrink:0;";
 +                }
                  text += "<div style='height: 100%;direction: initial;overflow-wrap:break-word;word-wrap: break-word;" + prg_width + margin + "' >";
                  text += prgrph_text;
                  text += "</div>";
-@@ -2434,6 +2706,12 @@
+@@ -2434,6 +2709,12 @@
  
                  is_first_br = true;
              }
@@ -600,7 +603,7 @@ index eb535f6..7621dd6 100644
              if (typeof text !== 'string') {
                  text = getTextByPathList(node, ["a:fld", "a:t"]);
                  if (typeof text !== 'string') {
-@@ -2864,6 +3142,15 @@
+@@ -2864,6 +3145,15 @@
                  tbl_bgFillschemeClr = getTextByPathList(thisTblStyle, ["a:wholeTbl", "a:tcStyle", "a:fill", "a:solidFill"]);
                  tbl_bgcolor = getSolidFill(tbl_bgFillschemeClr, undefined, undefined, warpObj);
              }
@@ -616,7 +619,7 @@ index eb535f6..7621dd6 100644
              if (tbl_bgcolor !== "") {
                  tbl_bgcolor = "background-color: #" + tbl_bgcolor + ";";
              }
-@@ -3052,7 +3339,11 @@
+@@ -3052,7 +3342,11 @@
                      rowsStyl += ((row_borders !== undefined) ? row_borders : "");
                      rowsStyl += ((fontClrPr !== undefined) ? " color: #" + fontClrPr + ";" : "");
                      rowsStyl += ((fontWeight != "") ? " font-weight:" + fontWeight + ";" : "");
@@ -629,7 +632,7 @@ index eb535f6..7621dd6 100644
                          //rowsStyl += "background-color: rgba(" + hexToRgbNew(fillColor) + "," + colorOpacity + ");";
                          rowsStyl += "background-color: #" + fillColor + ";";
                      }
-@@ -3110,7 +3401,7 @@
+@@ -3110,7 +3404,7 @@
                                          }
                                      }
  
@@ -638,7 +641,7 @@ index eb535f6..7621dd6 100644
                                      var text = cellParmAry[0];
                                      var colStyl = cellParmAry[1];
                                      var cssName = cellParmAry[2];
-@@ -3167,7 +3458,7 @@
+@@ -3167,7 +3461,7 @@
                              }
  
  
@@ -647,7 +650,7 @@ index eb535f6..7621dd6 100644
                              var text = cellParmAry[0];
                              var colStyl = cellParmAry[1];
                              var cssName = cellParmAry[2];
-@@ -3188,7 +3479,40 @@
+@@ -3188,7 +3482,40 @@
              return tableHtml;
          }
          
@@ -689,7 +692,7 @@ index eb535f6..7621dd6 100644
              //thisTblStyle["a:band1V"] => thisTblStyle[cellSource]
              //text, cell-width, cell-borders, 
              //var text = genTextBody(tcNodes["a:txBody"], tcNodes, undefined, undefined, undefined, undefined, warpObj);//tableStyles
-@@ -3220,7 +3544,16 @@
+@@ -3220,7 +3547,16 @@
              }
              
  
@@ -707,7 +710,7 @@ index eb535f6..7621dd6 100644
  
              if (total_col_width != 0 /*&& row_idx == 0*/) {
                  colWidth = parseInt(total_col_width) * slideFactor;
-@@ -3295,10 +3628,12 @@
+@@ -3295,10 +3631,12 @@
                      "p:spPr": getCelFill
                  };
                  celFillColor = getShapeFill(cellObj, undefined, false, warpObj, "slide")
@@ -721,7 +724,7 @@ index eb535f6..7621dd6 100644
                  var bgFillschemeClr;
                  if (cellSource !== undefined)
                      bgFillschemeClr = getTextByPathList(thisTblStyle, [cellSource, "a:tcStyle", "a:fill", "a:solidFill"]);
-@@ -3373,9 +3708,12 @@
+@@ -3373,9 +3711,12 @@
              var plotArea = getTextByPathList(content, ["c:chartSpace", "c:chart", "c:plotArea"]);
  
              var chartData = null;
@@ -734,7 +737,7 @@ index eb535f6..7621dd6 100644
                          chartData = {
                              "type": "createChart",
                              "data": {
-@@ -3385,15 +3723,27 @@
+@@ -3385,15 +3726,27 @@
                              }
                          };
                          break;
@@ -763,7 +766,7 @@ index eb535f6..7621dd6 100644
                          break;
                      case "c:pieChart":
                          chartData = {
-@@ -3401,7 +3751,8 @@
+@@ -3401,7 +3754,8 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pieChart",
@@ -773,7 +776,7 @@ index eb535f6..7621dd6 100644
                              }
                          };
                          break;
-@@ -3411,11 +3762,26 @@
+@@ -3411,11 +3765,26 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pie3DChart",
@@ -801,7 +804,7 @@ index eb535f6..7621dd6 100644
                          chartData = {
                              "type": "createChart",
                              "data": {
-@@ -3443,6 +3809,57 @@
+@@ -3443,6 +3812,57 @@
                  }
              }
  
@@ -859,7 +862,7 @@ index eb535f6..7621dd6 100644
              if (chartData !== null) {
                  MsgQueue.push(chartData);
              }
-@@ -3451,6 +3868,281 @@
+@@ -3451,6 +3871,281 @@
              return result;
          }
  
@@ -1141,7 +1144,7 @@ index eb535f6..7621dd6 100644
          function genDiagram(node, warpObj, source, sType) {
              //console.log(warpObj)
              //readXmlFile(zip, sldFileName)
-@@ -3816,7 +4508,9 @@
+@@ -3816,7 +4511,9 @@
                  typeface = getTextByPathList(fontSchemeNode, [fontGrup, "a:latin", "attrs", "typeface"]);
              }
  
@@ -1152,7 +1155,7 @@ index eb535f6..7621dd6 100644
          }
  
          function getFontColorPr(node, pNode, lstStyle, pFontStyle, lvl, idx, type, warpObj) {
-@@ -4333,7 +5027,9 @@
+@@ -4333,7 +5030,9 @@
              //var is_noFill = getTextByPathList(node, ["p:spPr", "a:noFill"]);
              var is_noFill = getTextByPathList(lineNode, ["a:noFill"]);
              if (is_noFill !== undefined) {
@@ -1163,7 +1166,7 @@ index eb535f6..7621dd6 100644
              }
  
              //console.log("lineNode: ", lineNode)
-@@ -4908,6 +5604,14 @@
+@@ -4908,6 +5607,14 @@
                      rot = rot + 90;
                  }
                  bgcolor = "background: linear-gradient(" + rot + "deg,";
@@ -1178,7 +1181,24 @@ index eb535f6..7621dd6 100644
                  for (var i = 0; i < gsLst.length; i++) {
                      if (i == gsLst.length - 1) {
                          //if (phClr === undefined) {
-@@ -5178,7 +5882,8 @@
+@@ -5090,6 +5797,16 @@
+ 
+             // 2. drawingML namespace
+             if (fillColor === undefined) {
++                // Gander: a shape filled with the slide's background, not with its style's colour. Over
++                // a picture or a gradient it is left see-through, so that the slide's own shows
++                if (/^(1|true)$/.test(getTextByPathList(node, ["attrs", "useBgFill"]))) {
++                    if (warpObj["vwGround"] === undefined) {
++                        warpObj["vwGround"] = getSlideBackgroundFill(warpObj) || "background: #FFFFFF;";
++                    }
++                    var plain = /^background: (#[0-9a-f]{6});$/i.exec(warpObj["vwGround"]);
++                    if (isSvgMode) return plain ? plain[1] : "none";
++                    return plain ? "background-color: " + plain[1] + ";" : "";
++                }
+                 var clrName = getTextByPathList(node, ["p:style", "a:fillRef"]);
+                 var idx = parseInt(getTextByPathList(node, ["p:style", "a:fillRef", "attrs", "idx"]));
+                 if (idx == 0 || idx == 1000) {
+@@ -5178,7 +5895,8 @@
                  if (isSvgMode) {
                      return "none";
                  } else {
@@ -1188,7 +1208,7 @@ index eb535f6..7621dd6 100644
                  }
  
              }
-@@ -6109,6 +6814,12 @@
+@@ -6109,6 +6827,12 @@
              return color;
          }
  
@@ -1201,7 +1221,7 @@ index eb535f6..7621dd6 100644
          function extractChartData(serNode) {
  
              var dataMat = new Array();
-@@ -6133,18 +6844,18 @@
+@@ -6133,18 +6857,18 @@
              } else {
                  eachElement(serNode, function (innerNode, index) {
                      var dataRow = new Array();
@@ -1223,7 +1243,7 @@ index eb535f6..7621dd6 100644
                              return "";
                          });
                      }
-@@ -6668,12 +7379,35 @@
+@@ -6668,12 +7392,35 @@
  
                  ptrn += fillterNode;
              }
@@ -1260,7 +1280,7 @@ index eb535f6..7621dd6 100644
              }
              ptrn += '</pattern>';
  
-@@ -6702,7 +7436,15 @@
+@@ -6702,7 +7449,15 @@
  
          function processMsgQueue(queue) {
              for (var i = 0; i < queue.length; i++) {
@@ -1276,7 +1296,7 @@ index eb535f6..7621dd6 100644
              }
          }
  
-@@ -6723,16 +7465,63 @@
+@@ -6723,16 +7478,63 @@
                      chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
                      break;
                  case "barChart":
@@ -1342,7 +1362,7 @@ index eb535f6..7621dd6 100644
                      break;
                  case "areaChart":
                      data = chartData;
-@@ -6764,13 +7553,30 @@
+@@ -6764,13 +7566,30 @@
  
              if (chart !== null) {
  
@@ -1375,7 +1395,7 @@ index eb535f6..7621dd6 100644
                  isDone = true;
              }
  
-@@ -6939,40 +7745,16 @@
+@@ -6939,40 +7758,16 @@
              }
              return aNum;
          }

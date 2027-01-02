@@ -424,6 +424,33 @@ def test_paragraphs_stand_as_far_apart_as_the_deck_says(draw, page, inside, apar
     assert [b - a for a, b in zip(tops, tops[1:])] == [pytest.approx(apart, abs=1)] * 2
 
 
+@pytest.mark.parametrize("fit, high, tight", [
+    pytest.param("<a:normAutofit/>", 170, True, id="shrinks to fit"),
+    pytest.param("<a:spAutoFit/>", 170, True, id="grows to fit"),
+    pytest.param("<a:noAutofit/>", 170, False, id="may run over"),
+    pytest.param("<a:normAutofit/>", 200, False, id="has the room"),
+    # No closer than type is tall, however much there is
+    pytest.param("<a:normAutofit/>", 90, True, id="never has the room"),
+])
+def test_lines_close_up_in_a_box_they_should_fit(draw, page, fit, high, tight):
+    """Android's wider fonts make more lines than the deck had, and the last ones went off the slide's foot."""
+    words = f"<p:txBody><a:bodyPr>{fit}</a:bodyPr><a:lstStyle/>" + "".join(paragraph("line") for _ in range(6)) + "</p:txBody></p:sp>"
+    draw(shape("Full", "rect", 300, high).replace("</p:sp>", words))
+    tops = [top for top, _ in line_tops(page, "Full")]
+    apart = tops[1] - tops[0]
+    # Six lines of 25 px type, 30 px apart as the deck says, are 180 px and the box's margins 10
+    assert 24.9 <= apart <= (27.1 if tight else 30.1)
+    assert tight or apart == pytest.approx(30, abs=0.1)
+
+
+def test_lines_the_deck_has_close_already_do_not_run_into_each_other(draw, page):
+    close = '<a:lnSpc><a:spcPct val="80000"/></a:lnSpc>'
+    words = "<p:txBody><a:bodyPr><a:normAutofit/></a:bodyPr><a:lstStyle/>" + "".join(paragraph("line", close) for _ in range(6)) + "</p:txBody></p:sp>"
+    draw(shape("Full", "rect", 300, 90).replace("</p:sp>", words))
+    tops = [top for top, _ in line_tops(page, "Full")]
+    assert tops[1] - tops[0] == pytest.approx(24, abs=0.2)
+
+
 def test_the_first_paragraph_has_no_room_above_it(draw, page):
     """The space before a paragraph is from the one above, so a box's first starts at its top."""
     before = '<a:spcBef><a:spcPct val="50000"/></a:spcBef>'

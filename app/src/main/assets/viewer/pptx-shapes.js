@@ -309,6 +309,16 @@ function vwBodySetting(shapes, name) {
   return undefined;
 }
 
+/* Whether a shape's text is meant to fit it, by shrinking or by growing its box, looked up as a setting is. */
+function vwMeantToFit(shapes) {
+  for (var i = 0; i < shapes.length; i++) {
+    var body = vwDown(shapes[i], "p:txBody", "a:bodyPr") || {};
+    if (body["a:noAutofit"] !== undefined) return false;
+    if (body["a:normAutofit"] !== undefined || body["a:spAutoFit"] !== undefined) return true;
+  }
+  return false;
+}
+
 /* A margin in pixels: as given, or else a tenth of an inch at the sides and half that above and below. */
 function vwMargin(said, standard) {
   var emu = parseInt(said, 10);
@@ -377,7 +387,9 @@ function vwTextPlace(node, layout, master, anchor) {
     vwMargin(vwBodySetting(shapes, "bIns"), 45720));
   var left = rect[0] + across[0], top = rect[1] + down[0];
   var style = moved + "box-sizing: border-box; padding: " + Math.max(0, top) + "px " +
-    Math.max(0, w - left - across[2]) + "px " + Math.max(0, h - top - down[2]) + "px " + Math.max(0, left) + "px;";
+    Math.max(0, w - left - across[2]) + "px " + Math.max(0, h - top - down[2]) + "px " + Math.max(0, left) + "px;" +
+    // For linesCloseUp in pptx.js
+    (vwMeantToFit(shapes) ? " --vw-fits: 1;" : "");
   var turned = vwTurned(vwBodySetting(shapes, "vert"), across[2], down[2], anchor);
   turned.style = style;
   return turned;
@@ -455,6 +467,12 @@ function vwParagraphSpacing(p, body, node, layout, styles, level, size) {
   // As a number, which each run takes of its own type: a length would be the paragraph's too, whose
   // type is of no size (genTextBody), and the two would not line up
   var high = line.px && size ? line.px / size : Math.max(0.1, (line.share || 1) - less) * VW_LINE;
-  return "line-height: " + +high.toFixed(3) +
-    ";margin-top: " + (first ? 0 : room("a:spcBef")) + "px;margin-bottom: " + room("a:spcAft") + "px;";
+  // linesCloseUp, in pptx.js, takes --vw-loose from 1 to 0 where the text is too tall for its box. Lines
+  // go no closer than type is tall, or than the deck has them, and the room between paragraphs with them
+  var least = Math.min(high, 1);
+  function sixths(kind) {
+    return "calc(" + room(kind) + "px * (5 + var(--vw-loose, 1)) / 6);";
+  }
+  return "line-height: calc(" + +least.toFixed(3) + " + " + +(high - least).toFixed(3) + " * var(--vw-loose, 1));" +
+    "margin-top: " + (first ? "0;" : sixths("a:spcBef")) + "margin-bottom: " + sixths("a:spcAft");
 }

@@ -609,6 +609,29 @@ function markMissing(block, kind) {
   box.textContent = "";
 }
 
+/*
+ * Android's fonts are wider than the ones decks are made with, so text that filled its box
+ * runs to more lines here, and the last of them went past the slide's foot and were cut off.
+ * Where a box's text is meant to fit it, its lines are drawn closer together until it does,
+ * as PowerPoint draws them in when it shrinks text, but never closer than type is tall.
+ */
+function linesCloseUp(root) {
+  var tall = [];
+  root.querySelectorAll('.block[style*="--vw-fits"]').forEach(function (block) {
+    var last = block.querySelector(".slide-prgrph:last-child");
+    if (last) tall.push({ block: block, text: last.parentNode });
+  });
+  [1, 0.7, 0.4, 0].forEach(function (loose) {
+    if (loose !== 1) tall.forEach(function (it) { it.block.style.setProperty("--vw-loose", loose); });
+    tall = tall.filter(function (it) {
+      var style = getComputedStyle(it.text), first = it.text.firstElementChild, last = it.text.lastElementChild;
+      var room = it.text.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      // A pixel or two over is rounding, and a line of its own is not
+      return last.offsetTop + last.offsetHeight - first.offsetTop > room + 2;
+    });
+  });
+}
+
 new MutationObserver(function (records, observer) {
   var result = document.getElementById("result");
   if (!result.querySelector(".slide")) return;
@@ -616,6 +639,7 @@ new MutationObserver(function (records, observer) {
   spacesThatBreak(result);
   regularWeight(result);
   bulletsHang(result);
+  linesCloseUp(result);
   whatIsMissing(result);
 }).observe(document.getElementById("result"), { childList: true });
 

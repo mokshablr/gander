@@ -466,7 +466,8 @@ Upstream set lines as close as their type is tall, turned a line spacing into pa
 paragraph, and read no spacing given as a share. `vwParagraphSpacing`, in `pptx-shapes.js`, gives
 each paragraph a line of 1.2 times its type, by the deck's own spacing, and the room before and
 after it, from the paragraph, its shape, its layout or its master. A text's first paragraph has no
-room before it, as PowerPoint draws it; LibreOffice gives a placeholder's some. `getVerticalMargins`, which
+room before it, as PowerPoint draws it; LibreOffice gives a placeholder's some. Where text is
+meant to fit its box and is too tall, `linesCloseUp`, in `pptx.js`, draws its lines in. `getVerticalMargins`, which
 nothing calls any more, is cut out with `sed` as the shapes are. `test_pptx_shapes.py` checks it.
 
 The twenty-first, marked `Gander:`, is in `getBgGradientFill`: a background whose colours go out in

@@ -2030,7 +2030,8 @@
                 var sld_prg_width = ((prg_width_node !== undefined) ? ("width:" + (parseInt(prg_width_node) * slideFactor) + "px;") : "width:inherit;");
                 var sld_prg_height = ((prg_height_node !== undefined) ? ("height:" + (parseInt(prg_height_node) * slideFactor) + "px;") : "");
                 // Gander: a line is as wide as the room the text has, in pixels, rather than the shape
-                if (room !== undefined) sld_prg_width = "width:100%;";
+                // or its cell, which is never narrower than its column says
+                if (room !== undefined) sld_prg_width = "width:100%;" + (tbl_col_width !== undefined ? "min-width:" + room + "px;" : "");
                 var prg_dir = getPregraphDir(pNode, textBodyNode, idx, type, warpObj);
                 text += "<div style='display: flex;" + sld_prg_width + sld_prg_height + "' class='slide-prgrph " + getHorizontalAlign(pNode, textBodyNode, idx, type, prg_dir, warpObj) + " " +
                     prg_dir + " " + cssName + "' >";
@@ -2087,6 +2088,12 @@
                     }
                 }
                 var prg_width = ((prg_width_node !== undefined) ? ("width:" + (prg_width_node )) + "px;" : "width:inherit;");
+                // Gander: text takes the room it is drawn in, since a table can be wider than its columns say, and a
+                // word a little too long for it, as in a phone's wider font, runs on rather than breaking. A little
+                // is a share of the room, since a box can be narrow to set a word's letters one under another
+                if (room !== undefined && !isBullate) {
+                    prg_width = "width:min-content;min-width:calc(100% - " + (mrgin_val || 0) + "px);max-width:calc(100% + " + Math.min(20, room * 0.15) + "px);flex-shrink:0;";
+                }
                 text += "<div style='height: 100%;direction: initial;overflow-wrap:break-word;word-wrap: break-word;" + prg_width + margin + "' >";
                 text += prgrph_text;
                 text += "</div>";

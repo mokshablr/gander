@@ -1,5 +1,5 @@
 diff --git a/app/src/main/assets/viewer/lib/pptx/pptxjs.js b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
-index 6d9dfd2..652d72d 100644
+index 6d9dfd2..f6b8aa8 100644
 --- a/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 +++ b/app/src/main/assets/viewer/lib/pptx/pptxjs.js
 @@ -32,6 +32,7 @@
@@ -507,16 +507,17 @@ index 6d9dfd2..652d72d 100644
                  }
                  if (rNode !== undefined && brNode !== undefined) {
                      is_first_br = true;
-@@ -1776,6 +2029,8 @@
+@@ -1776,6 +2029,9 @@
                  var prg_height_node;// = getTextByPathList(spNode, ["p:spPr", "a:xfrm", "a:ext", "attrs", "cy"]);
                  var sld_prg_width = ((prg_width_node !== undefined) ? ("width:" + (parseInt(prg_width_node) * slideFactor) + "px;") : "width:inherit;");
                  var sld_prg_height = ((prg_height_node !== undefined) ? ("height:" + (parseInt(prg_height_node) * slideFactor) + "px;") : "");
 +                // Gander: a line is as wide as the room the text has, in pixels, rather than the shape
-+                if (room !== undefined) sld_prg_width = "width:100%;";
++                // or its cell, which is never narrower than its column says
++                if (room !== undefined) sld_prg_width = "width:100%;" + (tbl_col_width !== undefined ? "min-width:" + room + "px;" : "");
                  var prg_dir = getPregraphDir(pNode, textBodyNode, idx, type, warpObj);
                  text += "<div style='display: flex;" + sld_prg_width + sld_prg_height + "' class='slide-prgrph " + getHorizontalAlign(pNode, textBodyNode, idx, type, prg_dir, warpObj) + " " +
                      prg_dir + " " + cssName + "' >";
-@@ -1821,6 +2076,7 @@
+@@ -1821,6 +2077,7 @@
                      }
                  }
  
@@ -524,7 +525,20 @@ index 6d9dfd2..652d72d 100644
                  prg_width_node = parseInt(prg_width_node) * slideFactor - bu_width - mrgin_val;
                  if (isBullate) {
                      //get prg_width_node if there is a bulltes
-@@ -2434,6 +2690,12 @@
+@@ -1831,6 +2088,12 @@
+                     }
+                 }
+                 var prg_width = ((prg_width_node !== undefined) ? ("width:" + (prg_width_node )) + "px;" : "width:inherit;");
++                // Gander: text takes the room it is drawn in, since a table can be wider than its columns say, and a
++                // word a little too long for it, as in a phone's wider font, runs on rather than breaking. A little
++                // is a share of the room, since a box can be narrow to set a word's letters one under another
++                if (room !== undefined && !isBullate) {
++                    prg_width = "width:min-content;min-width:calc(100% - " + (mrgin_val || 0) + "px);max-width:calc(100% + " + Math.min(20, room * 0.15) + "px);flex-shrink:0;";
++                }
+                 text += "<div style='height: 100%;direction: initial;overflow-wrap:break-word;word-wrap: break-word;" + prg_width + margin + "' >";
+                 text += prgrph_text;
+                 text += "</div>";
+@@ -2434,6 +2697,12 @@
  
                  is_first_br = true;
              }
@@ -537,7 +551,7 @@ index 6d9dfd2..652d72d 100644
              if (typeof text !== 'string') {
                  text = getTextByPathList(node, ["a:fld", "a:t"]);
                  if (typeof text !== 'string') {
-@@ -3110,7 +3372,7 @@
+@@ -3110,7 +3379,7 @@
                                          }
                                      }
  
@@ -546,7 +560,7 @@ index 6d9dfd2..652d72d 100644
                                      var text = cellParmAry[0];
                                      var colStyl = cellParmAry[1];
                                      var cssName = cellParmAry[2];
-@@ -3167,7 +3429,7 @@
+@@ -3167,7 +3436,7 @@
                              }
  
  
@@ -555,7 +569,7 @@ index 6d9dfd2..652d72d 100644
                              var text = cellParmAry[0];
                              var colStyl = cellParmAry[1];
                              var cssName = cellParmAry[2];
-@@ -3188,7 +3450,35 @@
+@@ -3188,7 +3457,35 @@
              return tableHtml;
          }
          
@@ -592,7 +606,7 @@ index 6d9dfd2..652d72d 100644
              //thisTblStyle["a:band1V"] => thisTblStyle[cellSource]
              //text, cell-width, cell-borders, 
              //var text = genTextBody(tcNodes["a:txBody"], tcNodes, undefined, undefined, undefined, undefined, warpObj);//tableStyles
-@@ -3220,7 +3510,16 @@
+@@ -3220,7 +3517,16 @@
              }
              
  
@@ -610,7 +624,7 @@ index 6d9dfd2..652d72d 100644
  
              if (total_col_width != 0 /*&& row_idx == 0*/) {
                  colWidth = parseInt(total_col_width) * slideFactor;
-@@ -3295,6 +3594,7 @@
+@@ -3295,6 +3601,7 @@
                      "p:spPr": getCelFill
                  };
                  celFillColor = getShapeFill(cellObj, undefined, false, warpObj, "slide")
@@ -618,7 +632,7 @@ index 6d9dfd2..652d72d 100644
              }
  
              //cell fill color theme
-@@ -3373,9 +3673,12 @@
+@@ -3373,9 +3680,12 @@
              var plotArea = getTextByPathList(content, ["c:chartSpace", "c:chart", "c:plotArea"]);
  
              var chartData = null;
@@ -631,7 +645,7 @@ index 6d9dfd2..652d72d 100644
                          chartData = {
                              "type": "createChart",
                              "data": {
-@@ -3385,15 +3688,27 @@
+@@ -3385,15 +3695,27 @@
                              }
                          };
                          break;
@@ -660,7 +674,7 @@ index 6d9dfd2..652d72d 100644
                          break;
                      case "c:pieChart":
                          chartData = {
-@@ -3401,7 +3716,8 @@
+@@ -3401,7 +3723,8 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pieChart",
@@ -670,7 +684,7 @@ index 6d9dfd2..652d72d 100644
                              }
                          };
                          break;
-@@ -3411,11 +3727,26 @@
+@@ -3411,11 +3734,26 @@
                              "data": {
                                  "chartID": "chart" + chartID,
                                  "chartType": "pie3DChart",
@@ -698,7 +712,7 @@ index 6d9dfd2..652d72d 100644
                          chartData = {
                              "type": "createChart",
                              "data": {
-@@ -3443,6 +3774,57 @@
+@@ -3443,6 +3781,57 @@
                  }
              }
  
@@ -756,7 +770,7 @@ index 6d9dfd2..652d72d 100644
              if (chartData !== null) {
                  MsgQueue.push(chartData);
              }
-@@ -3451,6 +3833,281 @@
+@@ -3451,6 +3840,281 @@
              return result;
          }
  
@@ -1038,7 +1052,7 @@ index 6d9dfd2..652d72d 100644
          function genDiagram(node, warpObj, source, sType) {
              //console.log(warpObj)
              //readXmlFile(zip, sldFileName)
-@@ -4030,7 +4687,9 @@
+@@ -4030,7 +4694,9 @@
                  typeface = getTextByPathList(fontSchemeNode, [fontGrup, "a:latin", "attrs", "typeface"]);
              }
  
@@ -1049,7 +1063,7 @@ index 6d9dfd2..652d72d 100644
          }
  
          function getFontColorPr(node, pNode, lstStyle, pFontStyle, lvl, idx, type, warpObj) {
-@@ -6323,6 +6982,12 @@
+@@ -6323,6 +6989,12 @@
              return color;
          }
  
@@ -1062,7 +1076,7 @@ index 6d9dfd2..652d72d 100644
          function extractChartData(serNode) {
  
              var dataMat = new Array();
-@@ -6347,18 +7012,18 @@
+@@ -6347,18 +7019,18 @@
              } else {
                  eachElement(serNode, function (innerNode, index) {
                      var dataRow = new Array();
@@ -1084,7 +1098,7 @@ index 6d9dfd2..652d72d 100644
                              return "";
                          });
                      }
-@@ -6882,12 +7547,29 @@
+@@ -6882,12 +7554,29 @@
  
                  ptrn += fillterNode;
              }
@@ -1115,7 +1129,7 @@ index 6d9dfd2..652d72d 100644
              }
              ptrn += '</pattern>';
  
-@@ -6916,7 +7598,15 @@
+@@ -6916,7 +7605,15 @@
  
          function processMsgQueue(queue) {
              for (var i = 0; i < queue.length; i++) {
@@ -1131,7 +1145,7 @@ index 6d9dfd2..652d72d 100644
              }
          }
  
-@@ -6937,16 +7627,63 @@
+@@ -6937,16 +7634,63 @@
                      chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
                      break;
                  case "barChart":
@@ -1197,7 +1211,7 @@ index 6d9dfd2..652d72d 100644
                      break;
                  case "areaChart":
                      data = chartData;
-@@ -6978,13 +7715,30 @@
+@@ -6978,13 +7722,30 @@
  
              if (chart !== null) {
  
@@ -1230,7 +1244,7 @@ index 6d9dfd2..652d72d 100644
                  isDone = true;
              }
  
-@@ -7153,40 +7907,16 @@
+@@ -7153,40 +7914,16 @@
              }
              return aNum;
          }

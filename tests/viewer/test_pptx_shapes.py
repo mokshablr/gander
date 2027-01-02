@@ -237,3 +237,43 @@ def test_a_cells_text_keeps_its_margins_and_its_place_down_the_cell(draw, page):
     assert foot["below"] == pytest.approx(4.8, abs=3)
     assert given["above"] == pytest.approx(top["above"] - 4.8, abs=0.5)
     assert up["high"] > up["wide"]
+
+
+def lines_of(page, where):
+    """How many lines the words in [where] are on."""
+    return page.evaluate(
+        """(where) => { const range = document.createRange(); range.selectNodeContents(document.querySelector(where));
+             return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size; }""", where)
+
+
+def test_a_word_a_little_too_long_for_its_line_is_not_broken(draw, page):
+    """Android's fonts are wider than the ones decks are made with, so a label that fits in PowerPoint lost its last letter."""
+    word = "Conscientiousness"
+    draw(shape("Free", "rect", body='wrap="none"', text=word))
+    left, _, right, *_ = words_in(page, "Free")
+    draw(shape("Near", "rect", w=round(right - left + 19.2 - 10), text=word),
+         shape("Far", "rect", w=round(right - left + 19.2 - 40), text=word, y=300))
+    assert lines_of(page, '#result div.block[_name="Near"] .text-block') == 1
+    assert lines_of(page, '#result div.block[_name="Far"] .text-block') == 2
+
+
+def test_a_narrow_box_still_sets_letters_one_under_another(draw, page):
+    draw(shape("Stack", "rect", w=30, h=200, text="SUPPORT"))
+    assert lines_of(page, '#result div.block[_name="Stack"] .text-block') == 7
+
+
+def test_text_fills_a_cell_drawn_wider_than_its_column_says(draw, page):
+    """PPTXjs draws a table as wide as its frame, and wrapped its text at the width its columns give."""
+    draw(table(("", "Energy goes into school and friends and then some more of it")).replace(
+        f'<a:gridCol w="{200 * PX}"/>', f'<a:gridCol w="{100 * PX}"/>'))
+    cell, text = page.evaluate(
+        """() => { const td = document.querySelector('#result td');
+             return [td.getBoundingClientRect().width, td.querySelector('.slide-prgrph > div').getBoundingClientRect().width]; }""")
+    assert cell == pytest.approx(200, abs=1)
+    assert text == pytest.approx(cell - 19.2, abs=1)
+
+
+def test_a_cells_text_has_the_room_its_column_gives(draw, page):
+    draw(table(("", "Plain"), ("", "Plain")))
+    wide = page.evaluate("() => [...document.querySelectorAll('#result td .slide-prgrph > div')].map((t) => t.getBoundingClientRect().width)")
+    assert wide == [pytest.approx(200 - 19.2, abs=0.1)] * 2

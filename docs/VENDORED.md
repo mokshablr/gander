@@ -437,7 +437,9 @@ down (`vert`) does, text in a shape turned over by `flipV` is upside down as Pow
 and SmartArt's text goes in the place the diagram gives it (`txXfrm`). A table cell has its
 margins, its text at the top unless its `anchor` says otherwise, and its own `vert`.
 `vwTextPlace` and `vwCellPlace` in `pptx-shapes.js` work these out, and `pptx.html` styles the
-text set down the page. `test_pptx_shapes.py` checks each.
+text set down the page. Text without a bullet fills the room it is drawn in, as a table can be
+drawn wider than its columns add up to, and a word too long for its line by up to 15%, or 20
+pixels, runs on whole, since a phone's fonts can be wider than the deck's. `test_pptx_shapes.py` checks each.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's

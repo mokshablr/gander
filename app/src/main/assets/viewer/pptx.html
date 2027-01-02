@@ -74,7 +74,7 @@
    * that centred text runs out both ways. The runs keep pre-wrap: pre would count a space
    * at the end of a line, and move centred text that fits its box.
    */
-  #result div.block[_id^="nowrap-"] .slide-prgrph > div:last-child { min-width: max-content; }
+  #result div.block[_id^="nowrap-"] .slide-prgrph > div:last-child { min-width: max-content !important; }
 
   /*
    * Text set down the page (pptx-shapes.js): in columns from the right, or from the left for
@@ -87,6 +87,8 @@
   #result :-webkit-any(.vw-eaVert, .vw-mongolianVert, .vw-wordArtVert, .vw-wordArtVertRtl) .slide-prgrph,
   #result :-webkit-any(.vw-eaVert, .vw-mongolianVert, .vw-wordArtVert, .vw-wordArtVertRtl) .slide-prgrph > div {
     width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
     height: 100%;
   }
 
